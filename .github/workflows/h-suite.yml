@@ -17,6 +17,7 @@ jobs:
       - run: dotnet run --project HSuite/Center -c Release -- --test-suite
       - run: node HSuite/Tests/browser-connector.cjs
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
+      - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: ./HSuite/Build.ps1
       - uses: actions/upload-artifact@v4
         with:
