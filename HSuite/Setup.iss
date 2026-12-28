@@ -1,4 +1,4 @@
-﻿[Setup]
+[Setup]
 AppId=hamerstandr.HSuite
 AppName=H Suite
 AppVersion=1.2.{#Build}
@@ -24,6 +24,34 @@ LanguageDetectionMethod=none
 
 [Languages]
 Name: "fa"; MessagesFile: "Languages\Farsi.isl"
+
+[InstallDelete]
+; Only retired add-ons inside the application install directory. No browser profiles.
+Type: filesandordirs; Name: "{app}\Downloads\Extensions\HSuiteChrome"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome.zip"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\content.js"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\options.html"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\options.js"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\popup.html"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\popup.js"
+Type: files; Name: "{app}\Downloads\Extensions\Chrome\test-connection.html"
+Type: filesandordirs; Name: "{app}\Downloads\Extensions\HSuiteEdge"
+Type: files; Name: "{app}\Downloads\Extensions\Edge.zip"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\content.js"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\options.html"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\options.js"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\popup.html"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\popup.js"
+Type: files; Name: "{app}\Downloads\Extensions\Edge\test-connection.html"
+Type: filesandordirs; Name: "{app}\Downloads\Extensions\HSuiteFirefox"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox.zip"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\content.js"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\options.html"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\options.js"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\popup.html"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\popup.js"
+Type: files; Name: "{app}\Downloads\Extensions\Firefox\test-connection.html"
+Type: filesandordirs; Name: "{app}\Downloads\Extensions\IDMEdgeExt"
 
 [Files]
 Source: "..\bundle\Center\*"; DestDir: "{app}\Center"; Flags: ignoreversion recursesubdirs createallsubdirs

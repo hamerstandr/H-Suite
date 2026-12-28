@@ -127,17 +127,17 @@ namespace DownloadManagerH.Windows
 
         private void BtnDownloadChromeExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteChrome");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Chrome");
             Process.Start("explorer.exe", path);
         }
         private void BtnDownloadFirefoxExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteFirefox");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Firefox");
             Process.Start("explorer.exe", path);
         }
         private void BtnDownloadEdgeExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteEdge");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Edge");
             Process.Start("explorer.exe", path);
         }
 
