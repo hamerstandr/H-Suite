@@ -87,6 +87,10 @@ Name: "{userdesktop}\H Suite"; Filename: "{app}\Center\H.Center.exe"; IconFilena
 [Run]
 Filename: "{app}\Center\H.Center.exe"; Parameters: "wizard"; Description: "باز کردن H Suite و راه‌اندازی مرحله‌ای گوشی"; Flags: postinstall nowait skipifsilent
 
+[UninstallRun]
+; Remove only this installation's own native-host registry mappings; do not touch browser profiles.
+Filename: "{app}\Downloads\NativeHost\H.BrowserHost.exe"; Parameters: "--unregister-owned"; Flags: runhidden waituntilterminated; RunOnceId: "HSuiteNativeHostCleanup"
+
 [Code]
 var
   RequirementsPage: TWizardPage;

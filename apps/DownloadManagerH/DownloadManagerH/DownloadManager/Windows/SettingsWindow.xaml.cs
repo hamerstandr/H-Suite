@@ -162,6 +162,33 @@ namespace DownloadManagerH.Windows
             }
             catch (Exception ex) { CustomMessageBox.Show("اتصال محلی شروع نشد: " + ex.Message, "H Suite", CustomMessageBoxType.Error); }
         }
+        private async void BtnRegisterNativeBrowser_Click(object sender,RoutedEventArgs e)
+        {
+            if(sender is not Button { Tag: string browser } || MainWindow.Me is not MainWindow mw)return;
+            try
+            {
+                string? previous=NativeBrowserRegistration.GetId(browser);
+                if(previous!=null && CustomMessageBox.Show("اتصال استاندارد این مرورگر قبلاً ثبت شده است. می‌خواهید آن را قطع کنید؟","قطع اتصال",CustomMessageBoxType.YesNo)==CustomMessageBoxResult.Yes)
+                {
+                    NativeBrowserRegistration.Unregister(browser);
+                    CustomMessageBox.Show("اتصال Native Messaging این مرورگر قطع شد.","مدیر دانلود",CustomMessageBoxType.Success);
+                    return;
+                }
+                string id=browser=="firefox"?NativeBrowserRegistration.FirefoxId:CustomInputBox.Show(
+                    "شناسهٔ ۳۲ حرفی همان افزونهٔ مدیر دانلود را از صفحهٔ مدیریت افزونه‌های مرورگر کپی کنید. فقط این شناسه اجازهٔ اتصال خواهد داشت.",
+                    "شناسهٔ افزونه",previous??"").Trim();
+                if(string.IsNullOrEmpty(id))return;
+                if(!NativeBrowserRegistration.ValidId(browser,id)){CustomMessageBox.Show("شناسهٔ افزونه معتبر نیست.","مدیر دانلود",CustomMessageBoxType.Warning);return;}
+                if(CustomMessageBox.Show($"اتصال استاندارد {browser} فقط برای شناسهٔ زیر ثبت شود؟\n{id}\nمجوز ارتباط بومی را در خود افزونه تأیید کنید. کوکی، تاریخچه و اطلاعات ورود منتقل نمی‌شوند.","ثبت اتصال استاندارد",CustomMessageBoxType.YesNo)!=CustomMessageBoxResult.Yes)return;
+                NativeBrowserRegistration.Register(browser,id);
+                if(!mw.BrowserBridgeActive)await mw.StartBrowserBridgeAsync();
+                CustomMessageBox.Show("ثبت میزبان موفق بود. در پنل افزونه «اتصال استاندارد» را فعال و وضعیت اتصال را بررسی کنید.","مدیر دانلود",CustomMessageBoxType.Success);
+            }catch(Exception ex)
+            {
+                CustomMessageBox.Show("ثبت اتصال انجام نشد. بسته کامل و شناسه افزونه را بررسی کنید.", "مدیر دانلود",CustomMessageBoxType.Error,ex.GetType().Name);
+            }
+        }
+
         private void BtnCopyBrowserToken_Click(object sender, RoutedEventArgs e)
         {
             if (MainWindow.Me?.BrowserBridgeActive != true)

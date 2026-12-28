@@ -462,6 +462,7 @@ namespace DownloadManagerH.Models
         {
             var addedDownloads = new List<string>();
             var errors = new List<string>();
+            bool cancelled=false, handoffApproved=false;
             
             try
             {
@@ -469,13 +470,14 @@ namespace DownloadManagerH.Models
                 {
                     // Single download
                     var link = validLinks[0];
-                    var success = await ProcessSingleDownload(link, request.Type == "review");
+                    var result = await ProcessSingleDownload(link, request.Type == "review");
+                    cancelled=result.Cancelled; handoffApproved=result.HandoffApproved;
                     
-                    if (success)
+                    if (result.Added)
                     {
                         addedDownloads.Add(link.Url);
                     }
-                    else
+                    else if (!result.Cancelled)
                     {
                         errors.Add($"Failed to add: {link.Url}");
                     }
@@ -484,6 +486,7 @@ namespace DownloadManagerH.Models
                 {
                     // Batch download
                     await ProcessBatchDownload(validLinks, addedDownloads, errors);
+                    cancelled=addedDownloads.Count==0 && errors.Count==0;
                 }
                 
                 return new PluginResponse
@@ -491,6 +494,7 @@ namespace DownloadManagerH.Models
                     Success = addedDownloads.Any(),
                     Message = $"Added {addedDownloads.Count} downloads",
                     AddedCount = addedDownloads.Count,
+                    Cancelled = cancelled, HandoffApproved = handoffApproved && addedDownloads.Count==1 && errors.Count==0,
                     ErrorCount = errors.Count,
                     AddedUrls = addedDownloads,
                     Errors = errors
@@ -509,7 +513,8 @@ namespace DownloadManagerH.Models
             }
         }
         
-        private async Task<bool> ProcessSingleDownload(PluginLinkData linkData, bool requireReview = false)
+        private readonly record struct SingleReviewResult(bool Added,bool Cancelled,bool HandoffApproved);
+        private async Task<SingleReviewResult> ProcessSingleDownload(PluginLinkData linkData, bool requireReview = false)
         {
             try
             {
@@ -524,12 +529,12 @@ namespace DownloadManagerH.Models
                         MainWindow.Me?.RefreshList();
                     });
                     
-                    return true;
+                    return new(true,false,false);
                 }
                 else
                 {
                     // Show dialog on UI thread
-                    var result = false;
+                    SingleReviewResult result = new(false,false,false);
                     
                     await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
                     {
@@ -560,8 +565,11 @@ namespace DownloadManagerH.Models
                                 _downloadManager.SaveDownloads();
                                 MainWindow.Me?.RefreshList();
                                 
-                                if(dialog.ShouldStartDownload) _ = _downloadManager.StartDownloadAsync(downloadItem); result = true;
+                                // SaveDownloads has succeeded; acknowledge handoff only for the exact accepted original URL.
+                                result = new(true,false,requireReview && QueuePresentation.SameDownloadUrl(linkData.Url,dialog.Url));
+                                if(dialog.ShouldStartDownload) _ = _downloadManager.StartDownloadAsync(downloadItem);
                             }
+                            else result = new(false,true,false);
                         }
                         catch (Exception ex)
                         {
@@ -575,7 +583,7 @@ namespace DownloadManagerH.Models
             catch (Exception ex)
             {
                 _logger.LogError($"Error processing single download: {linkData.Url}", ex);
-                return false;
+                return new(false,false,false);
             }
         }
         
@@ -903,6 +911,8 @@ namespace DownloadManagerH.Models
         public bool Success { get; set; }
         public string Message { get; set; } = "";
         public int AddedCount { get; set; }
+        public bool Cancelled { get; set; }
+        public bool HandoffApproved { get; set; }
         public int ErrorCount { get; set; }
         public List<string> AddedUrls { get; set; } = [];
         public List<string> Errors { get; set; } = [];

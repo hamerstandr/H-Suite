@@ -10,6 +10,9 @@ public static class QueuePresentation
 {
     public readonly record struct TaskbarState(TaskbarItemProgressState State, double Progress, bool CanPause, bool CanResume);
 
+    public static bool SameDownloadUrl(string? original,string? accepted) =>
+        Uri.TryCreate(original,UriKind.Absolute,out var first) && Uri.TryCreate(accepted,UriKind.Absolute,out var second) &&
+        string.Equals(first.AbsoluteUri,second.AbsoluteUri,StringComparison.Ordinal);
     public static bool Matches(DownloadItem item, string filter, string query)
     {
         var matches = filter switch {

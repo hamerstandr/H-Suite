@@ -40,6 +40,9 @@ foreach ($entry in $targets.GetEnumerator()) {
   dotnet publish $entry.Value -c Release -r win-x64 --self-contained true -o "bundle/$($entry.Key)" -p:DebugType=None
   if ($LASTEXITCODE) {throw "Publish failed for $($entry.Key)"}
 }
+# Native Messaging is an explicit, per-browser user opt-in. Bundle a standalone stdio host, not a second GUI process.
+dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "bundle/Downloads/NativeHost" -p:DebugType=None
+if ($LASTEXITCODE) {throw 'Publish failed for BrowserHost'}
 # The APK must be supplied by the release owner. No signing key is exported to CI.
 $androidFlag='0'
 if($AndroidApk){
@@ -73,7 +76,7 @@ function Set-SuiteSignature([string]$File){
 }
 try {
 
-foreach($entry in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Tasks\ToDoHWork2.exe'){
+foreach($entry in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe'){
  Set-SuiteSignature "bundle\$entry"
 }
 if($qaFallback){foreach($file in $signedHashes.Keys){Assert-LocalQaSignature -File $file -Certificate $cert -ExpectedSha256 $signedHashes[$file] | Out-Null}}
@@ -107,7 +110,7 @@ Set-Content installer/SHA256.txt $hash
 if(!$SkipInstallTest){
 & ./installer/Install-HSuite.ps1 -ExpectedSha256 $hash -TestWindows
 $dir="$env:LOCALAPPDATA\Programs\H Suite"
-foreach ($path in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Tasks\ToDoHWork2.exe','Player\mobile.html','Center\icons\center.ico','AndroidPackage.txt') {
+foreach ($path in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe','Player\mobile.html','Center\icons\center.ico','AndroidPackage.txt') {
  if (!(Test-Path "$dir\$path")) {throw "Missing $path"}
 }
 if($androidFlag -eq '1'){
