@@ -11,6 +11,8 @@ namespace H.Center;
 internal static class Smoke
 {
  internal static async Task Run(){
+    await SharedAudioSmoke.Run();
+    if(Environment.GetEnvironmentVariable("HSUITE_MEDIA_SMOKE_ONLY")=="1")return;
     // Pure discovery checks: no LAN listener, no real device traffic, no firewall changes.
     var scope=new LanDiscovery.Scope(IPAddress.Parse("192.168.31.10"),24,7);
     byte[] query=System.Text.Encoding.ASCII.GetBytes(LanDiscovery.Query);
