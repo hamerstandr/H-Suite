@@ -19,11 +19,16 @@ Compression=lzma2/fast
 SolidCompression=yes
 UninstallDisplayIcon={app}\Center\H.Center.exe
 CloseApplications=yes
+ShowLanguageDialog=no
+LanguageDetectionMethod=none
+
+[Languages]
+Name: "fa"; MessagesFile: "Languages\Farsi.isl"
 
 [Files]
 Source: "..\bundle\Center\*"; DestDir: "{app}\Center"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\Traffic\*"; DestDir: "{app}\Traffic"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\bundle\Player\*"; DestDir: "{app}\Player"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\bundle\Player\*"; Excludes: "\libvlc\win-arm64\*,\libvlc\win-x86\*"; DestDir: "{app}\Player"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\Downloads\*"; DestDir: "{app}\Downloads"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\Tasks\*"; DestDir: "{app}\Tasks"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\build.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -34,7 +39,7 @@ Source: "..\bundle\Android\H-Suite-Companion.apk.sha256"; DestDir: "{app}\Androi
 #endif
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut for H Suite"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "desktopicon"; Description: "ایجاد میان‌بر H Suite روی دسکتاپ"; GroupDescription: "میان‌برها:"; Flags: unchecked
 
 [Icons]
 Name: "{userprograms}\H Suite\H Suite"; Filename: "{app}\Center\H.Center.exe"; IconFilename: "{app}\Center\icons\center.ico"
@@ -52,7 +57,7 @@ Name: "{userprograms}\H Suite\H.Storage"; Filename: "{app}\Center\H.Center.exe";
 Name: "{userdesktop}\H Suite"; Filename: "{app}\Center\H.Center.exe"; IconFilename: "{app}\Center\icons\center.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Center\H.Center.exe"; Parameters: "wizard"; Description: "Open H Suite and the step-by-step phone setup"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Center\H.Center.exe"; Parameters: "wizard"; Description: "باز کردن H Suite و راه‌اندازی مرحله‌ای گوشی"; Flags: postinstall nowait skipifsilent
 
 [Code]
 var
@@ -71,19 +76,19 @@ var
   NpcapText, AndroidText: String;
 begin
   if NpcapInstalled() then
-    NpcapText := '[Detected] Npcap is installed (packet capture runtime test occurs in TrafficWatch).'
+    NpcapText := '[آماده] Npcap نصب است؛ آزمون دریافت بسته‌ها در TrafficWatch انجام می‌شود.'
   else
-    NpcapText := '[Optional] Npcap is not installed. TrafficWatch packet capture needs it. Other apps can be installed now.';
+    NpcapText := '[اختیاری] Npcap نصب نیست. برای دریافت بسته‌های شبکه در TrafficWatch به آن نیاز است؛ دیگر برنامه‌ها قابل نصب‌اند.';
 #ifdef HSuiteAndroidIncluded
-  AndroidText := '[Ready] Signed Android companion: included and verified by this build.';
+  AndroidText := '[آماده] نسخهٔ امضاشدهٔ همراه اندروید در این بسته وجود دارد و بررسی شده است.';
 #else
-  AndroidText := '[Not included] This is a Windows-only build. The Android installer is not available in the app.';
+  AndroidText := '[موجود نیست] این بسته فقط ویندوز است و فایل نصب اندروید در برنامه موجود نیست.';
 #endif
   RequirementsMemo.Text :=
-    '[Ready] 64-bit Windows 10/11.' + #13#10 + #13#10 +
-    '[Ready] The Windows apps include their .NET runtime; no separate .NET installer is needed.' + #13#10 + #13#10 +
+    '[آماده] ویندوز ۱۰ یا ۱۱ با معماری ۶۴ بیت.' + #13#10 + #13#10 +
+    '[آماده] برنامه‌ها محیط اجرایی .NET را همراه دارند و به نصب جداگانه آن نیاز نیست.' + #13#10 + #13#10 +
     NpcapText + #13#10 + #13#10 + AndroidText + #13#10 + #13#10 +
-    'Npcap is optional. Its free license does not allow redistribution. Download and install it from the official website, then click Recheck.';
+    'Npcap is optional. Its free license does not allow redistribution. Download and install it from the official website, then click بررسی دوباره.';
 end;
 
 procedure OpenNpcap(Sender: TObject);
@@ -91,7 +96,7 @@ var
   ErrorCode: Integer;
 begin
   if not ShellExec('open', 'https://npcap.com/#download', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode) then
-    MsgBox('Could not open the official Npcap website: ' + SysErrorMessage(ErrorCode), mbError, MB_OK);
+    MsgBox('باز کردن وب‌سایت رسمی Npcap ممکن نشد: ' + SysErrorMessage(ErrorCode), mbError, MB_OK);
 end;
 
 procedure RecheckRequirements(Sender: TObject);
@@ -101,7 +106,7 @@ end;
 
 procedure InitializeWizard();
 begin
-  RequirementsPage := CreateCustomPage(wpWelcome, 'Check prerequisites', 'Review the system and optional dependencies before installation.');
+  RequirementsPage := CreateCustomPage(wpWelcome, 'بررسی پیش‌نیازها', 'قبل از نصب، وضعیت ویندوز و پیش‌نیازهای اختیاری را بررسی کنید.');
   RequirementsMemo := TNewMemo.Create(WizardForm);
   RequirementsMemo.Parent := RequirementsPage.Surface;
   RequirementsMemo.Left := 0;
@@ -117,7 +122,7 @@ begin
   DownloadButton.Left := 0;
   DownloadButton.Top := RequirementsMemo.Height + ScaleY(8);
   DownloadButton.Width := ScaleX(145);
-  DownloadButton.Caption := 'Official Npcap download';
+  DownloadButton.Caption := 'دریافت رسمی Npcap';
   DownloadButton.OnClick := @OpenNpcap;
 
   RecheckButton := TNewButton.Create(WizardForm);
@@ -125,7 +130,7 @@ begin
   RecheckButton.Left := DownloadButton.Width + ScaleX(10);
   RecheckButton.Top := DownloadButton.Top;
   RecheckButton.Width := ScaleX(100);
-  RecheckButton.Caption := 'Recheck';
+  RecheckButton.Caption := 'بررسی دوباره';
   RecheckButton.OnClick := @RecheckRequirements;
   UpdateRequirements();
 end;
