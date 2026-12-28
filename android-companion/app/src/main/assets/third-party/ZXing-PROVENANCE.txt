@@ -1,0 +1,9 @@
+ZXing core 3.5.3 (Apache 2.0), official upstream Maven Central distribution.
+https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
+SHA-256: 8D8064C1636FDAEF7189DD9055C7D59950A8940A12F2293956446EC3C109FD82
+SHA-1: CA1349214A356CD7958651B2D5A0E1F3811A9C4B (matches Maven Central published .sha1)
+Unmodified local jar is included for repeatable offline builds. LICENSE and NOTICE from
+https://github.com/zxing/zxing/tree/zxing-3.5.3
+The companion requests CAMERA only when the user explicitly opens the in-process QR scanner.
+Images are limited to in-memory luminance frames; no photo is saved and no QR payload is logged.
+Only the existing HSUITE1 envelope is accepted, with unchanged certificate pin and approval flow.
