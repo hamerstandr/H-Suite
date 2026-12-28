@@ -27,6 +27,15 @@ $targets = [ordered]@{
   Downloads='apps/DownloadManagerH/DownloadManagerH/DownloadManager/DownloadManager.csproj'
   Tasks='apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj'
 }
+# Only wipe the generated extension output, never a browser profile or installed app.
+# Reused local build folders otherwise retain the retired extension files.
+$extensionOutput=Join-Path (Get-Location).Path 'bundle\Downloads\Extensions'
+if(Test-Path -LiteralPath $extensionOutput){
+  $resolved=(Resolve-Path -LiteralPath $extensionOutput).Path
+  if($resolved -ne $extensionOutput){throw 'Unexpected generated extension output path'}
+  if((Get-Item -LiteralPath $resolved).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Generated extension output is a reparse point'}
+  Remove-Item -LiteralPath $resolved -Recurse -Force
+}
 foreach ($entry in $targets.GetEnumerator()) {
   dotnet publish $entry.Value -c Release -r win-x64 --self-contained true -o "bundle/$($entry.Key)" -p:DebugType=None
   if ($LASTEXITCODE) {throw "Publish failed for $($entry.Key)"}
