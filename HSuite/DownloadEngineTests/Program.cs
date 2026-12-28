@@ -19,6 +19,8 @@ if(pausedState.State!=System.Windows.Shell.TaskbarItemProgressState.Paused || pa
 activeLarge.IsLengthUnknown=true;
 if(QueuePresentation.Taskbar(states,activeLarge).State!=System.Windows.Shell.TaskbarItemProgressState.Indeterminate || QueuePresentation.Taskbar(new[]{completedView},completedView).State!=System.Windows.Shell.TaskbarItemProgressState.None)throw new Exception("unknown/completed taskbar states failed");
 Console.WriteLine("PASS queue search/status filtering, taskbar aggregate progress, unknown/paused/completed states and selection safety");
+if(ClipboardMonitor.FilterClipboardText("http://127.0.0.1:24682/")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/article")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/archive.zip?token=abc")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/archive.zip")!="https://example.com/archive.zip" || ClipboardMonitor.FilterClipboardText("https://example.com/a.zip\nhttps://example.com/b.pdf").Split(Environment.NewLine).Length!=2) throw new Exception("clipboard navigation filter failed");
+Console.WriteLine("PASS opt-in clipboard recognized public file links only; navigation and token URLs ignored");
 var data=new byte[512*1024]; new Random(41).NextBytes(data);
 using var listener=new HttpListener(); listener.Prefixes.Add("http://127.0.0.1:24681/"); listener.Start();
 var loop=Task.Run(async()=>{while(listener.IsListening){HttpListenerContext ctx;try{ctx=await listener.GetContextAsync();}catch{break;}_=Task.Run(async()=>{

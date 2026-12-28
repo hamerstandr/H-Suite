@@ -20,7 +20,7 @@ public static class QueuePresentation
             "failed" => item.Status == DownloadStatus.Failed,
             _ => true
         };
-        return matches && (string.IsNullOrWhiteSpace(query) || item.FileName.Contains(query, StringComparison.OrdinalIgnoreCase) || item.Group.Contains(query, StringComparison.OrdinalIgnoreCase));
+        return matches && (string.IsNullOrWhiteSpace(query) || (item.FileName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) || (item.Group?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
     }
 
     public static TaskbarState Taskbar(IEnumerable<DownloadItem> transfers, DownloadItem? selected)

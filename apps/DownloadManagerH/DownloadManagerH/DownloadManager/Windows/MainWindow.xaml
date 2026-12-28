@@ -110,7 +110,7 @@
             </WrapPanel>
         </Border>
         <!-- Download List -->
-        <DataGrid ColumnHeaderStyle="{StaticResource DmGridHeaderStyle}" Foreground="{DynamicResource DmText}" x:Name="dgDownloads" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,7,0,0" RowHeight="NaN" MinRowHeight="54" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="{DynamicResource DmAlternateRow}" RowBackground="{DynamicResource DmRow}" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+        <DataGrid Background="{DynamicResource DmRow}" BorderBrush="{DynamicResource DmGlassRim}" ColumnHeaderStyle="{StaticResource DmGridHeaderStyle}" Foreground="{DynamicResource DmText}" x:Name="dgDownloads" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,7,0,0" RowHeight="NaN" MinRowHeight="54" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="{DynamicResource DmAlternateRow}" RowBackground="{DynamicResource DmRow}" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   MouseDoubleClick="DgDownloads_MouseDoubleClick" KeyDown="DgDownloads_KeyDown" SelectionChanged="TaskbarSelection_Changed"
                   LoadingRow="DgDownloads_LoadingRow" ContextMenuOpening="DgDownloads_ContextMenuOpening" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <DataGrid.ContextMenu>
