@@ -41,7 +41,7 @@ foreach ($entry in $targets.GetEnumerator()) {
   if ($LASTEXITCODE) {throw "Publish failed for $($entry.Key)"}
 }
 # Native Messaging is an explicit, per-browser user opt-in. Bundle a standalone stdio host, not a second GUI process.
-dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "bundle/Downloads/NativeHost" -p:DebugType=None
+dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -o "bundle/Downloads/NativeHost" -p:DebugType=None
 if ($LASTEXITCODE) {throw 'Publish failed for BrowserHost'}
 # The APK must be supplied by the release owner. No signing key is exported to CI.
 $androidFlag='0'
