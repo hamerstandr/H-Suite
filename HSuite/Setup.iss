@@ -88,7 +88,7 @@ begin
     '[آماده] ویندوز ۱۰ یا ۱۱ با معماری ۶۴ بیت.' + #13#10 + #13#10 +
     '[آماده] برنامه‌ها محیط اجرایی .NET را همراه دارند و به نصب جداگانه آن نیاز نیست.' + #13#10 + #13#10 +
     NpcapText + #13#10 + #13#10 + AndroidText + #13#10 + #13#10 +
-    'Npcap is optional. Its free license does not allow redistribution. Download and install it from the official website, then click بررسی دوباره.';
+    'Npcap اختیاری است. مجوز رایگان آن اجازه بازتوزیع نمی‌دهد. از وب‌سایت رسمی دریافت و نصب کنید، سپس بررسی دوباره را بزنید.';
 end;
 
 procedure OpenNpcap(Sender: TObject);
