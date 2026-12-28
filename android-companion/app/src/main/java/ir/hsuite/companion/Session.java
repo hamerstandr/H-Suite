@@ -1,0 +1,57 @@
+package ir.hsuite.companion;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.*;
+import org.json.*;
+final class Session {
+ static final int LIMIT=268435456;
+ final Pairing pairing;
+ private volatile String cookie=null;private volatile HttpsURLConnection active;private volatile boolean closed;
+ Session(Pairing p){pairing=p;}
+ void close(){closed=true;cookie=null;HttpsURLConnection c=active;if(c!=null)c.disconnect();}
+ private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length)throws Exception{
+   if(closed)throw new IOException("Session closed");HttpsURLConnection c=pairing.connect(path);active=c;
+   if(closed){c.disconnect();throw new IOException("Session closed");}
+   try {
+     if(cookie!=null)c.setRequestProperty("Cookie",cookie);
+     if(path.equals("/pair"))c.setRequestProperty("X-Code",pairing.code);
+     if(body!=null||upload!=null){
+       c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("X-HSuite","1");
+       long n=upload==null?body.length:length;if(n<0||n>LIMIT)throw new IOException("Invalid length");
+       c.setFixedLengthStreamingMode(n);
+       try(OutputStream out=c.getOutputStream()){if(upload==null)out.write(body);else copy(upload,out,n,true);}
+     }
+     if(c.getResponseCode()!=200)throw new IOException("Server refused request");
+     return c;
+   } catch(Exception e){c.disconnect();throw e;}
+ }
+ JSONObject pair()throws Exception{
+   HttpsURLConnection c=request("/pair",new byte[0],null,0);
+   try{
+     JSONObject info=new JSONObject(text(c,65536));
+     String mode=info.getString("mode");
+     if(!mode.matches("dashboard|drop|gallery|clipboard|remote"))throw new IOException("Unsupported mode");
+     String set=c.getHeaderField("Set-Cookie");
+     if(set==null)throw new IOException("Missing session");
+     String[] parts=set.split(";");
+     if(!parts[0].matches("h_"+mode+"=[0-9A-F]{48}"))throw new IOException("Invalid session cookie");
+     boolean secure=false,http=false,strict=false;
+     for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
+     if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
+     cookie=parts[0];return info;
+   }finally{c.disconnect();}
+ }
+ String get(String path)throws Exception{HttpsURLConnection c=request(path,null,null,0);try{return text(c,65536);}finally{c.disconnect();}}
+ String post(String path,String content)throws Exception{HttpsURLConnection c=request(path,content.getBytes(StandardCharsets.UTF_8),null,0);try{return text(c,65536);}finally{c.disconnect();}}
+ void upload(InputStream in,long length)throws Exception{if(length<=0||length>LIMIT)throw new IOException("Invalid size");HttpsURLConnection c=request("/upload",null,in,length);c.disconnect();}
+ void download(int id,OutputStream out)throws Exception{
+   HttpsURLConnection c=request("/file/"+id,null,null,0);
+   try(InputStream in=c.getInputStream()){long len=c.getContentLengthLong();if(len>LIMIT)throw new IOException("Large file");copy(in,out,len>=0?len:LIMIT,len>=0);}finally{c.disconnect();}
+ }
+ static String text(HttpsURLConnection c,int limit)throws IOException{
+   try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,limit,false);return out.toString("UTF-8");}
+ }
+ static void copy(InputStream in,OutputStream out,long max,boolean exact)throws IOException{
+   byte[] b=new byte[32768];long count=0;int n;while((n=in.read(b))!=-1){count+=n;if(count>max)throw new IOException("Transfer exceeds limit");out.write(b,0,n);}if(exact&&count!=max)throw new IOException("Incomplete transfer");
+ }
+}

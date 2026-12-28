@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Cryptography;
@@ -24,6 +25,9 @@ public sealed class LinkWindow:Window
     readonly Image qr=new(){Height=270,Width=270};
     readonly Button start=new(){Content="شروع نشست خصوصی",Padding=new Thickness(12)};
     readonly CancellationTokenSource life=new();
+    X509Certificate2? nativeCertificate;
+    readonly Button nativeStart=new(){Content="جفت‌سازی امن اندروید",Padding=new Thickness(12)};
+    readonly TextBox nativeCode=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
     WebApplication? server;
     readonly string mode;
     readonly Func<string>? summary;
@@ -43,16 +47,32 @@ public sealed class LinkWindow:Window
             _=>"Only selected photos. Recipients can save copies."
         }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});
         url.Text=Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
-        panel.Children.Add(url);panel.Children.Add(start);panel.Children.Add(status);panel.Children.Add(qr);
+        panel.Children.Add(url);panel.Children.Add(start);panel.Children.Add(nativeStart);panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);
+        nativeStart.Click+=async(_,_)=>{
+            nativeStart.IsEnabled=false;start.IsEnabled=false;
+            try{if(server!=null)await Stop();else await Launch(true);}
+            catch(Exception e){await Stop();status.Text=e.Message;}
+            finally{nativeStart.IsEnabled=true;start.IsEnabled=true;}
+        };
         start.Click+=async(_,_)=>{
-            start.IsEnabled=false;
+            start.IsEnabled=false;nativeStart.IsEnabled=false;
             try{if(server!=null)await Stop();else await Launch();}
             catch(Exception e){await Stop();status.Text=e.Message;}
-            finally{start.IsEnabled=true;}
+            finally{start.IsEnabled=true;nativeStart.IsEnabled=true;}
         };
         Closed+=async(_,_)=>{life.Cancel();await Stop();};
     }
-    async Task Launch(){
+    async Task Launch(bool native=false){
+        if(native){
+            var configured=Environment.GetEnvironmentVariable("HSUITE_LAN_IP");
+            if(Uri.TryCreate(url.Text.Trim(),UriKind.Absolute,out var supplied) && IPAddress.TryParse(supplied.Host,out var parsed) && PrivateIPv4(parsed)) configured=parsed.ToString();
+            var candidates=NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up && (n.NetworkInterfaceType==NetworkInterfaceType.Wireless80211 || n.NetworkInterfaceType==NetworkInterfaceType.Ethernet)).SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(a=>a.Address).Where(PrivateIPv4).Distinct().ToArray();
+            var chosen=candidates.FirstOrDefault(a=>a.ToString()==configured);
+            if(chosen==null && candidates.Length==1)chosen=candidates[0];
+            if(chosen==null)throw new InvalidOperationException("Enter the private Wi-Fi/Ethernet IPv4 as https://IP:17484/; choose the same trusted network as the phone.");
+            url.Text="https://"+chosen+":17484/";
+            if(MessageBox.Show(this,"Start a 15-minute private session on "+chosen+"? Use only your trusted local network. No firewall settings are changed.",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        }
         var address=new Uri(url.Text.Trim());
         if(address.Scheme!="https" || address.PathAndQuery!="/" || address.Fragment!="" || address.UserInfo!="")
             throw new InvalidOperationException("Enter a private HTTPS origin without a path.");
@@ -63,10 +83,12 @@ public sealed class LinkWindow:Window
             else if(mode=="gallery")return;
         }
         var lan=Environment.GetEnvironmentVariable("HSUITE_LAN_IP");
-        var ip=string.IsNullOrEmpty(lan)?IPAddress.Loopback:IPAddress.Parse(lan);
+        var ip=native?IPAddress.Parse(address.Host):string.IsNullOrEmpty(lan)?IPAddress.Loopback:IPAddress.Parse(lan);
         var bytes=ip.GetAddressBytes();
         X509Certificate2? cert=null;
-        if(!ip.Equals(IPAddress.Loopback)){
+        if(native){
+            nativeCertificate=CreateNativeCertificate(ip);cert=nativeCertificate;
+        }else if(!ip.Equals(IPAddress.Loopback)){
             if(bytes.Length!=4 || !(bytes[0]==10 || bytes[0]==192&&bytes[1]==168 || bytes[0]==172&&bytes[1]>=16&&bytes[1]<=31))
                 throw new InvalidOperationException("Private IPv4 required");
             using var store=new X509Store(StoreName.My,StoreLocation.CurrentUser);
@@ -76,32 +98,49 @@ public sealed class LinkWindow:Window
             if(cert==null || address.Port!=17484)throw new InvalidOperationException("Set HSUITE_TLS_CERT and use HTTPS port 17484.");
         }else if(address.IsLoopback) throw new InvalidOperationException("Set HSUITE_LAN_IP and HSUITE_TLS_CERT or enter a private HTTPS proxy forwarding to 127.0.0.1:17484.");
         var key=Token();
-        var app=Create(mode,files,key,ip,cert,Approve,summary);
+        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null);
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
-        using var data=QRCodeGenerator.GenerateQrCode(address.AbsoluteUri+"#"+key,QRCodeGenerator.ECCLevel.M);
+        string qrPayload=native?"HSUITE1|"+ip+"|17484|"+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"|"+key:address.AbsoluteUri+"#"+key;
+        if(native){nativeCode.Text=qrPayload;nativeCode.Visibility=Visibility.Visible;}
+        using var data=QRCodeGenerator.GenerateQrCode(qrPayload,QRCodeGenerator.ECCLevel.M);
         using var image=new PngByteQRCode(data);
         using var stream=new MemoryStream(image.GetGraphic(8));
         var bitmap=new BitmapImage();
         bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();
         qr.Source=bitmap;
-        start.Content="قطع ارتباط";url.IsReadOnly=true;
-        status.Text="QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
+        start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
+        status.Text=native?"با دوربین گوشی QR را اسکن و متن HSUITE1 را در برنامهٔ اندروید وارد کنید. برای جفت‌سازی از همین رایانه تأیید می‌گیریم.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
         _=Expire(app);
     }
+    internal static bool PrivateIPv4(IPAddress ip){var b=ip.GetAddressBytes();return b.Length==4 && (b[0]==10 || b[0]==192&&b[1]==168 || b[0]==172&&b[1]>=16&&b[1]<=31) && b[3]!=0 && b[3]!=255;}
+    internal static X509Certificate2 CreateNativeCertificate(IPAddress ip){
+        if(!PrivateIPv4(ip) && !ip.Equals(IPAddress.Loopback))throw new InvalidOperationException("Private IPv4 required");
+        using var rsa=RSA.Create(2048);
+        var req=new CertificateRequest("CN="+ip,rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+        var san=new SubjectAlternativeNameBuilder();san.AddIpAddress(ip);req.CertificateExtensions.Add(san.Build());
+        req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
+        req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature|X509KeyUsageFlags.KeyEncipherment,true));
+        var usages=new OidCollection{new Oid("1.3.6.1.5.5.7.3.1")};req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(usages,true));
+        using var generated=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
+        byte[] pfx=generated.Export(X509ContentType.Pfx);
+        try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
+    }
+    Task<bool> ConfirmNativePair()=>Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&MessageBox.Show(this,"Allow the phone holding this QR code to connect for this session?",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
     static string Token()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     async Task Expire(WebApplication app){
         try{await Task.Delay(TimeSpan.FromMinutes(15),life.Token);if(server==app)await Stop();}
         catch(OperationCanceledException){}
     }
     async Task Stop(){
-        var app=server;server=null;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";
+        var app=server;server=null;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
             using var limit=new CancellationTokenSource(1200);
             try{await app.StopAsync(limit.Token);}catch(OperationCanceledException){}
             await app.DisposeAsync();
         }
+        nativeCertificate?.Dispose();nativeCertificate=null;
     }
     Task<string?> Approve(string action,string value)=>Dispatcher.InvokeAsync<string?>(()=>{
         if(server==null || life.IsCancellationRequested)return null;
@@ -118,7 +157,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -145,8 +184,9 @@ public sealed class LinkWindow:Window
         app.MapGet("/",()=>Results.Content(page,"text/html; charset=utf-8"));
         IResult SessionInfo()=>Results.Json(new{mode,names=files.Select(p=>Path.GetFileName(p)).ToArray()});
         app.MapGet("/session",SessionInfo);
-        app.MapPost("/pair",IResult (HttpContext ctx)=>{
+        app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             if(ctx.Request.Headers["X-Code"]!=key || Interlocked.Exchange(ref paired,1)!=0)return Results.Unauthorized();
+            if(confirmPair!=null && (!await confirmPair() || ctx.RequestAborted.IsCancellationRequested))return Results.StatusCode(403);
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
             return SessionInfo();
         });

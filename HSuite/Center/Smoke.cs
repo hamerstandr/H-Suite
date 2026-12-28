@@ -69,6 +69,52 @@ internal static class Smoke
                 if(mode!="drop")await Check(http.PostAsync("/upload",new StringContent("data")),404);
             }finally{await app.StopAsync();}
         }
+        // Native pairing certificate and desktop confirmation. Only loopback is bound in tests.
+        using(var native=LinkWindow.CreateNativeCertificate(IPAddress.Loopback)){
+            if(native.GetCertHashString(HashAlgorithmName.SHA256).Length!=64 ||
+               native.NotAfter.ToUniversalTime()-native.NotBefore.ToUniversalTime()>TimeSpan.FromMinutes(17) ||
+               native.Extensions.OfType<X509EnhancedKeyUsageExtension>().Single().EnhancedKeyUsages.Cast<Oid>().All(o=>o.Value!="1.3.6.1.5.5.7.3.1"))
+                throw new Exception("Native certificate contract");
+            bool yes=false;
+            int confirmCount=0;
+            async Task NativePair(bool approved){
+                yes=approved;
+                var key=new string('A',48);
+                await using var nativeApp=LinkWindow.Create("dashboard",Array.Empty<string>(),key,IPAddress.Loopback,native,(_,_)=>Task.FromResult<string?>(null),()=>"synthetic",()=>{confirmCount++;return Task.FromResult(yes);});
+                await nativeApp.StartAsync();
+                try{
+                    using var handler=new HttpClientHandler{UseCookies=true,CookieContainer=new CookieContainer(),AllowAutoRedirect=false,ServerCertificateCustomValidationCallback=(_,cert,_,errors)=>cert!=null && cert.GetCertHashString(HashAlgorithmName.SHA256)==native.GetCertHashString(HashAlgorithmName.SHA256) && (errors & ~(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors))==0};
+                    using var http=new HttpClient(handler){BaseAddress=new Uri("https://127.0.0.1:17484")};
+                    http.DefaultRequestHeaders.Add("X-HSuite","1");
+                    http.DefaultRequestHeaders.Add("X-Code",key);
+                    using var pair=await http.PostAsync("/pair",null);
+                    if((int)pair.StatusCode!=(approved?200:403))throw new Exception("Desktop approval");
+                    using var replay=await http.PostAsync("/pair",null);
+                    if((int)replay.StatusCode!=401)throw new Exception("Native replay");
+                    using var check=await http.GetAsync("/status");
+                    if((int)check.StatusCode!=(approved?200:403))throw new Exception("Native session");
+                    using var unpaired=new HttpClient(new HttpClientHandler{ServerCertificateCustomValidationCallback=handler.ServerCertificateCustomValidationCallback}){BaseAddress=http.BaseAddress};
+                    using var refused=await unpaired.GetAsync("/status");
+                    if((int)refused.StatusCode!=403)throw new Exception("Missing cookie");
+                }finally{await nativeApp.StopAsync();}
+            }
+            await NativePair(false);await NativePair(true);
+            if(confirmCount!=2)throw new Exception("Native confirm count");
+            string? java=Environment.GetEnvironmentVariable("HSUITE_NATIVE_INTEROP_JAVA"), cp=Environment.GetEnvironmentVariable("HSUITE_NATIVE_INTEROP_CP");
+            if(!string.IsNullOrEmpty(java) && !string.IsNullOrEmpty(cp)){
+                string synthetic=new string('A',48);
+                await using var nativeApp=LinkWindow.Create("dashboard",Array.Empty<string>(),synthetic,IPAddress.Loopback,native,(_,_)=>Task.FromResult<string?>(null),()=>"synthetic",()=>Task.FromResult(true));
+                await nativeApp.StartAsync();
+                try{
+                    var psi=new System.Diagnostics.ProcessStartInfo(java){UseShellExecute=false,CreateNoWindow=true};
+                    foreach(string arg in new[]{"-cp",cp,"ir.hsuite.companion.InteropProbe",native.GetCertHashString(HashAlgorithmName.SHA256),synthetic})psi.ArgumentList.Add(arg);
+                    using var proc=System.Diagnostics.Process.Start(psi)??throw new Exception("Java probe unavailable");
+                    using var deadline=new CancellationTokenSource(30000);
+                    try{await proc.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){proc.Kill();throw;}
+                    if(proc.ExitCode!=0)throw new Exception("Java native protocol probe failed");
+                }finally{await nativeApp.StopAsync();}
+            }
+        }
     }finally{folder.Delete(true);}
  }
 }
