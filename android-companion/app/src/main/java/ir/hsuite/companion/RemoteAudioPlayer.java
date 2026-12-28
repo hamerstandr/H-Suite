@@ -1,0 +1,53 @@
+package ir.hsuite.companion;
+
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.os.Handler;
+import android.os.HandlerThread;
+
+/** Serializes all player calls off the UI thread; closing also aborts active network reads. */
+final class RemoteAudioPlayer {
+    interface Listener{void changed(String state);}
+    private final HandlerThread thread;
+    private final Handler handler;
+    private final RemoteAudioDataSource source;
+    private final Listener listener;
+    private volatile boolean closed;
+    private MediaPlayer player;
+    private boolean prepared;
+    RemoteAudioPlayer(Session session,Listener listener){
+        source=new RemoteAudioDataSource(session);this.listener=listener;
+        thread=new HandlerThread("H-Suite-audio");thread.start();handler=new Handler(thread.getLooper());
+    }
+    private void changed(String state){if(!closed)listener.changed(state);}
+    void start(){
+        handler.post(()->{
+            if(closed)return;
+            try{
+                player=new MediaPlayer();
+                player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+                player.setOnPreparedListener(p->{if(closed)return;try{prepared=true;p.start();changed("playing");}catch(RuntimeException e){fail();}});
+                player.setOnCompletionListener(p->{if(closed)return;changed("finished");});
+                player.setOnErrorListener((p,what,extra)->{fail();return true;});
+                player.setDataSource(source);
+                if(!closed)player.prepareAsync();
+            }catch(Exception e){fail();}
+        });
+    }
+    void toggle(){
+        handler.post(()->{
+            if(closed||!prepared||player==null)return;
+            try{if(player.isPlaying()){player.pause();changed("paused");}else{player.start();changed("playing");}}
+            catch(RuntimeException e){fail();}
+        });
+    }
+    private void fail(){
+        if(closed)return;
+        changed("error");close();
+    }
+    void close(){
+        if(closed)return;
+        closed=true;source.close();
+        handler.post(()->{try{if(player!=null)player.release();}catch(RuntimeException ignored){}finally{player=null;prepared=false;thread.quitSafely();}});
+    }
+}

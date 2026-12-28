@@ -44,6 +44,17 @@ final class Session {
      cookie=parts[0];return info;
    }finally{c.disconnect();}
  }
+ boolean isClosed(){return closed;}
+ HttpsURLConnection openAudio(long start,long end)throws Exception{
+   String credential=cookie;
+   if(closed||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||
+      start<0||end<start||end-start>=AudioRange.CHUNK||end>=((long)LIMIT+AudioRange.CHUNK))throw new IOException("Audio session unavailable");
+   HttpsURLConnection c=pairing.connect("/audio");c.setRequestMethod("GET");c.setRequestProperty("Cookie",credential);
+   c.setRequestProperty("Range","bytes="+start+"-"+end);c.setRequestProperty("Accept-Encoding","identity");
+   c.setReadTimeout(15000);
+   if(closed){c.disconnect();throw new IOException("Session closed");}
+   return c;
+ }
  String get(String path)throws Exception{HttpsURLConnection c=request(path,null,null,0);try{return text(c,65536);}finally{c.disconnect();}}
  String post(String path,String content)throws Exception{HttpsURLConnection c=request(path,content.getBytes(StandardCharsets.UTF_8),null,0);try{return text(c,65536);}finally{c.disconnect();}}
  void upload(InputStream in,long length)throws Exception{if(length<=0||length>LIMIT)throw new IOException("Invalid size");HttpsURLConnection c=request("/upload",null,in,length);c.disconnect();}
