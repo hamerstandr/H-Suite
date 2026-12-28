@@ -27,7 +27,7 @@
                     <TextBlock Text="افزودن گروه" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button></StackPanel>
-            <ListBox x:Name="lstGroups" SelectionChanged="LstGroups_SelectionChanged">
+            <ListBox Style="{StaticResource DmListBox}" x:Name="lstGroups" SelectionChanged="LstGroups_SelectionChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
@@ -55,12 +55,12 @@
             </ListBox>
         </DockPanel>
         <!-- تب‌ها و محتوای گروه -->
-        <TabControl Grid.Column="1" Grid.Row="0" x:Name="tabGroupDetails">
+        <TabControl Style="{StaticResource DmTabControl}" Grid.Column="1" Grid.Row="0" x:Name="tabGroupDetails">
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <Image Width="18" Height="18" Source="{StaticResource DmSettingsIcon}"/>
-                        <TextBlock Text="تنظیمات" Margin="5,0,0,0"/>
+                        <TextBlock Text="تنظیمات" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                     </StackPanel>
                 </TabItem.Header>
                 <TabItem.ToolTip>
@@ -86,24 +86,24 @@
                         </StackPanel>
                         <!-- زمان‌بندی -->
                         <WrapPanel Margin="0,0,0,10">
-                            <RadioButton x:Name="rbNoSchedule" Content="بدون زمان‌بندی" GroupName="ScheduleType" Margin="0,0,10,0"/>
-                            <RadioButton x:Name="rbStartup" Content="شروع با برنامه" GroupName="ScheduleType" Margin="0,0,10,0"/>
-                            <RadioButton x:Name="rbScheduleTime" ToolTip="تعیین زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
+                            <RadioButton x:Name="rbNoSchedule" Foreground="{DynamicResource DmText}" Content="بدون زمان‌بندی" GroupName="ScheduleType" Margin="0,0,10,0"/>
+                            <RadioButton x:Name="rbStartup" Foreground="{DynamicResource DmText}" Content="شروع با برنامه" GroupName="ScheduleType" Margin="0,0,10,0"/>
+                            <RadioButton x:Name="rbScheduleTime" Foreground="{DynamicResource DmText}" ToolTip="تعیین زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
-                                    <TextBlock Text="زمان خاص" Margin="5,0,0,0"/>
+                                    <TextBlock Text="زمان خاص" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="rbScheduleWeekly" ToolTip="هفتگی (برای هر روز یک سوییچ و زمان)" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
+                            <RadioButton x:Name="rbScheduleWeekly" Foreground="{DynamicResource DmText}" ToolTip="هفتگی (برای هر روز یک سوییچ و زمان)" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
-                                    <TextBlock Text="هفتگی" Margin="5,0,0,0"/>
+                                    <TextBlock Text="هفتگی" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="rbScheduleDateTime" ToolTip="تعیین تاریخ و زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
+                            <RadioButton x:Name="rbScheduleDateTime" Foreground="{DynamicResource DmText}" ToolTip="تعیین تاریخ و زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
-                                    <TextBlock Text="تاریخ و زمان" Margin="5,0,0,0"/>
+                                    <TextBlock Text="تاریخ و زمان" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
                         </WrapPanel>
@@ -130,7 +130,7 @@
                         <!-- زمان‌بندی: تعیین تاریخ و زمان -->
                         <StackPanel x:Name="panelDateTime" Orientation="Vertical" Margin="8,0,0,10" Visibility="Collapsed">
                             <TextBlock Text="تاریخ:" VerticalAlignment="Center"/>
-                            <DatePicker x:Name="dpDate" Width="120" Margin="10,0"/>
+                            <DatePicker Style="{StaticResource DmDatePicker}" x:Name="dpDate" Width="120" Margin="10,0"/>
                             <TextBlock Text="ساعت شروع:" VerticalAlignment="Center" Margin="10,0,0,0"/>
                             <TextBox x:Name="txtDateTimeTime" Width="80" Margin="10,0" ToolTip="فرمت: HH:mm"/>
                         </StackPanel>
@@ -141,7 +141,7 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <Image Width="18" Height="18" Source="{StaticResource DmGroupIcon}"/>
-                        <TextBlock Text="لیست دانلودها" Margin="5,0,0,0"/>
+                        <TextBlock Text="لیست دانلودها" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                     </StackPanel>
                 </TabItem.Header>
                 <TabItem.ToolTip>
@@ -153,7 +153,7 @@
                         <TextBlock Text="حداکثر دانلود همزمان:" VerticalAlignment="Center"/>
                         <local1:NumericUpDown x:Name="numGroupConcurrent" Width="80" Margin="10,0" Min="1" Max="{x:Static models:Settings.MaxConcurrentDownloadsLimit}" Value="4"/>
                     </StackPanel>
-                    <ListBox x:Name="lstGroupDownloads" MinHeight="140" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox Style="{StaticResource DmListBox}" x:Name="lstGroupDownloads" MinHeight="140" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="5">

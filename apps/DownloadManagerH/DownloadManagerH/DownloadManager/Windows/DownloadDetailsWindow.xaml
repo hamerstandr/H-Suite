@@ -2,7 +2,7 @@
  <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="18" Margin="12" Padding="14">
   <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Image Width="36" Height="36" Source="{StaticResource DmSpeedIcon}"/><StackPanel Margin="10,0"><TextBlock Text="جزئیات دانلود" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="روند دریافت فایل، سرعت و اطلاعات ذخیره‌سازی" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel>
-   <TabControl Grid.Row="1">
+   <TabControl Style="{StaticResource DmTabControl}" Grid.Row="1">
     <TabItem Header="پیشرفت دانلود">
      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="10,12">
       <TextBlock Text="نام فایل" Foreground="{DynamicResource DmMuted}" Margin="0,0,0,4"/><TextBox x:Name="txtFileName" IsReadOnly="True" Height="36" Padding="7,4"/>

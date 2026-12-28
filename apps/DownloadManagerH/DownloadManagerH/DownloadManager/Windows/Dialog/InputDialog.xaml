@@ -25,7 +25,7 @@
      <Separator Margin="0,12"/>
      <StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Image Width="20" Height="20" Source="{StaticResource DmInfoIcon}"/><TextBlock Text="زمان‌بندی اختیاری" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="6,0" VerticalAlignment="Center"/></StackPanel>
      <WrapPanel>
-      <DatePicker x:Name="scheduleDate" AutomationProperties.Name="تاریخ دانلود" Width="150" Margin="0,3,6,3"/>
+      <DatePicker Style="{StaticResource DmDatePicker}" x:Name="scheduleDate" AutomationProperties.Name="تاریخ دانلود" Width="150" Margin="0,3,6,3"/>
       <TextBox x:Name="scheduleTime" AutomationProperties.Name="زمان دانلود" FlowDirection="LeftToRight" Width="82" Margin="0,3,6,3"/>
       <Button Style="{StaticResource DmSecondaryButton}" AutomationProperties.Name="ثبت زمان‌بندی دانلود" Click="BtnSchedule_Click"><StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmSaveIcon}"/><TextBlock Text="ثبت زمان" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
      </WrapPanel>

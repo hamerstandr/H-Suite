@@ -1,4 +1,4 @@
-﻿using DownloadManagerH.Models;
+using DownloadManagerH.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,6 +23,7 @@ namespace DownloadManagerH.Windows.Dialog
     public partial class CompletDialog : Window
     {
         public DownloadItem _item;
+        public DownloadItem Item => _item;
         public CompletDialog(DownloadItem item)
         {
             _item=item;
