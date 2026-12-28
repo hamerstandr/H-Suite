@@ -16,8 +16,10 @@ public static class Program
     {
         if(args.Length==1 && args[0]=="--test-suite"){Smoke.Run().GetAwaiter().GetResult();return;}
         var app=new Application();
+        if(args.Length==1 && args[0]=="--test-wizard"){WizardSmoke.Run();return;}
         H.UI.Glass.Install(true);
-        var mode=args.Length==0?"home":args[0];
+        var firstRun=args.Length==1 && args[0]=="wizard";
+        var mode=args.Length==0||firstRun?"home":args[0];
         using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
         H.Core.SuiteServer? hub=null;
         if(mode=="storage"){app.Run(new Storage());return;}
@@ -25,12 +27,13 @@ public static class Program
         var panel=new StackPanel{Margin=new Thickness(25)};
         var win=new Window{Title="H Suite",Content=new ScrollViewer{Content=panel},Width=510,Height=705,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         H.UI.Glass.Attach(win,true);
+        IconKit.WindowIcon(win,mode=="home"?"center":mode);
         TextBlock Text(string text,int size=16)
         {
             var t=new TextBlock{Text=text,FontSize=size,Foreground=Brushes.White,Margin=new Thickness(4,8,4,10),TextWrapping=TextWrapping.Wrap};
             panel.Children.Add(t);return t;
         }
-        Button Add(string name, Action action)
+        Button Add(string name, Action action, string key="help")
         {
             var button=new Button{Content=name,Padding=new Thickness(14,9,14,9),Margin=new Thickness(2,4,2,4),
                 Background=new SolidColorBrush(Color.FromArgb(220,215,244,249)),FontSize=15};
@@ -42,6 +45,7 @@ public static class Program
             rim.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Button.BackgroundProperty));
             rim.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             button.Template=new ControlTemplate(typeof(Button)){VisualTree=rim};
+            IconKit.Track(button,key);
             button.MouseEnter+=(_,_)=>button.Background=Brushes.White;
             button.MouseLeave+=(_,_)=>button.Background=new SolidColorBrush(Color.FromArgb(220,215,244,249));
             button.Click+=(_,_)=>{try{action();}catch(Exception e){MessageBox.Show(e.Message);}};
@@ -68,9 +72,9 @@ public static class Program
                 clock.Text=left.ToString(@"mm\:ss");
             };
             timer.Start();
-            Add("شروع یا مکث",()=>{if(watch.IsRunning)watch.Stop();else watch.Start();});
-            Add("۲۵ دقیقه تمرکز",()=>{watch.Reset();remaining=TimeSpan.FromMinutes(25);});
-            Add("۵ دقیقه استراحت",()=>{watch.Reset();remaining=TimeSpan.FromMinutes(5);});
+            Add("شروع یا مکث",()=>{if(watch.IsRunning)watch.Stop();else watch.Start();},"play");
+            Add("۲۵ دقیقه تمرکز",()=>{watch.Reset();remaining=TimeSpan.FromMinutes(25);},"focus");
+            Add("۵ دقیقه استراحت",()=>{watch.Reset();remaining=TimeSpan.FromMinutes(5);},"focus");
         } else if(mode=="notes"){
             win.Title="H.Notes";
             Text("H.Notes   /   یادداشت محلی",22);
@@ -92,13 +96,17 @@ public static class Program
                 original=editor.Text;state.Text="ذخیره شد";
             }
             editor.TextChanged+=(_,_)=>state.Text="ویرایش شده";
-            Add("ذخیره",Save);
+            Add("ذخیره",Save,"save");
             win.Closing+=(_,e)=>{try{Save();}catch(Exception x){e.Cancel=true;MessageBox.Show(x.Message);}};
         } else {
             Text("H Suite   /   مرکز برنامه‌ها",24);
+            void ShowWizard()=>new ConnectionWizard(root,chosen=>Launch(@"Center\H.Center.exe",chosen)){Owner=win}.ShowDialog();
+            Add("راه‌اندازی و اتصال گوشی",ShowWizard,"phone");
+            if(firstRun)win.Loaded+=(_,_)=>win.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(ShowWizard));
+            Text("مرکز اتصال و شبکه",13);
             LinkWindow? dashboard=null;
             var connection=Text("سرور محلی • خاموش",15);
-            var toggle=Add("راه‌اندازی سرور H Suite",()=>{});
+            var toggle=Add("راه‌اندازی سرور H Suite",()=>{},"server");
             var online=Text("",14);
             async System.Threading.Tasks.Task Disconnect()
             {
@@ -144,7 +152,7 @@ public static class Program
                 dashboard=new LinkWindow("dashboard",current.Summary){Owner=win};
                 dashboard.Closed+=(_,_)=>dashboard=null;
                 dashboard.Show();
-            });
+            },"link");
             Text("با روشن کردن سرور، برنامه‌های همین حساب ویندوز می‌توانند وضعیت بفرستند و پخش یا صف دانلود را کنترل کنند.",13);
             var controls=new WrapPanel();
             panel.Children.Add(controls);
@@ -156,21 +164,22 @@ public static class Program
                     catch(Exception ex){connection.Text=ex.Message;}
                     finally{action.IsEnabled=true;}
                 };
+                IconKit.Decorate(action,code.ToString().Contains("Pause")?"pause":code.ToString().Contains("Resume")||code.ToString().Contains("Play")?"play":"remote",code.ToString(),20);
                 controls.Children.Add(action);
             }
-            Add("TrafficWatch   •   شبکه و کنترل",()=>Launch(@"Traffic\TrafficWatch.exe"));
-            Add("Music Player H   •   موسیقی",()=>Launch(@"Player\MusicPlayerH.exe"));
-            Add("DownloadManagerH   •   دانلود",()=>Launch(@"Downloads\DownloadManagerH.exe"));
-            Add("ToDoHWork2   •   کارها",()=>Launch(@"Tasks\ToDoHWork2.exe"));
-            Add("H.Focus   •   تمرکز",()=>Launch(@"Center\H.Center.exe","focus"));
-            Add("H.Notes   •   یادداشت",()=>Launch(@"Center\H.Center.exe","notes"));
-            Add("H.Storage   •   تحلیل فضای دیسک",()=>Launch(@"Center\H.Center.exe","storage"));
+            Add("TrafficWatch   •   شبکه و کنترل",()=>Launch(@"Traffic\TrafficWatch.exe"),"traffic");
+            Add("Music Player H   •   موسیقی",()=>Launch(@"Player\MusicPlayerH.exe"),"player");
+            Add("DownloadManagerH   •   دانلود",()=>Launch(@"Downloads\DownloadManagerH.exe"),"downloads");
+            Add("ToDoHWork2   •   کارها",()=>Launch(@"Tasks\ToDoHWork2.exe"),"tasks");
+            Add("H.Focus   •   تمرکز",()=>Launch(@"Center\H.Center.exe","focus"),"focus");
+            Add("H.Notes   •   یادداشت",()=>Launch(@"Center\H.Center.exe","notes"),"notes");
+            Add("H.Storage   •   تحلیل فضای دیسک",()=>Launch(@"Center\H.Center.exe","storage"),"storage");
             Text("MOBILE    •    جفت‌سازی خصوصی",13);
-            Add("H.Drop   •   تبادل فایل",()=>Launch(@"Center\H.Center.exe","drop"));
-            Add("H.Clipboard   •   اشتراک متن",()=>Launch(@"Center\H.Center.exe","clipboard"));
-            Add("H.Gallery   •   گالری تصاویر",()=>Launch(@"Center\H.Center.exe","gallery"));
-            Add("H.Remote   •   کنترل پخش و دانلود",()=>Launch(@"Center\H.Center.exe","remote"));
-            Add("تغییر رنگ شیشه",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet));
+            Add("H.Drop   •   تبادل فایل",()=>Launch(@"Center\H.Center.exe","drop"),"drop");
+            Add("H.Clipboard   •   اشتراک متن",()=>Launch(@"Center\H.Center.exe","clipboard"),"clipboard");
+            Add("H.Gallery   •   گالری تصاویر",()=>Launch(@"Center\H.Center.exe","gallery"),"gallery");
+            Add("H.Remote   •   کنترل پخش و دانلود",()=>Launch(@"Center\H.Center.exe","remote"),"remote");
+            Add("تغییر رنگ منو",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet),"theme");
             var status=Text("به‌روزرسانی با تأیید شما",13);
             async void Update(){
                 try{
@@ -186,7 +195,7 @@ public static class Program
                     }
                 }catch(Exception e){status.Text=e.Message;}
             }
-            Add("بررسی به‌روزرسانی مجموعه",Update);
+            Add("بررسی به‌روزرسانی مجموعه",Update,"update");
         }
         app.Run(win);
     }

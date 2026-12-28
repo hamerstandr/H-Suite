@@ -26,7 +26,7 @@ internal static class Updater
         if(picker.ShowDialog()!=true)throw new OperationCanceledException();
         var zip=picker.FileName;
         var path=await Task.Run(()=>Verify(zip,digest.Substring(7)));
-        Process.Start(new ProcessStartInfo(path,"/SILENT /NORESTART /NOCLOSEAPPLICATIONS /SP-"){UseShellExecute=true});
+        Process.Start(new ProcessStartInfo(path,"/NORESTART"){UseShellExecute=true});
     }
     static string Verify(string file,string expected)
     {
