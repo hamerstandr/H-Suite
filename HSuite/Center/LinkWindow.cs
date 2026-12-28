@@ -28,6 +28,8 @@ public sealed class LinkWindow:Window
     X509Certificate2? nativeCertificate;
     readonly Button nativeStart=new(){Content="جفت‌سازی امن اندروید",Padding=new Thickness(12)};
     readonly TextBox nativeCode=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
+    readonly TextBox manualDetails=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed,FlowDirection=FlowDirection.LeftToRight,Padding=new Thickness(10)};
+    LanDiscovery? discovery;
     WebApplication? server;
     readonly string mode;
     readonly Func<string>? summary;
@@ -47,7 +49,7 @@ public sealed class LinkWindow:Window
             _=>"Only selected photos. Recipients can save copies."
         }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});
         url.Text=Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
-        panel.Children.Add(url);panel.Children.Add(start);panel.Children.Add(nativeStart);panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);
+        panel.Children.Add(url);panel.Children.Add(start);panel.Children.Add(nativeStart);panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
             nativeStart.IsEnabled=false;start.IsEnabled=false;
             try{if(server!=null)await Stop();else await Launch(true);}
@@ -103,7 +105,12 @@ public sealed class LinkWindow:Window
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
         string qrPayload=native?"HSUITE1|"+ip+"|17484|"+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"|"+key:address.AbsoluteUri+"#"+key;
-        if(native){nativeCode.Text=qrPayload;nativeCode.Visibility=Visibility.Visible;}
+        if(native){
+            nativeCode.Text=qrPayload;nativeCode.Visibility=Visibility.Visible;
+            manualDetails.Text="IP: "+ip+"\nPort: 17484\nFingerprint (SHA-256): "+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"\nCode: "+key;
+            manualDetails.Visibility=Visibility.Visible;
+            discovery=LanDiscovery.Start(ip,life.Token);
+        }
         using var data=QRCodeGenerator.GenerateQrCode(qrPayload,QRCodeGenerator.ECCLevel.M);
         using var image=new PngByteQRCode(data);
         using var stream=new MemoryStream(image.GetGraphic(8));
@@ -112,6 +119,7 @@ public sealed class LinkWindow:Window
         qr.Source=bitmap;
         start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
         status.Text=native?"با دوربین گوشی QR را اسکن و متن HSUITE1 را در برنامهٔ اندروید وارد کنید. برای جفت‌سازی از همین رایانه تأیید می‌گیریم.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
+        if(native)status.Text+=discovery!=null?"\nنشانی این رایانه در اسکن خودکار قابل شناسایی است.":"\nاسکن خودکار در این شبکه در دسترس نیست؛ از QR یا ورود دستی استفاده کنید.";
         _=Expire(app);
     }
     internal static bool PrivateIPv4(IPAddress ip){var b=ip.GetAddressBytes();return b.Length==4 && (b[0]==10 || b[0]==192&&b[1]==168 || b[0]==172&&b[1]>=16&&b[1]<=31) && b[3]!=0 && b[3]!=255;}
@@ -127,14 +135,22 @@ public sealed class LinkWindow:Window
         byte[] pfx=generated.Export(X509ContentType.Pfx);
         try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
     }
-    Task<bool> ConfirmNativePair()=>Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&MessageBox.Show(this,"Allow the phone holding this QR code to connect for this session?",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
+    async Task<bool> ConfirmNativePair(){
+        // Single-use protocol: stop advertising as soon as a valid pairing code reaches us.
+        await StopDiscovery();
+        return await Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&MessageBox.Show(this,"Allow the phone holding this pairing code to connect for this session?",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
+    }
+    async Task StopDiscovery(){
+        var current=Interlocked.Exchange(ref discovery,null);
+        if(current!=null)await current.DisposeAsync();
+    }
     static string Token()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     async Task Expire(WebApplication app){
         try{await Task.Delay(TimeSpan.FromMinutes(15),life.Token);if(server==app)await Stop();}
         catch(OperationCanceledException){}
     }
     async Task Stop(){
-        var app=server;server=null;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
+        var app=server;server=null;await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
             using var limit=new CancellationTokenSource(1200);
             try{await app.StopAsync(limit.Token);}catch(OperationCanceledException){}
