@@ -90,3 +90,15 @@ $env:ANDROID_SDK_ROOT = 'C:\path\to\Sdk'
 `-SkipInstallTest` فقط برای تولید بسته بدون نصب روی لپ‌تاپ است. `-BuildId 0` نشان‌دهندهٔ بیلد محلی و نه شناسهٔ یک انتشار GitHub تأییدشده است. ابزار رسمی Inno Setup را از [وب‌سایت سازنده](https://jrsoftware.org/inno-setup/downloads) دریافت و امضای آن را بررسی کنید؛ مجوز تجاری یا استفادهٔ غیرتجاری طبق شرایط سازنده است. در حالت کامل یا Windows-only، پس از انتخاب انتشار، ویزارد واقعی را روی سیستم تست و سپس نسخه را منتشر کنید.
 
 آزمون بدون شبکهٔ ویزارد: `dotnet run --project HSuite/Center -c Release -- --test-wizard` (آیکن‌های دوفرمتی، تغییر عنوان دکمه، مسیر ۳ مرحله، نبودن/قدیمی بودن و خراب‌شدن APK). این آزمون، نصب روی گوشی یا انتقال واقعی را تأیید نمی‌کند.
+
+### ساخت محلی QA ویندوز بدون Windows SDK
+
+گزینهٔ صریح `-UseLocalQaSigning` فقط برای آزمون محلی است و به معنای انتشار یا تأیید امنیتی ویندوز نیست. در CI یا با شناسهٔ بیلد GitHub غیرصفر، بدون `-SkipInstallTest` یا با هویت امضای تولید موجود، رد می‌شود. در صورت نبودن SignTool رسمی، فقط یک گواهی موقتی غیرقابل‌خروج با نام «H Suite Local QA Test Only» در CurrentUser/My ساخته و با Authenticode امضا می‌شود؛ امضاکنندهٔ تعبیه‌شده و SHA-256 فایل قبل و بعد از اعتبارسنجی/بسته‌بندی تطبیق داده می‌شوند. وضعیت اعتماد Windows برای گواهی خودامضا ممکن است UnknownError یا NotTrusted باشد. هیچ گواهی به Trusted Root یا Trusted Publisher افزوده نمی‌شود؛ فایل کلید موقتی پس از ساخت، حتی با شکست ساخت، حذف می‌شود. بسته با `LOCAL-QA-UNTRUSTED-SIGNING.txt` برچسب می‌خورد و هرگز نباید به عنوان انتشار عمومی یا قابل اعتماد معرفی شود. هش اشتباه، تغییر فایل یا امضاکنندهٔ متفاوت پذیرفته نمی‌شود. به هشدارهای ویندوز احترام بگذارید.
+
+برای مثال فقط روی ماشین توسعه:
+
+```powershell
+.\HSuite\Build.ps1 -AndroidApk 'C:\path\to\signed-companion.apk' -RequireAndroid -InnoCompiler 'C:\path\to\verified\ISCC.exe' -BuildId 0 -BuildNumber 100 -UseLocalQaSigning -SkipInstallTest
+```
+
+برای CI و نسخهٔ قابل انتشار همچنان SignTool موجود در Windows SDK و مسیر امضای معمول لازم است. از پوشهٔ خروجی QA برای ساخت عمومی استفاده نکنید.
