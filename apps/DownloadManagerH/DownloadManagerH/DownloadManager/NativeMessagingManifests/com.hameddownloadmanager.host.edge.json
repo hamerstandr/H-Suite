@@ -1,0 +1,7 @@
+{
+  "name": "com.hameddownloadmanager.host",
+  "description": "دانلود منجر حامد - Native Messaging Host",
+  "path": "${DOWNLOADMANAGERH_EXE_PATH}",
+  "type": "stdio",
+  "allowed_origins": []
+}

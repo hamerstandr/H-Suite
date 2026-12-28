@@ -1,0 +1,70 @@
+.center {
+    margin-left: 5%;
+    margin-right: 5%;
+}
+
+.Main {
+    position: relative;
+    margin: 60px auto 0;
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    box-sizing: border-box;
+    border: solid 1px #DDD;
+    border-radius: .5em;
+}
+
+@media (max-width: 991.98px) {
+    .Main2 {
+        max-width: 400px;
+    }
+}
+
+@media (min-width: 576px) {
+    .Main2 {
+        max-width: 100%;
+    }
+}
+
+.Main2 {
+    position: relative;
+    margin: 60px auto 0;
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    background-color: #FFF;
+    padding: 2.25em;
+    box-sizing: border-box;
+    border: solid 1px #DDD;
+    border-radius: .5em;
+    font-family: IRANSans, sans-serif;
+}
+
+/* PWA specific styles */
+@media (display-mode: standalone) {
+    body {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+}
+
+/* Touch-friendly improvements */
+@media (hover: none) and (pointer: coarse) {
+    .btn {
+        min-height: 48px;
+        min-width: 48px;
+    }
+    
+    .stat-item {
+        min-height: 60px;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --card-bg: rgba(30, 30, 46, 0.95);
+        --text-primary: #f5f6fa;
+        --text-secondary: #a4b0be;
+    }
+}

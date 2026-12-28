@@ -1,0 +1,40 @@
+name: H Suite Windows
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build TrafficWatch/TrafficWatch.csproj -c Release
+      - if: hashFiles('HSuite/Test.ps1') != ''
+        run: ./HSuite/Test.ps1
+      - uses: actions/checkout@v6
+        with:
+          repository: hamerstandr/music-player-H
+          ref: 34da3fc59465073cecb692641add82ba8dae644e
+          path: companions/player
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: hamerstandr/DownloadManagerH
+          ref: 577ec10474cbb121f307c85e659358341621d0ff
+          path: companions/downloads
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: hamerstandr/ToDoHWork2
+          ref: 036fdd7355fc1b836bf1cad3d3622dceed0a3f32
+          path: companions/tasks
+          persist-credentials: false
+      - run: dotnet run --project HSuite/Center -c Release -- --test-suite
+      - run: ./HSuite/Build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H-Suite-Windows-x64
+          path: installer/
+          if-no-files-found: error
