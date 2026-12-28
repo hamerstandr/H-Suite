@@ -6,7 +6,7 @@ import org.json.*;
 final class Session {
  static final int LIMIT=268435456;
  final Pairing pairing;
- private volatile String cookie=null;private volatile HttpsURLConnection active;private volatile boolean closed;
+ private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads;
  Session(Pairing p){pairing=p;}
  void close(){closed=true;cookie=null;HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
  private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length)throws Exception{return request(path,body,upload,length,null);}
@@ -41,7 +41,7 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     cookie=parts[0];return info;
+     this.mode=mode;remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));cookie=parts[0];return info;
    }finally{c.disconnect();}
  }
  boolean isClosed(){return closed;}
@@ -57,10 +57,33 @@ final class Session {
  }
  String get(String path)throws Exception{HttpsURLConnection c=request(path,null,null,0);try{return text(c,65536);}finally{c.disconnect();}}
  String post(String path,String content)throws Exception{HttpsURLConnection c=request(path,content.getBytes(StandardCharsets.UTF_8),null,0);try{return text(c,65536);}finally{c.disconnect();}}
- void upload(InputStream in,long length)throws Exception{if(length<=0||length>LIMIT)throw new IOException("Invalid size");HttpsURLConnection c=request("/upload",null,in,length);c.disconnect();}
+ boolean canUpload(){return !closed&&("drop".equals(mode)||remoteFiles);}
+ boolean canReadSelected(){return !closed&&("drop".equals(mode)||"gallery".equals(mode)||remoteFiles);}
+ boolean canReadDownloads(){return !closed&&remoteDownloads;}
+ void upload(InputStream in,long length)throws Exception{
+   if(!canUpload()||length<=0||length>LIMIT)throw new IOException("Upload unavailable");
+   HttpsURLConnection c=request("/upload",null,in,length);c.disconnect();
+ }
+ String listDownloads()throws Exception{
+   if(!canReadDownloads())throw new IOException("Download list unavailable");
+   return get("/downloads");
+ }
  void download(int id,OutputStream out)throws Exception{
-   HttpsURLConnection c=request("/file/"+id,null,null,0);
-   try(InputStream in=c.getInputStream()){long len=c.getContentLengthLong();if(len>LIMIT)throw new IOException("Large file");copy(in,out,len>=0?len:LIMIT,len>=0);}finally{c.disconnect();}
+   if(!canReadSelected()||id<0)throw new IOException("Selected file unavailable");
+   downloadPath("/file/"+id,-1,out);
+ }
+ void downloadManaged(RemoteDownloadItem item,OutputStream out)throws Exception{
+   if(!canReadDownloads()||item==null||!item.canReceive())throw new IOException("Managed file unavailable");
+   downloadPath("/download/"+item.id,item.size,out);
+ }
+ private void downloadPath(String path,long expected,OutputStream out)throws Exception{
+   HttpsURLConnection c=request(path,null,null,0);
+   try(InputStream in=c.getInputStream()){
+     long len=c.getContentLengthLong();
+     if(len>LIMIT||(expected>=0&&len>=0&&len!=expected))throw new IOException("File size mismatch");
+     long limit=expected>=0?expected:len>=0?len:LIMIT;
+     copy(in,out,limit,expected>=0||len>=0);
+   }finally{c.disconnect();}
  }
  static String text(HttpsURLConnection c,int limit)throws IOException{
    try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,limit,false);return out.toString("UTF-8");}
