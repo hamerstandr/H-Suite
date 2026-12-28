@@ -1,4 +1,4 @@
-﻿using DownloadManager.Models;
+using DownloadManager.Models;
 using DownloadManagerH.Controls;
 using DownloadManagerH.Windows;
 using DownloadManagerH.Windows.Dialog;
@@ -35,7 +35,7 @@ namespace DownloadManagerH
             InitializeThemeManager();
             
             // مقداردهی اولیه Native Messaging
-            InitializeNativeMessaging();
+            // Browser integration is started explicitly in Settings, not via a legacy host registration.
             
             // مقداردهی اولیه TrafficWatch Integration
             InitializeTrafficWatchIntegration();

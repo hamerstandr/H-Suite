@@ -430,7 +430,7 @@ namespace DownloadManagerH.Models
         {
             var validLinks = new List<PluginLinkData>();
             
-            foreach (var link in links)
+            foreach (var link in links.Take(50))
             {
                 if (string.IsNullOrWhiteSpace(link.Url))
                     continue;
@@ -441,6 +441,9 @@ namespace DownloadManagerH.Models
                     continue;
                 }
 
+                if (link.Headers?.Count > 0 || link.Cookies?.Count > 0) continue;
+                link.Referrer = string.Empty;
+                link.UserAgent = string.Empty;
                 validLinks.Add(link);
             }
             
@@ -505,9 +508,13 @@ namespace DownloadManagerH.Models
                 if (Settings.AddDownloadsDirectly)
                 {
                     // Add directly without dialog
-                    var downloadItem = CreateDownloadItem(linkData);
-                    _downloadManager.AddDownload(downloadItem);
-                    _downloadManager.SaveDownloads();
+                    await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+                    {
+                        var downloadItem = CreateDownloadItem(linkData);
+                        _downloadManager.AddDownload(downloadItem);
+                        _downloadManager.SaveDownloads();
+                        MainWindow.Me?.RefreshList();
+                    });
                     
                     return true;
                 }
@@ -516,7 +523,7 @@ namespace DownloadManagerH.Models
                     // Show dialog on UI thread
                     var result = false;
                     
-                    System.Windows.Application.Current?.Dispatcher?.InvokeAsync(() =>
+                    await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
                     {
                         try
                         {
@@ -566,7 +573,7 @@ namespace DownloadManagerH.Models
         
         private async Task ProcessBatchDownload(List<PluginLinkData> links, List<string> addedDownloads, List<string> errors)
         {
-            System.Windows.Application.Current?.Dispatcher?.InvokeAsync(() =>
+            await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
             {
                 try
                 {

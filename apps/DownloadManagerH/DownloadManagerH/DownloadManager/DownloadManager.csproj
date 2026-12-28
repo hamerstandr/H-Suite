@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -133,4 +133,5 @@
   </ItemGroup>
 
   <ItemGroup><ProjectReference Include="../../../../HSuite/H.UI/H.UI.csproj" /></ItemGroup>
+  <ItemGroup><None Update="Extensions\HSuite*\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
 </Project>

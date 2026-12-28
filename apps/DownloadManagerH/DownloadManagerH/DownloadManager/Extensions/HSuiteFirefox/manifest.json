@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "H Suite Download Connector",
+  "version": "1.0.0",
+  "description": "Send selected download URLs to H Suite only on request",
+  "permissions": [
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:24680/*"
+  ],
+  "action": {
+    "default_popup": "panel.html"
+  },
+  "background": {
+    "scripts": [
+      "bridge.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hsuite-download@hamerstandr.github.io",
+      "strict_min_version": "109.0"
+    }
+  }
+}

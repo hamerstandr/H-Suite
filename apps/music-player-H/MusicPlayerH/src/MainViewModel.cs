@@ -33,6 +33,7 @@ namespace MusicPlayerH.Services
 
         [ObservableProperty]
         private bool _isPlaying;
+        private bool _allowAutoAdvance;
 
         [ObservableProperty]
         private double _position;
@@ -81,14 +82,14 @@ namespace MusicPlayerH.Services
 
             var ui = Dispatcher.CurrentDispatcher;
             void Post(Action action) => ui.InvokeAsync(() => { if (!_disposed) action(); });
-            _mediaPlayer.Playing += (_, _) => Post(() => IsPlaying = true);
+            _mediaPlayer.Playing += (_, _) => Post(() => { if (_allowAutoAdvance) IsPlaying = true; });
             _mediaPlayer.Paused += (_, _) => Post(() => IsPlaying = false);
             _mediaPlayer.Stopped += (_, _) => Post(() => IsPlaying = false);
-            _mediaPlayer.EndReached += (_, _) => Post(PlayNext);
+            _mediaPlayer.EndReached += (_, _) => Post(() => { if (_allowAutoAdvance && CurrentTrack != null) PlayNext(); });
             _mediaPlayer.LengthChanged += (_, e) =>
             {
                 double seconds = e.Length / 1000.0;
-                Post(() => { Duration = seconds; TotalTime = FormatTime(seconds); });
+                Post(() => { if (CurrentTrack != null) { Duration = seconds; TotalTime = FormatTime(seconds); } });
             };
             _mediaPlayer.Volume = (int)Volume;
             _positionTimer.Interval = TimeSpan.FromMilliseconds(400);
@@ -188,6 +189,7 @@ namespace MusicPlayerH.Services
         {
             if (track == null) return;
 
+            _allowAutoAdvance = true;
             CurrentTrack = track;
             NowPlayingText = $"{track.Title} - {track.Artist}";
 
@@ -201,7 +203,10 @@ namespace MusicPlayerH.Services
             if (_mediaPlayer.IsPlaying)
                 _mediaPlayer.Pause();
             else if (CurrentTrack != null)
+            {
+                _allowAutoAdvance = true;
                 _mediaPlayer.Play();
+            }
             else if (Playlist.Count > 0)
                 PlayTrack(Playlist[0]);
         }
@@ -209,6 +214,7 @@ namespace MusicPlayerH.Services
         [RelayCommand]
         private void Stop()
         {
+            _allowAutoAdvance = false;
             _mediaPlayer.Stop();
             IsPlaying = false;
             Position = 0;
@@ -247,6 +253,7 @@ namespace MusicPlayerH.Services
             {
                 Stop();
                 CurrentTrack = null;
+                Duration = 0; TotalTime = "0:00";
                 NowPlayingText = GetLocalizedString("NoTrackSelected");
             }
         }
@@ -257,6 +264,7 @@ namespace MusicPlayerH.Services
             Stop();
             Playlist.Clear();
             CurrentTrack = null;
+            Duration = 0; TotalTime = "0:00";
             NowPlayingText = GetLocalizedString("NoTrackSelected");
         }
 
@@ -280,7 +288,7 @@ namespace MusicPlayerH.Services
         private void UpdateUiTexts()
         {
             // Update connection status based on current language
-            ConnectionStatus = !CompanionStatus.Publisher.Enabled ? "TrafficWatch · Off" : IsTrafficWatchConnected 
+            ConnectionStatus = !CompanionStatus.Publisher.Enabled ? "H Suite · Off" : IsTrafficWatchConnected
                 ? GetLocalizedString("ConnectedStatus") 
                 : GetLocalizedString("DisconnectedStatus");
             

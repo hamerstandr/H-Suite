@@ -32,8 +32,8 @@
     <sys:String x:Key="MuteButton">🔊</sys:String>
     
     <!-- وضعیت اتصال -->
-    <sys:String x:Key="ConnectedStatus">متصل به TrafficWatch</sys:String>
-    <sys:String x:Key="DisconnectedStatus">TrafficWatch در حال اجرا نیست</sys:String>
+    <sys:String x:Key="ConnectedStatus">متصل به H Suite</sys:String>
+    <sys:String x:Key="DisconnectedStatus">H Suite در حال اجرا نیست</sys:String>
     
     <!-- منوی زبان -->
     <sys:String x:Key="LanguageMenu">🌐 زبان</sys:String>

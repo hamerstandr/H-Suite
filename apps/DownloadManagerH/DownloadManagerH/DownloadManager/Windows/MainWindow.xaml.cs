@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows;
 using Microsoft.Win32;
 using System.IO;
@@ -29,6 +29,16 @@ namespace DownloadManagerH.Windows
         private CompanionStatus.Publisher? statusPublisher;
         private readonly ObservableCollection<DownloadItem> downloadList;
         private NativeMessagingHost? nativeMessagingHost;
+        private DownloadListener? browserBridge;
+        internal bool BrowserBridgeActive => browserBridge != null;
+        internal async System.Threading.Tasks.Task StartBrowserBridgeAsync()
+        {
+            if (browserBridge != null) return;
+            var next = new DownloadListener(manager, 24680, "127.0.0.1");
+            try { await next.StartAsync(); browserBridge = next; }
+            catch { next.Dispose(); throw; }
+        }
+        internal void StopBrowserBridge() { browserBridge?.Dispose(); browserBridge = null; }
         private readonly ClipboardMonitor clipboardMonitor;
         public ObservableCollection<GroupMenuItem> GroupMenuItems { get; set; } = new ObservableCollection<GroupMenuItem>();
         public int DownloadCount => manager.DownloadCount;
@@ -89,7 +99,7 @@ namespace DownloadManagerH.Windows
             this.Closing += MainWindow_Closing;
             
             // راه‌اندازی Native Messaging Host
-            InitializeNativeMessaging();
+            // Do not start a stdio native host inside the normal desktop UI.
             
             // مانیتور کلیپ‌بورد
             clipboardMonitor = new ClipboardMonitor();
@@ -705,6 +715,7 @@ namespace DownloadManagerH.Windows
                 System.Diagnostics.Debug.WriteLine($"خطا در توقف Native Messaging Host: {ex.Message}");
             }
             
+            StopBrowserBridge();
             clipboardMonitor?.Stop();
             manager.SaveDownloads();
             manager.Dispose(); // Proper disposal of resources

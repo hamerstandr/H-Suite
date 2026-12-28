@@ -127,17 +127,17 @@ namespace DownloadManagerH.Windows
 
         private void BtnDownloadChromeExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Chrome");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteChrome");
             Process.Start("explorer.exe", path);
         }
         private void BtnDownloadFirefoxExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Firefox");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteFirefox");
             Process.Start("explorer.exe", path);
         }
         private void BtnDownloadEdgeExtension_Click(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Edge");
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "HSuiteEdge");
             Process.Start("explorer.exe", path);
         }
 
@@ -146,30 +146,31 @@ namespace DownloadManagerH.Windows
         /// </summary>
         private async void BtnCheckNativeMessaging_Click(object sender, RoutedEventArgs e)
         {
+            if (MainWindow.Me is not MainWindow mw) return;
             try
             {
-                var logger = LoggerFactory.GetDefaultLogger();
-                var registrar = new NativeMessagingRegistrar(logger);
-                
-                // نمایش وضعیت فعلی
-                if (registrar.IsRegistered)
+                if (mw.BrowserBridgeActive)
                 {
-                    CustomMessageBox.Show("Native Messaging قبلاً نصب شده است.", "وضعیت", CustomMessageBoxType.OK);
+                    mw.StopBrowserBridge();
+                    CustomMessageBox.Show("ارتباط افزونه متوقف شد.", "H Suite", CustomMessageBoxType.OK);
                 }
                 else
                 {
-                    var result = CustomMessageBox.Show("Native Messaging نصب نیست. آیا می‌خواهید آن را نصب کنید؟", "نصب", CustomMessageBoxType.YesNo);
-                    if (result == CustomMessageBoxResult.Yes)
-                    {
-                        await registrar.RegisterHostAsync();
-                        CustomMessageBox.Show("Native Messaging با موفقیت نصب شد.", "موفق", CustomMessageBoxType.OK);
-                    }
+                    await mw.StartBrowserBridgeAsync();
+                    CustomMessageBox.Show("ارتباط محلی روی 127.0.0.1:24680 فعال شد. کلید را فقط در افزونهٔ H Suite وارد کنید.", "H Suite", CustomMessageBoxType.OK);
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) { CustomMessageBox.Show("اتصال محلی شروع نشد: " + ex.Message, "H Suite", CustomMessageBoxType.Error); }
+        }
+        private void BtnCopyBrowserToken_Click(object sender, RoutedEventArgs e)
+        {
+            if (MainWindow.Me?.BrowserBridgeActive != true)
             {
-                CustomMessageBox.Show($"خطا در بررسی/نصب Native Messaging: {ex.Message}", "خطا", CustomMessageBoxType.OK);
+                CustomMessageBox.Show("ابتدا ارتباط محلی را فعال کنید.", "H Suite", CustomMessageBoxType.OK);
+                return;
             }
+            Clipboard.SetText(Settings.PluginApiToken);
+            CustomMessageBox.Show("کلید فقط در کلیپ‌بورد قرار گرفت؛ آن را فقط در تنظیمات افزونه وارد کنید.", "H Suite", CustomMessageBoxType.OK);
         }
 
         private void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
