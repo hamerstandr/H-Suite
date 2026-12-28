@@ -9,6 +9,10 @@ async function post(path,body='',headers={}){let r=await fetch(path,{method:'POS
 function button(label,fn){let b=add('button',label);b.onclick=async()=>{b.disabled=true;info('در حال بررسی…');try{await fn();info('انجام شد')}catch{info('درخواست رد شد یا ارتباط قطع است. تأیید رایانه و تنظیمات را بررسی کنید.')}finally{b.disabled=false}}}
 async function init(){
 let data=await(await post('/pair','',{'X-Code':key})).json();key='';info('نشست خصوصی • ۱۵ دقیقه');$('title').textContent=data.mode;
+if(data.mode==='dashboard'){
+const box=add('div');box.dir='ltr';box.style.whiteSpace='pre-line';
+async function refresh(){try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();box.textContent=await r.text()||'…';setTimeout(refresh,4000)}catch{box.textContent='';info('نشست قطع شد')}}
+refresh()}
 if(data.mode==='remote') ['پخش یا مکث','بعدی','قبلی','توقف موسیقی','مکث دانلودهای قابل ادامه','ادامهٔ صف دانلود'].forEach((label,i)=>button(label,()=>post('/control/'+(i+1))));
 if(data.mode==='clipboard'){let t=add('textarea');t.maxLength=8192;t.placeholder='متن برای رایانه';button('ارسال متن با تأیید رایانه',()=>post('/clip/write',t.value));button('دریافت از رایانه',async()=>{t.value=await(await post('/clip/read')).text()});button('کپی در گوشی',()=>navigator.clipboard.writeText(t.value))}
 if(data.mode==='drop'){let f=add('input');f.type='file';button('ارسال به رایانه • حداکثر ۲۵۶ مگابایت',()=>{if(!f.files.length||f.files[0].size>268435456)throw Error();return post('/upload',f.files[0])})}

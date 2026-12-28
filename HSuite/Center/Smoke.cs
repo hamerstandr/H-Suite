@@ -15,10 +15,10 @@ internal static class Smoke
         await File.WriteAllTextAsync(file,"test");
         var result=Storage.Scan(folder.FullName,CancellationToken.None);
         if(result.files!=1 || result.bytes!=4)throw new Exception("Storage scan");
-        foreach(var mode in new[]{"drop","clipboard","gallery","remote"}){
+        foreach(var mode in new[]{"drop","clipboard","gallery","remote","dashboard"}){
             var dest=Path.Combine(folder.FullName,"saved.bin");
             Task<string?> Approve(string a,string v)=>Task.FromResult<string?>(a=="file"?dest:a=="read"?"test":null);
-            await using var app=LinkWindow.Create(mode,new[]{file},"sample",IPAddress.Loopback,null,Approve);
+            await using var app=LinkWindow.Create(mode,new[]{file},"sample",IPAddress.Loopback,null,Approve,()=>"music-player");
             await app.StartAsync();
             try{
                 using var http=new HttpClient(new HttpClientHandler{UseCookies=false}){BaseAddress=new Uri("http://127.0.0.1:17484")};
@@ -27,6 +27,7 @@ internal static class Smoke
                     using var response=await task;
                     if((int)response.StatusCode!=code)throw new Exception(mode+" "+response.RequestMessage+" "+response.StatusCode);
                 }
+                await Check(http.GetAsync("/status"),403);
                 await Check(http.GetAsync("/file/0"),403);
                 http.DefaultRequestHeaders.Add("X-Code","sample");
                 using var paired=await http.PostAsync("/pair",null);paired.EnsureSuccessStatusCode();
@@ -42,6 +43,10 @@ internal static class Smoke
                 }else if(mode=="clipboard"){
                     await Check(http.PostAsync("/clip/read",new StringContent("")),200);
                     await Check(http.PostAsync("/clip/write",new StringContent("no")),403);
+                }else if(mode=="dashboard"){
+                    if(await http.GetStringAsync("/status")!="music-player")throw new Exception("Dashboard");
+                    await Check(http.PostAsync("/control/1",null),404);
+                    await Check(http.GetAsync("/file/0"),404);
                 }else await Check(http.PostAsync("/control/9",null),400);
                 if(mode!="drop")await Check(http.PostAsync("/upload",new StringContent("data")),404);
             }finally{await app.StopAsync();}

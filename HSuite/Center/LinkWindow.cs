@@ -26,7 +26,9 @@ public sealed class LinkWindow:Window
     readonly CancellationTokenSource life=new();
     WebApplication? server;
     readonly string mode;
-    public LinkWindow(string name){
+    readonly Func<string>? summary;
+    public LinkWindow(string name,Func<string>? snapshot=null){
+        summary=snapshot;
         mode=name;
         Title="H."+char.ToUpper(name[0])+name.Substring(1);
         Width=505;Height=690;
@@ -34,6 +36,7 @@ public sealed class LinkWindow:Window
         Content=new ScrollViewer{Content=panel};
         panel.Children.Add(new TextBlock{Text=Title,FontSize=30});
         panel.Children.Add(new TextBlock{Text="Private HTTPS address • 15 minutes\n"+(name switch{
+            "dashboard"=>"Read-only view of connected apps. No files or controls.",
             "drop"=>"Only selected files. Approve incoming files on this computer.",
             "remote"=>"Start the H Suite central server. The paired phone can control playback and resumable downloads.",
             "clipboard"=>"Confirm each text exchange on this computer.",
@@ -73,7 +76,7 @@ public sealed class LinkWindow:Window
             if(cert==null || address.Port!=17484)throw new InvalidOperationException("Set HSUITE_TLS_CERT and use HTTPS port 17484.");
         }else if(address.IsLoopback) throw new InvalidOperationException("Set HSUITE_LAN_IP and HSUITE_TLS_CERT or enter a private HTTPS proxy forwarding to 127.0.0.1:17484.");
         var key=Token();
-        var app=Create(mode,files,key,ip,cert,Approve);
+        var app=Create(mode,files,key,ip,cert,Approve,summary);
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
@@ -115,7 +118,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -181,6 +184,7 @@ public sealed class LinkWindow:Window
                 return response==null?Results.StatusCode(403):Results.Text(response);
             }finally{Interlocked.Exchange(ref busy,0);}
         });
+        if(mode=="dashboard" && snapshot!=null)app.MapGet("/status",()=>Results.Text(snapshot()));
         if(mode=="remote")app.MapPost("/control/{id:int}",async Task<IResult> (int id)=>{
             if(id<1||id>6)return Results.BadRequest();
             return await Bus.Send((ActionCode)id)?Results.Ok():Results.Conflict();

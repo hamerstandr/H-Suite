@@ -96,6 +96,7 @@ public static class Program
             win.Closing+=(_,e)=>{try{Save();}catch(Exception x){e.Cancel=true;MessageBox.Show(x.Message);}};
         } else {
             Text("H Suite   /   مرکز برنامه‌ها",24);
+            LinkWindow? dashboard=null;
             var connection=Text("سرور محلی • خاموش",15);
             var toggle=Add("راه‌اندازی سرور H Suite",()=>{});
             var online=Text("",14);
@@ -103,6 +104,7 @@ public static class Program
             {
                 if(hub==null)return;
                 var old=hub;hub=null;
+                dashboard?.Close();
                 H.Core.Bus.SetEnabled(false);
                 await old.DisposeAsync();
                 connection.Text="سرور خاموش است";
@@ -127,7 +129,22 @@ public static class Program
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
             timer.Tick+=(_,_)=>{if(hub!=null)online.Text=hub.Summary();};
             timer.Start();
-            win.Closed+=(_,_)=>{timer.Stop();if(hub!=null)Disconnect().GetAwaiter().GetResult();};
+            win.Closed+=(_,_)=>{
+                timer.Stop();
+                if(hub!=null){
+                    H.Core.Bus.SetEnabled(false);
+                    var old=hub;hub=null;
+                    System.Threading.Tasks.Task.Run(async()=>await old.DisposeAsync()).GetAwaiter().GetResult();
+                }
+            };
+            Add("ساخت داشبورد HTTPS برای گوشی",()=>{
+                if(hub==null || !hub.Running){connection.Text="ابتدا سرور H Suite را روشن کنید";return;}
+                if(dashboard!=null){dashboard.Activate();return;}
+                var current=hub;
+                dashboard=new LinkWindow("dashboard",current.Summary){Owner=win};
+                dashboard.Closed+=(_,_)=>dashboard=null;
+                dashboard.Show();
+            });
             Text("با روشن کردن سرور، برنامه‌های همین حساب ویندوز می‌توانند وضعیت بفرستند و پخش یا صف دانلود را کنترل کنند.",13);
             var controls=new WrapPanel();
             panel.Children.Add(controls);
