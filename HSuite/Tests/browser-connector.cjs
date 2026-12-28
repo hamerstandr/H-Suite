@@ -7,7 +7,7 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   assert.deepEqual(m.permissions,['storage','contextMenus']);assert.deepEqual(m.optional_permissions,['downloads','activeTab','scripting','nativeMessaging']);
   assert.equal(m.incognito,'not_allowed');assert.equal(m.version,'3.3.0');assert(m.name.startsWith('DownloadManagerH'));
   assert.deepEqual(m.host_permissions,['http://127.0.0.1:24680/*']);assert(!m.content_scripts&&!m.web_accessible_resources);
-  const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');assert(background.includes('autoReviewUrl')&&!background.includes('downloads.cancel')&&!background.includes('tabs.create'));
+  const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');assert(background.includes('autoReviewUrl')&&background.includes('downloads.cancel(item.id)')&&!background.includes('downloads.erase')&&!background.includes('downloads.removeFile')&&!background.includes('downloads.pause')&&!background.includes('tabs.create'));
   const panel=fs.readFileSync(path.join(dir,'panel.js'),'utf8');assert(panel.includes("permissions.request({permissions:['nativeMessaging']})")&&panel.includes("bridgeMode:'legacy'")&&panel.includes('candidate.uncertain'));
   const html=fs.readFileSync(path.join(dir,'panel.html'),'utf8');assert(html.includes('id="connect-native"')&&html.includes('id="use-legacy"')&&html.includes('src="bridge.js"'));
   const {cleanLinks,request,nativeRequest,NATIVE_HOST}=require(path.join(dir,'bridge.js'));
