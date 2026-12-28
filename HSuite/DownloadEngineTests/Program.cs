@@ -96,5 +96,23 @@ try{
  bool resumedIntegrity=File.Exists(finished)&&SHA256.HashData(File.ReadAllBytes(finished)).SequenceEqual(SHA256.HashData(data));
  if(!resumed||!resumedIntegrity||paused.DownloadedBytes!=data.Length)throw new Exception("Resume integrity failed");
  Console.WriteLine($"PASS pause at {partial} bytes; duplicate start rejected; resumed SHA-256 verified");
+ // Both known ranged and unknown-size streams must share one aggregate budget.
+ Settings.GlobalSpeedLimitKiB=256;
+ try{
+  var limitedRange=Fixture("ranges","limited-ranges.bin");
+  var limitedChunk=Fixture("chunked","limited-chunked.bin");
+  var pace=System.Diagnostics.Stopwatch.StartNew();
+  var results=await Task.WhenAll(manager.StartDownloadAsync(limitedRange),manager.StartDownloadAsync(limitedChunk)).WaitAsync(TimeSpan.FromSeconds(25));
+  if(results.Any(x=>!x)||!Exact(limitedRange)||!Exact(limitedChunk)||pace.Elapsed.TotalSeconds<3.75)
+   throw new Exception($"Aggregate limiter or integrity failed: {pace.Elapsed.TotalSeconds:F2}s");
+  Console.WriteLine($"PASS aggregate 256 KiB/s limit for range + chunked, 1 MiB in {pace.Elapsed.TotalSeconds:F2}s; SHA-256 verified");
+  var limiter=new AggregateSpeedLimiter();using var cancel=new CancellationTokenSource(100);
+  try{await limiter.WaitAsync(65536,()=>1024,()=>false,cancel.Token);throw new Exception("Cancellation failed");}
+  catch(OperationCanceledException){}
+  if(!await limiter.WaitAsync(65536,()=>0,()=>false))throw new Exception("Unlimited mode failed");
+  Settings.Save();Settings.GlobalSpeedLimitKiB=0;Settings.Load();
+  if(Settings.GlobalSpeedLimitKiB!=256)throw new Exception("Limit persistence failed");
+  Console.WriteLine("PASS limiter cancellation, unlimited mode and persisted preference");
+ }finally{Settings.GlobalSpeedLimitKiB=0;}
 
 }finally{listener.Stop();await loop;}

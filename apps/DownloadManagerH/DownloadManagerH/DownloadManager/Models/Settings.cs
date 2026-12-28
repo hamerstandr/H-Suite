@@ -28,7 +28,7 @@ namespace DownloadManagerH.Models
 
         // ==================== تنظیمات اصلی ====================
         public static int ParallelParts { get; set; } = 4;
-        public static int MaxConcurrentDownloadsLimit { get; set; } = 5;
+        public static int MaxConcurrentDownloadsLimit { get; set; } = 5; public static int GlobalSpeedLimitKiB { get; set; } = 0;
         public static bool EnableStartup { get; set; } = false;
         public static bool MonitorClipboard { get; set; } = true;
         public static bool AddDownloadsDirectly { get; set; } = false;
@@ -236,7 +236,7 @@ namespace DownloadManagerH.Models
                     var settingsData = new SettingsData
                     {
                         ParallelParts = ParallelParts,
-                        MaxConcurrentDownloadsLimit = MaxConcurrentDownloadsLimit,
+                        MaxConcurrentDownloadsLimit = MaxConcurrentDownloadsLimit, GlobalSpeedLimitKiB = GlobalSpeedLimitKiB,
                         EnableStartup = EnableStartup,
                         MonitorClipboard = MonitorClipboard,
                         AddDownloadsDirectly = AddDownloadsDirectly,
@@ -294,7 +294,7 @@ namespace DownloadManagerH.Models
                     if (settingsData != null)
                     {
                         ParallelParts = settingsData.ParallelParts;
-                        MaxConcurrentDownloadsLimit = settingsData.MaxConcurrentDownloadsLimit;
+                        MaxConcurrentDownloadsLimit = settingsData.MaxConcurrentDownloadsLimit; GlobalSpeedLimitKiB = Math.Clamp(settingsData.GlobalSpeedLimitKiB, 0, 1048576);
                         EnableStartup = settingsData.EnableStartup;
                         MonitorClipboard = settingsData.MonitorClipboard;
                         AddDownloadsDirectly = settingsData.AddDownloadsDirectly;
@@ -338,7 +338,7 @@ namespace DownloadManagerH.Models
             lock (_lock)
             {
                 ParallelParts = 4;
-                MaxConcurrentDownloadsLimit = 5;
+                MaxConcurrentDownloadsLimit = 5; GlobalSpeedLimitKiB = 0;
                 EnableStartup = false;
                 MonitorClipboard = true;
                 AddDownloadsDirectly = false;
@@ -384,7 +384,7 @@ namespace DownloadManagerH.Models
     public class SettingsData
     {
         public int ParallelParts { get; set; } = 4;
-        public int MaxConcurrentDownloadsLimit { get; set; } = 5;
+        public int MaxConcurrentDownloadsLimit { get; set; } = 5; public int GlobalSpeedLimitKiB { get; set; }
         public bool EnableStartup { get; set; } = false;
         public bool MonitorClipboard { get; set; } = true;
         public bool AddDownloadsDirectly { get; set; } = false;

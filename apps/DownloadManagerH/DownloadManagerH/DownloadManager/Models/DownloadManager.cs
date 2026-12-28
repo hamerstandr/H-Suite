@@ -17,7 +17,7 @@ namespace DownloadManagerH.Models
     {
         public List<DownloadItem> Downloads { get; set; } = [];
         private const string SaveFile = "downloads.json";
-        private readonly SemaphoreSlim downloadSemaphore = new(Settings.CountConctionDownloads);
+        private readonly AggregateSpeedLimiter speedLimiter = new(); private readonly SemaphoreSlim downloadSemaphore = new(Settings.CountConctionDownloads);
         private readonly System.Timers.Timer scheduleTimer;
         private readonly System.Collections.Concurrent.ConcurrentDictionary<DownloadItem, byte> running = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<DownloadItem, CancellationTokenSource> unknownStreams = new();
@@ -611,6 +611,7 @@ namespace DownloadManagerH.Models
                         stop.Token.ThrowIfCancellationRequested();
                         if(read>budget-actual || read>ReserveLimitedCapacity(tempDirectory))
                             throw new IOException("حجم دانلود بدون اندازه مشخص از سقف ۱ گیگابایت یا فضای ایمن دیسک بیشتر شد.");
+                        if(!await speedLimiter.WaitAsync(read,()=>Settings.GlobalSpeedLimitKiB*1024L,()=>IsStopped(item),stop.Token))return false;
                         await output.WriteAsync(buffer.AsMemory(0,read),stop.Token);
                         actual+=read;
                         item.DownloadedBytes=actual;
@@ -728,6 +729,12 @@ namespace DownloadManagerH.Models
                     }
                     int read = await stream.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining));
                     if (read == 0) throw new EndOfStreamException("اتصال قبل از تکمیل بخش قطع شد.");
+                    if(!await speedLimiter.WaitAsync(read,()=>Settings.GlobalSpeedLimitKiB*1024L,
+                        ()=>item.Status is DownloadStatus.Paused or DownloadStatus.Stopped))
+                    {
+                        part.Status=PartStatus.Pending;
+                        return;
+                    }
                     await fs.WriteAsync(buffer, 0, read);
                     remaining -= read;
                     part.Downloaded += read;

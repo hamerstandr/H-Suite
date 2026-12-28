@@ -46,7 +46,7 @@ namespace DownloadManagerH.Windows
                 colorPickerTheme.SetHexColor(themeColor);
             }
             
-            toggleAddDirect.IsChecked = Settings.AddDownloadsDirectly;
+            numSpeedLimit.Value = Settings.GlobalSpeedLimitKiB; toggleAddDirect.IsChecked = Settings.AddDownloadsDirectly;
             toggleAddDirect.Checked += (s, e) => Settings.AddDownloadsDirectly = true;
             toggleAddDirect.Unchecked += (s, e) => Settings.AddDownloadsDirectly = false;
             
@@ -109,7 +109,7 @@ namespace DownloadManagerH.Windows
 
             Settings.ParallelParts = txtParts.Value;
             Settings.MaxConcurrentDownloadsLimit = numMaxConcurrent.Value;
-            Settings.CountConctionDownloads = numConcurrentDownloads.Value;
+            Settings.CountConctionDownloads = numConcurrentDownloads.Value; Settings.GlobalSpeedLimitKiB = numSpeedLimit.Value;
             Settings.EnableStartup = toggleStartup.IsChecked == true;
             Settings.MonitorClipboard = toggleClipboard.IsChecked == true;
             Settings.DefaultDownloadPath = txtDefaultPath.Text;

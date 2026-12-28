@@ -33,9 +33,15 @@
                     <TextBlock Text="حداکثر دانلود همزمان:" VerticalAlignment="Center" Width="170"/>
                     <local1:NumericUpDown x:Name="numMaxConcurrent" Width="80" Min="1" Max="20" Value="{x:Static models:Settings.MaxConcurrentDownloadsLimit}"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Grid.Row="2" Margin="0,0,0,10">
+                <StackPanel Grid.Row="2"><StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                     <TextBlock Text="تعداد اتصالات موازی:" VerticalAlignment="Center" Width="170"/>
                     <local1:NumericUpDown x:Name="numConcurrentDownloads" Width="80" Min="1" Max="20" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="سقف سرعت مجموع (کیلوبایت/ثانیه):" VerticalAlignment="Center" Width="240"/>
+                    <local1:NumericUpDown x:Name="numSpeedLimit" Width="120" Min="0" Max="1048576" />
+                    <TextBlock Text="۰ = نامحدود" VerticalAlignment="Center" Margin="8,0"/>
+                </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Grid.Row="3" Margin="0,0,0,10">
                     <TextBlock Text="🐱‍💻 استارت‌آپ ویندوز:" VerticalAlignment="Center" Width="170"/>
