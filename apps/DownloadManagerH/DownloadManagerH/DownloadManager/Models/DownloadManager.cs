@@ -20,6 +20,9 @@ namespace DownloadManagerH.Models
         private readonly SemaphoreSlim downloadSemaphore = new(Settings.CountConctionDownloads);
         private readonly System.Timers.Timer scheduleTimer;
         private readonly System.Collections.Concurrent.ConcurrentDictionary<DownloadItem, byte> running = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<DownloadItem, CancellationTokenSource> unknownStreams = new();
+        private const long UnknownLengthLimit = 1024L * 1024 * 1024;
+        private const long UnknownDiskReserve = 128L * 1024 * 1024;
         private readonly ILogger _logger;
         private readonly ConnectionPoolManager _connectionPool;
         private readonly ResourceManager _resourceManager;
@@ -321,10 +324,21 @@ namespace DownloadManagerH.Models
                         
                         var range = response.Content.Headers.ContentRange;
                         item.CanResume = response.StatusCode == System.Net.HttpStatusCode.PartialContent;
-                        if (item.CanResume && (range?.From != 0 || range.To != 0 || range.Unit != "bytes"))
+                        if (response.StatusCode != System.Net.HttpStatusCode.OK && !item.CanResume)
+                            throw new IOException("پاسخ کامل سرور معتبر نیست.");
+                        if (item.CanResume && (range?.From != 0 || range.To != 0 || range.Unit != "bytes" ||
+                            range.Length is null or <= 0 ||
+                            response.Content.Headers.ContentLength is long probeLength && probeLength != 1))
                             throw new IOException("پاسخ آزمایشی سرور معتبر نیست.");
                         item.Validator = response.Headers.ETag is { IsWeak: false } tag ? tag.ToString() :
                             response.Content.Headers.LastModified?.ToString("R");
+                        if (!item.CanResume && response.Content.Headers.ContentLength == null)
+                        {
+                            // Use the same complete 200 body that ignored the probe's Range header.
+                            // No fictitious total, no second GET of potentially different content.
+                            return await DownloadUnknownLengthAsync(item,response,tempFile,finalFile,overwrite);
+                        }
+                        item.IsLengthUnknown = false;
                         item.TotalBytes = (item.CanResume ? range?.Length : response.Content.Headers.ContentLength) ?? 0;
                         
                         if (item.TotalBytes == 0)
@@ -541,6 +555,113 @@ namespace DownloadManagerH.Models
             }
         }
 
+        private static bool IsStopped(DownloadItem item) => item.Status is DownloadStatus.Paused or DownloadStatus.Stopped;
+        private static long ReserveLimitedCapacity(string path)
+        {
+            var root=Path.GetPathRoot(Path.GetFullPath(path)) ?? throw new IOException("مسیر ذخیره نامعتبر است.");
+            return Math.Max(0,new DriveInfo(root).AvailableFreeSpace-UnknownDiskReserve);
+        }
+
+        // A body without a length must have an unambiguous end-of-message: chunked HTTP/1.1
+        // or HTTP/2+. A close-delimited HTTP/1.x interruption is indistinguishable from EOF.
+        private async Task<bool> DownloadUnknownLengthAsync(DownloadItem item,HttpResponseMessage response,string tempFile,string finalFile,bool overwrite)
+        {
+            if (response.Content.Headers.ContentRange!=null ||
+                (response.Version.Major<2 && response.Headers.TransferEncodingChunked!=true))
+                throw new IOException("دانلود بدون حجم مشخص به پایان معتبر HTTP نیاز دارد.");
+            item.CanResume=false;
+            item.IsLengthUnknown=true;
+            item.TotalBytes=0;
+            item.DownloadedBytes=0;
+            item.Progress=0;
+            item.ParallelParts=1;
+            item.Parts.Clear();
+            if(IsStopped(item)){item.Status=DownloadStatus.Stopped;return false;}
+
+            using var stop=new CancellationTokenSource();
+            if(!unknownStreams.TryAdd(item,stop))throw new IOException("دانلود در حال اجراست.");
+            bool committed=false,tempOwned=false,stageOwned=false;
+            string? stage=null;
+            long actual=0;
+            try
+            {
+                if(IsStopped(item)){item.Status=DownloadStatus.Stopped;return false;}
+                var tempDirectory=Path.GetDirectoryName(tempFile)!;
+                Directory.CreateDirectory(tempDirectory);
+                long budget=Math.Min(UnknownLengthLimit,ReserveLimitedCapacity(tempDirectory));
+                if(budget<=0)throw new IOException("فضای کافی برای دانلود بدون حجم مشخص وجود ندارد.");
+                using(var output=new FileStream(tempFile,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan))
+                {
+                    tempOwned=true;
+                    using var input=await response.Content.ReadAsStreamAsync(stop.Token);
+                    byte[] buffer=new byte[65536];
+                    var clock=System.Diagnostics.Stopwatch.StartNew();
+                    long sample=0;
+                    while(true)
+                    {
+                        if(IsStopped(item))return false;
+                        using var idle=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                        idle.CancelAfter(TimeSpan.FromSeconds(60));
+                        int read;
+                        try{read=await input.ReadAsync(buffer.AsMemory(),idle.Token);}
+                        catch(OperationCanceledException) when(!stop.IsCancellationRequested)
+                        {throw new IOException("خواندن بدنه دانلود بیش از یک دقیقه متوقف شد.");}
+                        if(read==0)break;
+                        if(IsStopped(item))return false;
+                        stop.Token.ThrowIfCancellationRequested();
+                        if(read>budget-actual || read>ReserveLimitedCapacity(tempDirectory))
+                            throw new IOException("حجم دانلود بدون اندازه مشخص از سقف ۱ گیگابایت یا فضای ایمن دیسک بیشتر شد.");
+                        await output.WriteAsync(buffer.AsMemory(0,read),stop.Token);
+                        actual+=read;
+                        item.DownloadedBytes=actual;
+                        if(clock.ElapsedMilliseconds>=500){
+                            item.Speed=$"{(actual-sample)/1024d/clock.Elapsed.TotalSeconds:F1} KB/s";
+                            sample=actual;clock.Restart();DownloadUpdated?.Invoke(this,item);
+                        }
+                    }
+                    if(actual<=0)throw new IOException("فایل خالی است.");
+                    await output.FlushAsync(stop.Token);
+                    if(output.Length!=actual)throw new IOException("اندازه فایل موقت نامعتبر است.");
+                }
+                if(IsStopped(item))return false;
+                stop.Token.ThrowIfCancellationRequested();
+                Directory.CreateDirectory(item.SavePath);
+                if(new FileInfo(tempFile).Length!=actual)throw new IOException("اندازه فایل موقت نامعتبر است.");
+                // Stage on destination volume, never copy directly over an existing target.
+                if(actual>ReserveLimitedCapacity(item.SavePath))throw new IOException("فضای کافی برای ذخیره امن فایل نهایی وجود ندارد.");
+                stage=Path.Combine(item.SavePath,$".hsuite-{Guid.NewGuid():N}.part");
+                using(var src=new FileStream(tempFile,FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.Asynchronous|FileOptions.SequentialScan))
+                using(var dst=new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan))
+                {
+                    stageOwned=true;
+                    await src.CopyToAsync(dst,65536,stop.Token);
+                    await dst.FlushAsync(stop.Token);
+                    if(dst.Length!=actual)throw new IOException("اندازه فایل مقصد موقت نامعتبر است.");
+                }
+                lock(item)
+                {
+                    if(IsStopped(item)||stop.IsCancellationRequested)return false;
+                    File.Move(stage,finalFile,overwrite);
+                    committed=true;
+                    item.TotalBytes=actual;
+                    item.IsLengthUnknown=false;
+                    item.Progress=100;
+                    item.Status=DownloadStatus.Completed;
+                }
+                _logger.LogDownloadEvent(item,"دانلود بدون حجم اولیه تکمیل شد",new{FinalPath=finalFile,Size=actual});
+                ShowCompeleteDalog(item);
+                return true;
+            }
+            catch(Exception ex) when((ex is OperationCanceledException or IOException or HttpRequestException)&&(stop.IsCancellationRequested||IsStopped(item))){return false;}
+            finally
+            {
+                unknownStreams.TryRemove(item,out _);
+                try{if(stageOwned&&stage!=null && File.Exists(stage))File.Delete(stage);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){_logger.LogWarning("پاک‌سازی موقت مقصد انجام نشد: "+ex.GetType().Name);}
+                try{if(tempOwned&&File.Exists(tempFile))File.Delete(tempFile);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){_logger.LogWarning("پاک‌سازی موقت انجام نشد: "+ex.GetType().Name);}
+                if(!committed){item.TotalBytes=0;item.DownloadedBytes=0;item.Progress=0;item.IsLengthUnknown=true;}
+            }
+        }
+
         private async Task DownloadPartAsync(DownloadItem item, DownloadPart part, string tempFile, Action<int> record, System.Collections.Concurrent.ConcurrentBag<string> currentDownloadErrors)
         {
             if (part.Status == PartStatus.Completed) return;
@@ -639,10 +760,13 @@ namespace DownloadManagerH.Models
 
         public void PauseDownload(DownloadItem item)
         {
-            if (item.CanResume)
-                item.Status = DownloadStatus.Paused;
-            else
-                item.Status = DownloadStatus.Stopped;
+            lock(item)
+            {
+                if(item.Status==DownloadStatus.Completed)return;
+                item.Status=item.CanResume?DownloadStatus.Paused:DownloadStatus.Stopped;
+                if(unknownStreams.TryGetValue(item,out var transfer))
+                    try{transfer.Cancel();}catch(ObjectDisposedException){}
+            }
             
             // ذخیره فوری وضعیت دانلود
             SaveDownloads();

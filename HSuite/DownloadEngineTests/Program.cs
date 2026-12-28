@@ -7,12 +7,20 @@ var data=new byte[512*1024]; new Random(41).NextBytes(data);
 using var listener=new HttpListener(); listener.Prefixes.Add("http://127.0.0.1:24681/"); listener.Start();
 var loop=Task.Run(async()=>{while(listener.IsListening){HttpListenerContext ctx;try{ctx=await listener.GetContextAsync();}catch{break;}_=Task.Run(async()=>{
  try{
-  bool slow=ctx.Request.Url?.AbsolutePath=="/slow-ranges"; bool ranges=slow||ctx.Request.Url?.AbsolutePath=="/ranges";
+  string? route=ctx.Request.Url?.AbsolutePath;
+  bool slow=route=="/slow-ranges"; bool ranges=slow||route=="/ranges";
+  bool chunked=route is "/chunked" or "/slow-chunked" or "/empty-chunked";
+  if(route=="/unknown-range"){
+    ctx.Response.StatusCode=206;ctx.Response.Headers["Content-Range"]="bytes 0-0/*";ctx.Response.ContentLength64=1;
+    await ctx.Response.OutputStream.WriteAsync(data.AsMemory(0,1));return;
+  }
   long start=0,end=data.Length-1;string? header=ctx.Request.Headers["Range"];
   if(ranges&&header?.StartsWith("bytes=")==true){var parts=header[6..].Split('-');start=long.Parse(parts[0]);end=string.IsNullOrEmpty(parts[1])?end:long.Parse(parts[1]);ctx.Response.StatusCode=206;ctx.Response.Headers["Content-Range"]=$"bytes {start}-{end}/{data.Length}";}
-  ctx.Response.ContentLength64=end-start+1;ctx.Response.Headers["ETag"]="\"fixture-v1\"";if(ranges)ctx.Response.Headers["Accept-Ranges"]="bytes";
+  if(chunked)ctx.Response.SendChunked=true;else ctx.Response.ContentLength64=end-start+1;ctx.Response.Headers["ETag"]="\"fixture-v1\"";if(ranges)ctx.Response.Headers["Accept-Ranges"]="bytes";
   if(ctx.Request.HttpMethod!="HEAD"){
-    if(!slow)await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)start,(int)(end-start+1)));
+    if(route=="/empty-chunked")return;
+    if(route=="/slow-chunked"){for(long offset=start;offset<=end;){int count=(int)Math.Min(8192,end-offset+1);await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)offset,count));await ctx.Response.OutputStream.FlushAsync();offset+=count;await Task.Delay(45);}}
+    else if(!slow)await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)start,(int)(end-start+1)));
     else for(long offset=start;offset<=end;){int count=(int)Math.Min(8192,end-offset+1);await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)offset,count));await ctx.Response.OutputStream.FlushAsync();offset+=count;await Task.Delay(45);}
   }
  }catch{}finally{ctx.Response.Close();}
@@ -25,6 +33,57 @@ try{
   Console.WriteLine($"{mode} completed={ok} status={item.Status} downloaded={item.DownloadedBytes} expected={data.Length} integrity={integrity} parts={item.Parts.Count}");
   if(!ok||!integrity||item.DownloadedBytes!=data.Length)Environment.ExitCode=1;
  }
+ DownloadItem Fixture(string route,string fileName){
+  var item=new DownloadItem{Url="http://127.0.0.1:24681/"+route,FileName=fileName,SavePath=Settings.DefaultDownloadPath,ParallelParts=4};manager.AddDownload(item);return item;
+ }
+ string Target(DownloadItem item)=>Path.Combine(item.SavePath,item.FileName);
+ bool Exact(DownloadItem item)=>File.Exists(Target(item))&&SHA256.HashData(File.ReadAllBytes(Target(item))).SequenceEqual(SHA256.HashData(data));
+ string Part(DownloadItem item)=>Path.Combine(Settings.TempDirectory,$"{item.TransferId:N}.part");
+ var chunk=Fixture("chunked","unknown.bin");
+ if(!await manager.StartDownloadAsync(chunk)||!Exact(chunk)||chunk.TotalBytes!=data.Length||chunk.DownloadedBytes!=data.Length||
+    chunk.IsLengthUnknown||chunk.CanResume||chunk.Progress!=100||File.Exists(Part(chunk)))throw new Exception("chunked complete exact bytes");
+ var unknown=Fixture("slow-chunked","cancel-unknown.bin");
+ var pending=manager.StartDownloadAsync(unknown);
+ for(int i=0;i<200&&unknown.DownloadedBytes==0;i++)await Task.Delay(20);
+ if(unknown.DownloadedBytes<=0||!unknown.IsLengthUnknown||unknown.TotalBytes!=0||unknown.Progress!=0||unknown.CanResume||unknown.ProgressText.Contains("%"))
+    throw new Exception("Unknown size/progress must not fabricate total");
+ manager.PauseDownload(unknown);
+ if(await pending.WaitAsync(TimeSpan.FromSeconds(10))||unknown.Status!=DownloadStatus.Stopped||File.Exists(Target(unknown))||
+    File.Exists(Part(unknown)))throw new Exception("Unknown cancellation did not discard partial");
+ if(!await manager.StartDownloadAsync(unknown)||!Exact(unknown)||unknown.TotalBytes!=data.Length)
+    throw new Exception("Unknown retry did not restart from byte zero");
+ var protectedTarget=Fixture("slow-chunked","existing-race.bin");
+ var firstUnknown=manager.StartDownloadAsync(protectedTarget);
+ for(int i=0;i<200&&protectedTarget.DownloadedBytes==0;i++)await Task.Delay(20);
+ if(protectedTarget.DownloadedBytes<=0)throw new Exception("Could not observe race fixture");
+ byte[] original="preexisting-content"u8.ToArray();
+ await File.WriteAllBytesAsync(Target(protectedTarget),original);
+ if(await firstUnknown||!File.ReadAllBytes(Target(protectedTarget)).SequenceEqual(original)||File.Exists(Part(protectedTarget))||
+    Directory.EnumerateFiles(protectedTarget.SavePath,".hsuite-*.part").Any())throw new Exception("Unknown race overwrote existing target or left staging");
+ var alreadyExists=Fixture("chunked","existing-before.bin");await File.WriteAllBytesAsync(Target(alreadyExists),original);
+ if(await manager.StartDownloadAsync(alreadyExists)||!File.ReadAllBytes(Target(alreadyExists)).SequenceEqual(original))
+    throw new Exception("Preexisting target overwritten without approval");
+ foreach(var invalid in new[]{ "unknown-range","empty-chunked" }){
+  var item=Fixture(invalid,invalid+".bin");
+  if(await manager.StartDownloadAsync(item)||File.Exists(Target(item))||File.Exists(Part(item)))throw new Exception("Malformed/empty download accepted: "+invalid);
+ }
+ // Raw HTTP/1.1 fixture deliberately terminates mid-chunk; no clean terminal zero chunk.
+ using(var raw=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0)){
+  raw.Start();int rawPort=((IPEndPoint)raw.LocalEndpoint).Port;
+  var send=Task.Run(async()=>{
+    using var peer=await raw.AcceptTcpClientAsync();
+    using var socket=peer.GetStream();
+    byte[] request=new byte[4096];int read=await socket.ReadAsync(request);
+    if(read<=0)throw new Exception("No request");
+    await socket.WriteAsync(System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10000\r\n"));
+    await socket.WriteAsync(data.AsMemory(0,1024));await socket.FlushAsync();
+  });
+  var truncated=Fixture("truncated","truncated.bin");truncated.Url="http://127.0.0.1:"+rawPort+"/truncated";
+  if(await manager.StartDownloadAsync(truncated).WaitAsync(TimeSpan.FromSeconds(15))||File.Exists(Target(truncated))||File.Exists(Part(truncated)))
+    throw new Exception("Broken chunk was promoted");
+  await send.WaitAsync(TimeSpan.FromSeconds(5));
+ }
+ Console.WriteLine("PASS chunked unknown length, honest progress, stop/restart, truncated/empty/malformed 206 rejection, existing target preservation");
  var paused=new DownloadItem{Url="http://127.0.0.1:24681/slow-ranges",FileName="pause.bin",SavePath=Settings.DefaultDownloadPath,ParallelParts=4};manager.AddDownload(paused);
  var first=manager.StartDownloadAsync(paused);
  for(int i=0;i<100&&paused.DownloadedBytes==0;i++)await Task.Delay(20);
