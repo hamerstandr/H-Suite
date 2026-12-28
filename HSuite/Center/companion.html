@@ -8,7 +8,7 @@ function add(tag,label='',parent='tools'){let el=document.createElement(tag);el.
 async function post(path,body='',headers={}){let r=await fetch(path,{method:'POST',headers:{'X-HSuite':'1',...headers},body});if(!r.ok)throw Error(r.status);return r}
 function button(label,fn){let b=add('button',label);b.onclick=async()=>{b.disabled=true;info('در حال بررسی…');try{await fn();info('انجام شد')}catch{info('درخواست رد شد یا ارتباط قطع است. تأیید رایانه و تنظیمات را بررسی کنید.')}finally{b.disabled=false}}}
 async function init(){
-let data=await(await post('/pair','',{'X-Code':key})).json();key='';info('نشست خصوصی • ۱۵ دقیقه');$('title').textContent=data.mode;
+let response=key?await post('/pair','',{'X-Code':key}):await fetch('/session',{cache:'no-store'});if(!response.ok)throw Error(response.status);let data=await response.json();key='';info('نشست خصوصی • ۱۵ دقیقه');$('title').textContent=data.mode;
 if(data.mode==='dashboard'){
 const box=add('div');box.dir='ltr';box.style.whiteSpace='pre-line';
 async function refresh(){try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();box.textContent=await r.text()||'…';setTimeout(refresh,4000)}catch{box.textContent='';info('نشست قطع شد')}}

@@ -143,10 +143,12 @@ public sealed class LinkWindow:Window
             await next();
         });
         app.MapGet("/",()=>Results.Content(page,"text/html; charset=utf-8"));
+        IResult SessionInfo()=>Results.Json(new{mode,names=files.Select(p=>Path.GetFileName(p)).ToArray()});
+        app.MapGet("/session",SessionInfo);
         app.MapPost("/pair",IResult (HttpContext ctx)=>{
             if(ctx.Request.Headers["X-Code"]!=key || Interlocked.Exchange(ref paired,1)!=0)return Results.Unauthorized();
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
-            return Results.Json(new{mode,names=files.Select(p=>Path.GetFileName(p)).ToArray()});
+            return SessionInfo();
         });
         if(mode is "gallery" or "drop"){
             app.MapGet("/file/{id:int}",IResult (int id)=>{
