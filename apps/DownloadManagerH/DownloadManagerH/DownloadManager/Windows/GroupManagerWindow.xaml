@@ -4,7 +4,7 @@
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:windows="clr-namespace:DownloadManagerH.Windows"
         xmlns:local1="clr-namespace:DownloadManagerH.Controls"
-        Title="مدیریت گروه‌ها" Height="500" Width="900" 
+        Title="مدیریت گروه‌ها" Height="500" Width="900"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
 >
     <Window.ToolTip>
@@ -21,9 +21,9 @@
         </Grid.RowDefinitions>
         <!-- لیست گروه‌ها و دکمه افزودن -->
         <StackPanel Grid.Column="0" Grid.RowSpan="2" Margin="0,0,10,0">
-            <Button ToolTip="افزودن گروه" Width="150" Height="40" Margin="0,0,0,10" Click="BtnAddGroup_Click">
+            <Button ToolTip="افزودن گروه" AutomationProperties.Name="افزودن گروه" Width="150" Height="40" Margin="0,0,0,10" Click="BtnAddGroup_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="20" Height="20" Source="{StaticResource PlusIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmAddIcon}"/>
                     <TextBlock Text="افزودن گروه" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
@@ -31,7 +31,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
-                            <Button ToolTip="حذف گروه" Width="60" Height="32" Margin="5,0,0,0" Click="BtnDeleteGroup_Click">
+                            <Button ToolTip="حذف گروه" AutomationProperties.Name="حذف گروه" Width="60" Height="32" Margin="5,0,0,0" Click="BtnDeleteGroup_Click">
                                 <Button.Style>
                                     <Style TargetType="Button">
                                         <Setter Property="Visibility" Value="Visible"/>
@@ -44,7 +44,7 @@
                                     </Style>
                                 </Button.Style>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Image Width="16" Height="16" Source="{StaticResource CrossIcon}"/>
+                                    <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
                                     <!--<TextBlock Text="حذف" Margin="5,0,0,0"/>-->
                                 </StackPanel>
                             </Button>
@@ -59,7 +59,7 @@
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource SettingsIcon}"/>
+                        <Image Width="18" Height="18" Source="{StaticResource DmSettingsIcon}"/>
                         <TextBlock Text="تنظیمات" Margin="5,0,0,0"/>
                     </StackPanel>
                 </TabItem.Header>
@@ -69,9 +69,9 @@
                 <Border Background="#f5f5f5" CornerRadius="10" Padding="10" Margin="20">
                     <StackPanel x:Name="panelGroupSettings">
                         <!-- پیام هشدار برای گروه پیش‌فرض -->
-                        <Border x:Name="alertDefaultGroup" Visibility="Collapsed" Margin="0,0,0,10" CornerRadius="8" BorderThickness="0" 
+                        <Border x:Name="alertDefaultGroup" Visibility="Collapsed" Margin="0,0,0,10" CornerRadius="8" BorderThickness="0"
                                 Background="#FF9800" Padding="12">
-                            <TextBlock Text="تنظیمات گروه پیش‌فرض را نمی‌توان تغییر داد." 
+                            <TextBlock Text="تنظیمات گروه پیش‌فرض را نمی‌توان تغییر داد."
                                        Foreground="White" FontWeight="Bold" FontSize="15" TextAlignment="Center"/>
                         </Border>
                         <!-- نام گروه -->
@@ -158,21 +158,21 @@
                             <DataTemplate>
                                 <DockPanel>
                                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
-                                    <Button ToolTip="بالا بردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnUpPriority_Click">
+                                    <Button ToolTip="بالا بردن اولویت" AutomationProperties.Name="بالا بردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnUpPriority_Click">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource upIcon}"/>
                                             <TextBlock Text="بالا" Margin="5,0,0,0" Foreground="White"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button ToolTip="پایین آوردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnDownPriority_Click">
+                                    <Button ToolTip="پایین آوردن اولویت" AutomationProperties.Name="پایین آوردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnDownPriority_Click">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource downIcon}"/>
                                             <TextBlock Text="پایین" Margin="5,0,0,0" Foreground="White"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button ToolTip="حذف دانلود از لیست" Width="80" Height="38" Margin="5,0,0,0" Click="BtnRemoveDownload_Click">
+                                    <Button ToolTip="حذف دانلود از لیست" AutomationProperties.Name="حذف دانلود از لیست" Width="80" Height="38" Margin="5,0,0,0" Click="BtnRemoveDownload_Click">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Image Width="14" Height="14" Source="{StaticResource CrossIcon}"/>
+                                            <Image Width="14" Height="14" Source="{StaticResource DmCloseIcon}"/>
                                             <TextBlock Text="حذف" Margin="5,0,0,0" Foreground="White"/>
                                         </StackPanel>
                                     </Button>
@@ -185,30 +185,30 @@
         </TabControl>
         <!-- دکمه‌های پایین صفحه -->
         <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button ToolTip="بستن پنجره" Width="100" Height="40" Margin="5,0,0,0" Click="BtnClose_Click">
+            <Button ToolTip="بستن پنجره" AutomationProperties.Name="بستن پنجره" Width="100" Height="40" Margin="5,0,0,0" Click="BtnClose_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource CrossIcon}"/>
+                    <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
                     <TextBlock Text="بستن" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="ذخیره تغییرات صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnSaveGroupSettings_Click">
+            <Button ToolTip="ذخیره تغییرات صف" AutomationProperties.Name="ذخیره تغییرات صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnSaveGroupSettings_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource SaveIcon}"/>
+                    <Image Width="16" Height="16" Source="{StaticResource DmSaveIcon}"/>
                     <TextBlock Text="ذخیره" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="شروع صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnStartQueue_Click">
+            <Button ToolTip="شروع صف" AutomationProperties.Name="شروع صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnStartQueue_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource PlayIcon}"/>
+                    <Image Width="16" Height="16" Source="{StaticResource DmPlayIcon}"/>
                     <TextBlock Text="شروع" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="توقف صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnPauseQueue_Click">
+            <Button ToolTip="توقف صف" AutomationProperties.Name="توقف صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnPauseQueue_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource PauseIcon}"/>
+                    <Image Width="16" Height="16" Source="{StaticResource DmPauseIcon}"/>
                     <TextBlock Text="توقف" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
         </StackPanel>
     </Grid>
-</Window> 
+</Window>

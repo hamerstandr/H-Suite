@@ -7,20 +7,14 @@
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:controls="clr-namespace:DownloadManager.Controls"
         mc:Ignorable="d"
-        Title="دانلود منجر حامد" Height="600" Width="900" Icon="/icons8_chevron_down_480px.png" FlowDirection="RightToLeft">
-    <Window.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#BEEAE7" Offset="0"/>
-            <GradientStop Color="#E9F3FF" Offset="0.48"/>
-            <GradientStop Color="#D5D5F9" Offset="1"/>
-        </LinearGradientBrush>
-    </Window.Background>
+        Title="دانلود منجر حامد" Height="680" Width="1040" MinWidth="760" MinHeight="480" Icon="/icons8_chevron_down_480px.png" FlowDirection="RightToLeft" Background="{StaticResource DmGlassCanvas}">
+
     <Window.Resources>
         <!--<models:GroupColorConverter x:Key="GroupColorConverter"/>
         <models:StatusColorConverter x:Key="StatusColorConverter"/>
         <models:CompletedOnlyConverter x:Key="CompletedOnlyConverter" />-->
     </Window.Resources>
-    <Border Background="#99FFFFFF" CornerRadius="18" BorderBrush="#E6FFFFFF" BorderThickness="1" Margin="10" Padding="6">
+    <Border Background="{StaticResource DmGlassPanel}" CornerRadius="20" BorderBrush="{StaticResource DmGlassRim}" BorderThickness="1" Margin="10" Padding="6">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" MinHeight="24"/>
@@ -29,8 +23,8 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <!-- File Menu -->
-        <Menu Grid.Row="0" Margin="0,0,0,5">
-            <MenuItem Header="فایل" Icon="{StaticResource FileIcon}">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="4,2,4,10"><Image Width="38" Height="38" Source="{StaticResource DmDownloadIcon}"/><StackPanel Margin="10,0"><TextBlock Text="مدیر دانلود" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource DmText}"/><TextBlock Text="H Suite | صف دانلود و فایل‌های دریافتی" FontSize="12" Foreground="{StaticResource DmMuted}"/></StackPanel></StackPanel><Menu Background="Transparent" Margin="0,0,0,5">
+            <MenuItem Header="فایل" Icon="{StaticResource DmFileIcon}">
                 <MenuItem Header="مدیریت گروه‌ها/صف‌ها" Click="MenuGroupManager_Click" />
                 <Separator/>
                 <MenuItem Header="خروجی لیست دانلودها" Click="btnExport_Click"/>
@@ -38,63 +32,61 @@
                 <Separator/>
                 <MenuItem Header="خروج" Click="MenuExit_Click"/>
             </MenuItem>
-        </Menu>
+        </Menu></StackPanel>
         <!-- Toolbar -->
-        <ToolBar Grid.Row="1" Background="#88FFFFFF" Padding="8" BorderThickness="0" Margin="0,0,0,0"  >
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0" >
-                
+        <Border Grid.Row="1" Background="{StaticResource DmGlassPanel}" BorderBrush="{StaticResource DmGlassRim}" BorderThickness="1" CornerRadius="14" Padding="6"><WrapPanel VerticalAlignment="Center" Margin="4,0">
+
                 <Button x:Name="btnAdd" ToolTip="افزودن دانلود جدید" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnAdd_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource PlusIcon}"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmAddIcon}"/>
                         <TextBlock Text="افزودن" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnRemove" ToolTip="حذف دانلود" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnRemove_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource CrossIcon}"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmRemoveIcon}"/>
                         <TextBlock Text="حذف" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnStart" ToolTip="شروع دانلود" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnStart_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource PlayIcon}"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmPlayIcon}"/>
                         <TextBlock Text="شروع" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnPause" ToolTip="توقف موقت" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnPause_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource PauseIcon}"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmPauseIcon}"/>
                         <TextBlock Text="توقف" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnResume" ToolTip="ادامه دانلود" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnResume_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource PlayIcon}"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmPlayIcon}"/>
                         <TextBlock Text="ادامه" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnSettings" ToolTip="تنظیمات برنامه" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnSettings_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource SettingsIcon}"/>
+                        <Image Width="18" Height="18" Source="{StaticResource DmSettingsIcon}"/>
                         <TextBlock Text="تنظیمات" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnHelp" ToolTip="راهنمای برنامه" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnHelp_Click">
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource HelpIcon}"/>
+                        <Image Width="18" Height="18" Source="{StaticResource DmHelpIcon}"/>
                         <TextBlock Text="راهنما" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnResourceTest" ToolTip="تست‌های عملکرد منابع" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnResourceTest_Click">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🧪" FontSize="16" Margin="2,0"/>
+                        <Image Width="20" Height="20" Source="{StaticResource DmTestIcon}"/>
                         <TextBlock Text="تست منابع" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
-            </StackPanel>
-        </ToolBar>
+            </WrapPanel></Border>
         <!-- Download List -->
-        <DataGrid x:Name="dgDownloads" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,10,0,0" RowHeight="40" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="#99EAF4FF" RowBackground="#CEFFFFFF" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" 
+        <DataGrid x:Name="dgDownloads" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,10,0,0" RowHeight="48" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="#DCEAF5F8" RowBackground="#F4FFFFFF" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   MouseDoubleClick="DgDownloads_MouseDoubleClick" KeyDown="DgDownloads_KeyDown"
                   LoadingRow="DgDownloads_LoadingRow" ContextMenuOpening="DgDownloads_ContextMenuOpening" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <DataGrid.ContextMenu>
@@ -123,14 +115,14 @@
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="نام فایل"  Width="180" >
+                <DataGridTemplateColumn Header="نام فایل" Width="2*" MinWidth="150" >
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Width="auto" Height="16"/>
+                            <StackPanel Orientation="Horizontal" Margin="6,0"><Image Width="23" Height="23" Source="{StaticResource DmFileIcon}"/><TextBlock Text="{Binding FileName}" ToolTip="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="7,0"/></StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="پیشرفت" Width="160">
+                <DataGridTemplateColumn Header="پیشرفت" Width="*" MinWidth="125">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <Grid>
@@ -158,12 +150,12 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="کنترل" Width="100">
+                <DataGridTemplateColumn Header="کنترل" Width="80">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <!-- دکمه یکپارچه شروع/توقف -->
-                                <Button Width="80" Height="38" Margin="2,0" Click="btnToggleDownload_Click"  Style="{DynamicResource btnstate}">
+                                <Button Width="58" Height="38" Margin="2,0" Click="btnToggleDownload_Click"  Style="{DynamicResource btnstate}" AutomationProperties.Name="{Binding StatusFa}">
                                     <!--<Button.Style>
                                         <Style TargetType="Button">
                                             <Setter Property="Background" Value="Green"/>
@@ -190,27 +182,13 @@
                                         </Style>
                                     </Button.Style>-->
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Foreground="White" Margin="0">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="▶️"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Downloading">
-                                                            <Setter Property="Text" Value="⏸️"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Paused">
-                                                            <Setter Property="Text" Value="▶️"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Completed">
-                                                            <Setter Property="Text" Value="✅"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Failed">
-                                                            <Setter Property="Text" Value="🔄"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <Image Width="26" Height="26"><Image.Style><Style TargetType="Image">
+<Setter Property="Source" Value="{StaticResource DmPlayIcon}"/>
+<Style.Triggers>
+<DataTrigger Binding="{Binding Status}" Value="Downloading"><Setter Property="Source" Value="{StaticResource DmPauseIcon}"/></DataTrigger>
+<DataTrigger Binding="{Binding Status}" Value="Completed"><Setter Property="Source" Value="{StaticResource DmCheckIcon}"/></DataTrigger>
+<DataTrigger Binding="{Binding Status}" Value="Failed"><Setter Property="Source" Value="{StaticResource DmRefreshIcon}"/></DataTrigger>
+</Style.Triggers></Style></Image.Style></Image>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
@@ -251,26 +229,26 @@
             </DataGrid.Columns>
         </DataGrid>
         <!-- StatusBar در پایین صفحه -->
-        <StatusBar Grid.Row="3" VerticalAlignment="Bottom" Background="#88FFFFFF" Foreground="#333" FontWeight="Bold">
+        <StatusBar Grid.Row="3" VerticalAlignment="Bottom" Background="Transparent" Foreground="{StaticResource DmText}" FontWeight="Bold">
             <StatusBarItem>
                 <StackPanel VerticalAlignment="Top" Orientation="Horizontal">
                     <TextBlock Text="تعداد کل دانلودها: "/>
                     <TextBlock Text="{Binding DownloadCount}"/>
                 </StackPanel>
-                
+
             </StatusBarItem>
             <StatusBarItem>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text=" | میانگین سرعت: "/>
                     <TextBlock Text="{Binding AverageSpeed}"/>
-                    <TextBlock Text=" KB/s"/>
+                    <TextBlock Text=" کیلوبایت/ثانیه"/>
                 </StackPanel>
-                
+
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right" >
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="© دانلود منجر حامد | طراحی شده با " Foreground="#888" FontWeight="Bold"/>
-                    <Image Width="20" Height="20" Source="{StaticResource HeartIcon}"/>
+                    <TextBlock Text="مدیر دانلود • H Suite " Foreground="#888" FontWeight="Bold"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmHeartIcon}"/>
                 </StackPanel>
             </StatusBarItem>
         </StatusBar>

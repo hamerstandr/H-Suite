@@ -9,17 +9,17 @@ function cleanLinks(values) {
  return [...links];
 }
 async function request(path,token,urls){
- if(!token || typeof token!=='string')throw new Error('Pair H Suite first');
- if(path!=='status'&&path!=='add')throw new Error('Unsupported request');
+ if(!token || typeof token!=='string')throw new Error('ابتدا کلید اتصال H Suite را ذخیره کنید');
+ if(path!=='status'&&path!=='add')throw new Error('درخواست پشتیبانی نمی‌شود');
  const body=path==='add'?JSON.stringify({links:cleanLinks(urls).map(url=>({url})),type:'manual',extensionVersion:'1.0.0'}):undefined;
- if(body&&JSON.parse(body).links.length===0)throw new Error('No valid download links');
+ if(body&&JSON.parse(body).links.length===0)throw new Error('هیچ پیوند معتبر دانلودی وارد نشده');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
  try{
   const res=await fetch(ORIGIN+'/'+path+'/',{method:body?'POST':'GET',headers:{'X-DMH-Api-Token':token,...(body?{'Content-Type':'application/json'}:{})},body,redirect:'error',credentials:'omit',cache:'no-store',signal:controller.signal});
-  if(!res.ok)throw new Error('H Suite HTTP '+res.status);
+  if(!res.ok)throw new Error('خطای اتصال H Suite: '+res.status);
   const data=await res.json();
-  if(path==='add'&&(!data.success||!(data.addedCount>0)))throw new Error('No downloads confirmed');
-  if(path==='status'&&data.status!=='running')throw new Error('Invalid H Suite response');
+  if(path==='add'&&(!data.success||!(data.addedCount>0)))throw new Error('هیچ دانلودی تأیید نشد');
+  if(path==='status'&&data.status!=='running')throw new Error('پاسخ نامعتبر از H Suite');
   return data;
  }finally{clearTimeout(timer);}
 }
