@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
@@ -45,7 +45,7 @@ namespace TrafficWatch
         private readonly System.Timers.Timer timer;
         private View.WelcomeWindow welcomeWindow;
         private CompanionStatus.Publisher? publisher;
-        internal string CompanionSummary {get;private set;} = "H Suite • offline";
+        internal string CompanionSummary {get;private set;} = "H Suite • آفلاین";
         
         private void Application_Startup(object sender, StartupEventArgs e)
         {
@@ -69,7 +69,7 @@ namespace TrafficWatch
             DashboardAddonService.Instance.Initialize();
             
             publisher = new CompanionStatus.Publisher("traffic",()=>1,
-                online=>CompanionSummary=online?"H Suite • online":"H Suite • offline");
+                online=>CompanionSummary=online?"H Suite • آنلاین":"H Suite • آفلاین");
             Exit+=(_,_)=>publisher.Dispose();
             
             _Server = new Server();

@@ -84,7 +84,7 @@ namespace TrafficWatch.View.Dashboard
 
                 if (status.IsRunning)
                 {
-                    TxtStatus.Text = "Connected";
+                    TxtStatus.Text = "متصل";
                     TxtStatus.Foreground = System.Windows.Media.Brushes.Green;
                     TxtActiveDownloads.Text = status.ActiveDownloads.ToString();
                     TxtDownloadSpeed.Text = FormatSpeed(status.TotalDownloadSpeed);
@@ -95,7 +95,7 @@ namespace TrafficWatch.View.Dashboard
                 }
                 else
                 {
-                    TxtStatus.Text = "Disconnected";
+                    TxtStatus.Text = "قطع ارتباط";
                     TxtStatus.Foreground = System.Windows.Media.Brushes.Red;
                     TxtActiveDownloads.Text = "0";
                     TxtDownloadSpeed.Text = "0 KB/s";
@@ -123,7 +123,7 @@ namespace TrafficWatch.View.Dashboard
             {
                 DownloadsList.Children.Add(new TextBlock
                 {
-                    Text = "No active downloads",
+                    Text = "دانلود فعالی نیست",
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Foreground = System.Windows.Media.Brushes.Gray
                 });

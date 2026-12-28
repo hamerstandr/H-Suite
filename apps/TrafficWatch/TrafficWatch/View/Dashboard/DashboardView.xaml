@@ -45,7 +45,7 @@
             </TabControl.Resources>
             
             <!-- تب پیش‌فرض - خوش‌آمدگویی -->
-            <TabItem Header="Dashboard">
+            <TabItem Header="داشبورد">
                 <Grid Margin="10">
                     <TextBlock Text="Welcome to TrafficWatch Dashboard! Select an addon tab to view details." 
                                FontSize="16" 

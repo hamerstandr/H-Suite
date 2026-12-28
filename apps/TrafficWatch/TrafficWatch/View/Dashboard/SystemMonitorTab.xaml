@@ -12,7 +12,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" 
-                   Text="System Monitor" 
+                   Text="پایش سیستم"
                    FontSize="20" 
                    FontWeight="Bold"
                    HorizontalAlignment="Center"

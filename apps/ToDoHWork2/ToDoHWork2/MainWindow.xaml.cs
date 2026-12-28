@@ -79,7 +79,7 @@ namespace ToDoHWork2
 
         private void Add_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new InputDialog("Enter Title");
+            var dialog = new InputDialog("نام دفتر کار جدید را وارد کنید:");
             dialog.Owner = this;
             if (dialog.ShowDialog() == true && !string.IsNullOrEmpty(dialog.Result))
             {

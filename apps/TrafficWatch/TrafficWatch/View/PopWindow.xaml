@@ -1,4 +1,4 @@
-﻿<Window x:Class="TrafficWatch.PopWindow"
+<Window x:Class="TrafficWatch.PopWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -345,10 +345,10 @@
                 <Label x:Name="lblUpload" Content="0" HorizontalAlignment="Left" Margin="122,68,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
                 <Label Content="IPAddress :" HorizontalAlignment="Left" Margin="10,120,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
 
-                <Label Content="All Traffic Send" HorizontalAlignment="Left" Margin="10,146,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
+                <Label Content="کل ترافیک ارسالی" HorizontalAlignment="Left" Margin="10,146,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
                 <Label x:Name="lblBytesSent" Content="0" HorizontalAlignment="Left" Margin="122,146,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
 
-                <Label Content="All Traffic Received" HorizontalAlignment="Left" Margin="10,172,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
+                <Label Content="کل ترافیک دریافتی" HorizontalAlignment="Left" Margin="10,172,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
                 <Label x:Name="lblBytesReceived" Content="0" HorizontalAlignment="Left" Margin="122,172,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
 
             </Grid>
