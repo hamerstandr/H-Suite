@@ -25,22 +25,22 @@
 
         <!-- دکمه‌ها -->
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button x:Name="btnOverwrite" ToolTip="جایگزینی فایل"  Margin="0,0,10,0" Click="BtnOverwrite_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button x:Name="btnOverwrite" ToolTip="جایگزینی فایل"  Margin="0,0,10,0" Click="BtnOverwrite_Click" Style="{StaticResource DmDangerButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource overIcon}"/>
-                    <TextBlock Text="جایگزینی (Overwrite)" />
+                    <TextBlock Text="جایگزینی (Overwrite)"  Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="btnRename" ToolTip="تغییر نام" Width="120" Margin="0,0,10,0" Click="BtnRename_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button x:Name="btnRename" ToolTip="تغییر نام" MinWidth="120" Margin="0,0,10,0" Click="BtnRename_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource EditIcon}"/>
-                    <TextBlock Text="تغییر نام" Margin="5,0,0,0"/>
+                    <TextBlock Text="تغییر نام" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="btnCancel" ToolTip="انصراف" Width="120" Click="BtnCancel_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button x:Name="btnCancel" ToolTip="انصراف" MinWidth="120" Click="BtnCancel_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
-                    <TextBlock Text="انصراف" Margin="5,0,0,0"/>
+                    <TextBlock Text="انصراف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
         </StackPanel>

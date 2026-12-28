@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:DownloadManagerH.Windows"
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:controls="clr-namespace:DownloadManager.Controls"
-        Title="جزئیات دانلود" Height="580" Width="600"
+        Title="جزئیات دانلود" Height="580" Width="690"
         ResizeMode="CanResize" MinWidth="620" MinHeight="470" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}" Icon="/icons8_chevron_down.ico">
     <Window.ToolTip>
         جزئیات دانلود
@@ -48,7 +48,7 @@
                     <!--<TextBlock x:Name="txtMainProgress" Margin="0,5,0,0"/>-->
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
                         <!-- دکمه یکپارچه شروع/توقف -->
-                        <Button x:Name="btnToggleDownload" Width="80" Height="40" Padding="0" Margin="5,0,0,0" Click="BtnToggleDownload_Click" Style="{DynamicResource btnstate}">
+                        <Button x:Name="btnToggleDownload" Width="80" Height="40" Padding="0" Margin="5,0,0,0" Click="BtnToggleDownload_Click" Style="{StaticResource DmStateButton}">
                             <StackPanel Orientation="Horizontal">
                                 <Image Width="26" Height="26"><Image.Style><Style TargetType="Image">
 <Setter Property="Source" Value="{StaticResource DmPlayIcon}"/>
@@ -58,7 +58,7 @@
 <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter Property="Source" Value="{StaticResource DmRefreshIcon}"/></DataTrigger>
 </Style.Triggers></Style></Image.Style></Image>
                                 <!-- نمایش آیکون قرمز برای عدم قابلیت توقف -->
-                                <TextBlock Foreground="Red" Margin="5,0,0,0" FontSize="12">
+                                <TextBlock Margin="5,0,0,0" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -115,14 +115,14 @@
                 <StackPanel Margin="20">
                     <StackPanel Margin="20" Orientation="Horizontal">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,2"><Image Width="22" Height="22" Source="{StaticResource DmFolderIcon}"/><TextBlock Text="آدرس فایل" VerticalAlignment="Center" FontSize="14" Margin="5,0" /></StackPanel>
-                        <TextBox x:Name="txtFilePath" FlowDirection="LeftToRight" IsReadOnly="True" Margin="10,0" Width="454"/>
+                        <TextBox x:Name="txtFilePath" FlowDirection="LeftToRight" IsReadOnly="True" Margin="10,0" MinWidth="260"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="▶️" ToolTip="اجرا/بازکردن" Width="40" Height="40" Padding="0" Margin="5,0,0,0" Click="BtnOpenFile_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
-                        <Button Content="🗂️" ToolTip="باز کردن با..." Width="40" Height="40" Padding="0" Margin="5,0,0,0" Click="BtnOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
-                        <Button Content="📂" ToolTip="باز کردن پوشه" Width="40" Height="40" Padding="0" Margin="5,0,0,0" Click="BtnOpenFolder_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
-                        <Button Content="❌" ToolTip="بستن" Width="40" Height="40" Padding="0" Margin="5,0,0,0"/>
-                    </StackPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="باز کردن" ToolTip="اجرا/بازکردن" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenFile_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmActionButton}"/>
+                        <Button Content="باز کردن با…" ToolTip="باز کردن با..." MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmSecondaryButton}"/>
+                        <Button Content="پوشه" ToolTip="باز کردن پوشه" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenFolder_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmSecondaryButton}"/>
+                        <Button Content="بستن" ToolTip="بستن" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Style="{StaticResource DmSecondaryButton}"/>
+                    </WrapPanel>
                     <CheckBox Content="نمایش مجدد این پنجره" Margin="0,20,0,0"/>
                 </StackPanel>
             </TabItem>

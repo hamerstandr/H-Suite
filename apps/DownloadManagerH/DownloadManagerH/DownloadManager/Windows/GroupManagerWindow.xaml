@@ -21,21 +21,21 @@
         </Grid.RowDefinitions>
         <!-- لیست گروه‌ها و دکمه افزودن -->
         <StackPanel Grid.Column="0" Grid.RowSpan="2" Margin="0,0,10,0">
-            <Button ToolTip="افزودن گروه" AutomationProperties.Name="افزودن گروه" Width="150" Height="40" Margin="0,0,0,10" Click="BtnAddGroup_Click">
+            <Button ToolTip="افزودن گروه" AutomationProperties.Name="افزودن گروه" MinWidth="150" MinHeight="40" Margin="0,0,0,10" Click="BtnAddGroup_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmAddIcon}"/>
-                    <TextBlock Text="افزودن گروه" Margin="5,0,0,0" Foreground="White"/>
+                    <TextBlock Text="افزودن گروه" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
             <ListBox x:Name="lstGroups" Height="350" SelectionChanged="LstGroups_SelectionChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
-                            <Button ToolTip="حذف گروه" AutomationProperties.Name="حذف گروه" Width="60" Height="32" Margin="5,0,0,0" Click="BtnDeleteGroup_Click">
+                            <Button ToolTip="حذف گروه" AutomationProperties.Name="حذف گروه" MinWidth="60" MinHeight="32" Margin="5,0,0,0" Click="BtnDeleteGroup_Click">
                                 <Button.Style>
-                                    <Style TargetType="Button">
+                                    <Style TargetType="Button" BasedOn="{StaticResource DmIconButton}">
                                         <Setter Property="Visibility" Value="Visible"/>
-                                        <Setter Property="Background" Value="Transparent"/>
+
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Name}" Value="پیش‌فرض">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -45,7 +45,7 @@
                                 </Button.Style>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
-                                    <!--<TextBlock Text="حذف" Margin="5,0,0,0"/>-->
+                                    <!--<TextBlock Text="حذف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>-->
                                 </StackPanel>
                             </Button>
                             <TextBlock Text="{Binding Name}" Foreground="{Binding Color}" VerticalAlignment="Center"/>
@@ -158,22 +158,22 @@
                             <DataTemplate>
                                 <DockPanel>
                                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
-                                    <Button ToolTip="بالا بردن اولویت" AutomationProperties.Name="بالا بردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnUpPriority_Click">
+                                    <Button ToolTip="بالا بردن اولویت" AutomationProperties.Name="بالا بردن اولویت" MinWidth="100" MinHeight="38" Margin="5,0,0,0" Click="BtnUpPriority_Click" Style="{StaticResource DmSecondaryButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource upIcon}"/>
-                                            <TextBlock Text="بالا" Margin="5,0,0,0" Foreground="White"/>
+                                            <TextBlock Text="بالا" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button ToolTip="پایین آوردن اولویت" AutomationProperties.Name="پایین آوردن اولویت" Width="100" Height="38" Margin="5,0,0,0" Click="BtnDownPriority_Click">
+                                    <Button ToolTip="پایین آوردن اولویت" AutomationProperties.Name="پایین آوردن اولویت" MinWidth="100" MinHeight="38" Margin="5,0,0,0" Click="BtnDownPriority_Click" Style="{StaticResource DmSecondaryButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource downIcon}"/>
-                                            <TextBlock Text="پایین" Margin="5,0,0,0" Foreground="White"/>
+                                            <TextBlock Text="پایین" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button ToolTip="حذف دانلود از لیست" AutomationProperties.Name="حذف دانلود از لیست" Width="80" Height="38" Margin="5,0,0,0" Click="BtnRemoveDownload_Click">
+                                    <Button ToolTip="حذف دانلود از لیست" AutomationProperties.Name="حذف دانلود از لیست" MinWidth="80" MinHeight="38" Margin="5,0,0,0" Click="BtnRemoveDownload_Click" Style="{StaticResource DmDangerButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource DmCloseIcon}"/>
-                                            <TextBlock Text="حذف" Margin="5,0,0,0" Foreground="White"/>
+                                            <TextBlock Text="حذف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
                                 </DockPanel>
@@ -185,28 +185,28 @@
         </TabControl>
         <!-- دکمه‌های پایین صفحه -->
         <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button ToolTip="بستن پنجره" AutomationProperties.Name="بستن پنجره" Width="100" Height="40" Margin="5,0,0,0" Click="BtnClose_Click">
+            <Button ToolTip="بستن پنجره" AutomationProperties.Name="بستن پنجره" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnClose_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
-                    <TextBlock Text="بستن" Margin="5,0,0,0" Foreground="White"/>
+                    <TextBlock Text="بستن" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="ذخیره تغییرات صف" AutomationProperties.Name="ذخیره تغییرات صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnSaveGroupSettings_Click">
+            <Button ToolTip="ذخیره تغییرات صف" AutomationProperties.Name="ذخیره تغییرات صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnSaveGroupSettings_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="16" Height="16" Source="{StaticResource DmSaveIcon}"/>
-                    <TextBlock Text="ذخیره" Margin="5,0,0,0" Foreground="White"/>
+                    <TextBlock Text="ذخیره" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="شروع صف" AutomationProperties.Name="شروع صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnStartQueue_Click">
+            <Button ToolTip="شروع صف" AutomationProperties.Name="شروع صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnStartQueue_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="16" Height="16" Source="{StaticResource DmPlayIcon}"/>
-                    <TextBlock Text="شروع" Margin="5,0,0,0" Foreground="White"/>
+                    <TextBlock Text="شروع" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="توقف صف" AutomationProperties.Name="توقف صف" Width="100" Height="40" Margin="5,0,0,0" Click="BtnPauseQueue_Click">
+            <Button ToolTip="توقف صف" AutomationProperties.Name="توقف صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnPauseQueue_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="16" Height="16" Source="{StaticResource DmPauseIcon}"/>
-                    <TextBlock Text="توقف" Margin="5,0,0,0" Foreground="White"/>
+                    <TextBlock Text="توقف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
         </StackPanel>
