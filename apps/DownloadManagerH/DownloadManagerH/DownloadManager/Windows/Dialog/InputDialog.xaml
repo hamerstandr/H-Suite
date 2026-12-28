@@ -9,17 +9,17 @@
    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,0,8,0">
      <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Image Width="18" Height="18" Source="{StaticResource DmLinkIcon}"/><TextBlock Text="آدرس فایل" Margin="6,0" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/></StackPanel>
-     <TextBox x:Name="txtUrl" FlowDirection="LeftToRight" MinWidth="160" Margin="0,0,0,12"/>
+     <TextBox x:Name="txtUrl" FlowDirection="LeftToRight" MinWidth="160" Margin="0,0,0,12" Height="36" Padding="7,4"/>
      <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Image Width="18" Height="18" Source="{StaticResource DmFileIcon}"/><TextBlock Text="نام فایل" Margin="6,0" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/></StackPanel>
-     <TextBox x:Name="txtFileName" MinWidth="160" Margin="0,0,0,12"/>
+     <TextBox x:Name="txtFileName" MinWidth="160" Margin="0,0,0,12" Height="36" Padding="7,4"/>
      <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Image Width="18" Height="18" Source="{StaticResource DmFolderIcon}"/><TextBlock Text="مسیر ذخیره" Margin="6,0" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/></StackPanel>
      <Grid Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <TextBox x:Name="txtSavePath" FlowDirection="LeftToRight" MinWidth="120"/>
+      <TextBox x:Name="txtSavePath" FlowDirection="LeftToRight" MinWidth="120" Height="36" Padding="7,4"/>
       <Button Grid.Column="1" Style="{StaticResource DmIconButton}" ToolTip="انتخاب مسیر" AutomationProperties.Name="انتخاب مسیر" Width="42" Height="34" Click="BtnBrowse_Click"><Image Width="23" Height="23" Source="{StaticResource DmFolderIcon}"/></Button>
      </Grid>
      <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Image Width="18" Height="18" Source="{StaticResource DmGroupIcon}"/><TextBlock Text="گروه دانلود" Margin="6,0" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/></StackPanel>
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <ComboBox x:Name="cmbGroup" MinWidth="120"/>
+      <ComboBox Style="{StaticResource DmComboBox}" x:Name="cmbGroup" MinWidth="120"/>
       <Button Grid.Column="1" Style="{StaticResource DmIconButton}" ToolTip="افزودن گروه جدید" AutomationProperties.Name="افزودن گروه جدید" Width="42" Height="34" Click="BtnAddGroup_Click"><Image Width="23" Height="23" Source="{StaticResource DmAddIcon}"/></Button>
      </Grid>
      <Separator Margin="0,12"/>
