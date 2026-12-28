@@ -36,6 +36,8 @@ public final class MainActivity extends Activity {
  private volatile int epoch; private int audioGeneration;
  private volatile boolean busy;
  private File cached;
+ private final DocumentFlow documents=new DocumentFlow();
+ private Runnable initialDownloads;
  private boolean light,helpOpen,compatibility,codeOpen,toolsOpen;
  private int background,surface,raised,ink,muted,accent,onAccent,stroke;
  private static final int UPLOAD=11,SAVE=12,QR_SCAN=13;
@@ -54,12 +56,21 @@ public final class MainActivity extends Activity {
 
  }
  private GradientDrawable rounded(int fill,float radius,int border){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(border!=0)d.setStroke(dp(1),border);return d;}
+ private GradientDrawable glass(int fill,float radius,int border){
+   int top=blend(fill,light?0xffffffff:0xff6fa9b3,light?.15f:.11f);
+   int bottom=blend(fill,background,light?.05f:.13f);
+   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,fill,bottom});
+   d.setCornerRadius(dp(radius));if(border!=0)d.setStroke(dp(1),border);return d;
+ }
+ private static int blend(int a,int b,float f){
+   return Color.rgb((int)(Color.red(a)*(1-f)+Color.red(b)*f),(int)(Color.green(a)*(1-f)+Color.green(b)*f),(int)(Color.blue(a)*(1-f)+Color.blue(b)*f));
+ }
  private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  private void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(-1,dp(n)));}
  private TextView label(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(2),1.08f);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
  private TextView text(LinearLayout host,String t,int size,int color,boolean bold){TextView v=label(t,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
- private LinearLayout card(LinearLayout host,int fill){LinearLayout l=vertical();if(compatibility)l.setBackgroundColor(fill);else l.setBackground(rounded(fill,20,stroke));l.setPadding(dp(16),dp(15),dp(16),dp(15));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));host.addView(l,p);return l;}
+ private LinearLayout card(LinearLayout host,int fill){LinearLayout l=vertical();if(compatibility)l.setBackgroundColor(fill);else l.setBackground(glass(fill,22,stroke));l.setPadding(dp(16),dp(15),dp(16),dp(15));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));host.addView(l,p);return l;}
  private void chip(LinearLayout host,String s){TextView v=label(s,12,accent,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(7),dp(10),dp(7));if(compatibility)v.setBackgroundColor(raised);else v.setBackground(rounded(raised,16,stroke));host.addView(v,new LinearLayout.LayoutParams(-2,-2));}
  private void layout(boolean homeScreen,String toolTitle,String hostIp){
    palette();actions.clear();FrameLayout root=new FrameLayout(this);
@@ -118,7 +129,7 @@ public final class MainActivity extends Activity {
      }catch(RuntimeException e){reportStartup(e);}
    });
  }
- private Button compact(String label,boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?onAccent:ink);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);if(compatibility)b.setBackgroundTintList(ColorStateList.valueOf(primary?accent:raised));else b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x33000000:0x3383e5d3),rounded(primary?accent:raised,14,primary?0:stroke),null));b.setPadding(dp(13),dp(9),dp(13),dp(9));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(dp(48));return b;}
+ private Button compact(String label,boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?onAccent:ink);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);if(compatibility)b.setBackgroundTintList(ColorStateList.valueOf(primary?accent:raised));else b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x33000000:0x3383e5d3),glass(primary?accent:raised,17,primary?0:stroke),null));b.setPadding(dp(13),dp(9),dp(13),dp(9));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(dp(48));return b;}
  private Button button(LinearLayout host,String s,boolean primary,Runnable action){Button b=compact(s,primary);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(7),0,0);host.addView(b,p);actions.add(b);b.setOnClickListener(v->{if(!busy)action.run();});return b;}
  private void icon(Button b,String kind,boolean primary){
    SuiteIcon icon=new SuiteIcon(kind,primary?onAccent:ink);icon.setBounds(0,0,dp(22),dp(22));
@@ -126,6 +137,11 @@ public final class MainActivity extends Activity {
  }
  private Button iconButton(LinearLayout host,String label,String kind,boolean primary,Runnable action){
    Button b=button(host,label,primary,action);icon(b,kind,primary);return b;
+ }
+ private Button audioButton(LinearLayout host,String label,String kind,boolean primary,Runnable action){
+   // Playback must stay available while the independent worker downloads or uploads.
+   Button b=iconButton(host,label,kind,primary,action);
+   actions.remove(b);b.setOnClickListener(v->action.run());return b;
  }
  private void iconPair(LinearLayout host,String a,String ai,Runnable aa,String b,String bi,Runnable ba){
    LinearLayout row=row();host.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -146,7 +162,7 @@ public final class MainActivity extends Activity {
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
  }
  private void buildHome(){
-   epoch++;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
+   epoch++;documents.reset();initialDownloads=null;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
    LinearLayout c=card(body,surface);
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
@@ -229,7 +245,7 @@ public final class MainActivity extends Activity {
    }).show();
  }
  private void tools(JSONObject info){
-   String mode=info.optString("mode");String title=switch(mode){case "dashboard"->"برنامه‌های متصل";case "drop"->"انتقال فایل";case "gallery"->"نگارخانه";case "remote"->"کنترل رسانه و دانلود";case "clipboard"->"کلیپ‌بورد";default->"H Suite";};
+   String mode=info.optString("mode");String title=switch(mode){case "dashboard"->"برنامه‌های متصل";case "drop"->"انتقال فایل";case "gallery"->"نگارخانه";case "remote"->"رسانه، دانلود و انتقال فایل";case "clipboard"->"کلیپ‌بورد";default->"H Suite";};
    layout(false,title,session.pairing.ip);state("جفت‌سازی موفق","فقط ابزار انتخاب‌شده در رایانه فعال است. مدت نشست حداکثر ۱۵ دقیقه.",false,false);
    if(mode.equals("dashboard")){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);button(c,"⟳  تازه‌سازی وضعیت",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
    if(mode.equals("remote")){
@@ -244,27 +260,77 @@ public final class MainActivity extends Activity {
        if(name.length()>140)name=name.substring(0,140);
        text(stream,name.isEmpty()?"آهنگ انتخاب‌شده":name,14,ink,true);
        audioState=text(stream,"پخش فقط در همین نشست؛ بدون کپی دائمی فایل.",13,muted,false);
-       audioToggle=iconButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
-       iconButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
-       text(stream,"پخش گوشی مستقل است و کنترل‌های بالا فقط رایانه را تغییر می‌دهند.",12,muted,false);
+       audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
+       audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
+       text(stream,"پخش گوشی مستقل است؛ هنگام دریافت یا ارسال فایل ادامه دارد. دکمه‌های رایانه فقط پخش روی رایانه را تغییر می‌دهند.",12,muted,false);
      }else text(stream,"هنوز صوتی انتخاب نشده است. در H Center فایل صوتی موردنظر را انتخاب و دوباره متصل شو.",13,muted,false);
      LinearLayout downloads=card(body,surface);text(downloads,"مدیریت دانلود رایانه",17,ink,true);
-     iconButton(downloads,"توقف موقت دانلودها","pause",false,()->control(5,"توقف دانلودها"));
-     iconButton(downloads,"ادامهٔ دانلودها","play",false,()->control(6,"ادامهٔ دانلودها"));
+     iconPair(downloads,"توقف موقت","pause",()->control(5,"توقف دانلودها"),"ادامه","play",()->control(6,"ادامه دانلودها"));
+     if(session.canReadDownloads()){
+       text(downloads,"دانلودهای مجاز در این نشست • دریافت فایل کامل پس از تأیید رایانه",13,muted,false);
+       LinearLayout list=vertical();
+       iconButton(downloads,"تازه‌سازی فهرست دانلود","refresh",false,()->refreshDownloads(list));
+       downloads.addView(list,new LinearLayout.LayoutParams(-1,-2));text(list,"در انتظار فهرست…",13,muted,false);
+       final Session current=session;final int requestEpoch=epoch;
+       initialDownloads=()->{if(session==current&&epoch==requestEpoch&&!busy)refreshDownloads(list);};
+     }else text(downloads,"برای دیدن فهرست دانلود و دریافت فایل‌ها، دسترسی مربوط به این نشست را در رایانه فعال کنید.",13,muted,false);
+     if(!session.canUpload())text(downloads,"برای انتقال مستقیم فایل، اشتراک فایل را در H.Remote رایانه فعال کنید.",13,muted,false);
    }
    if(mode.equals("clipboard")){LinearLayout c=card(body,surface);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
       button(c,"ارسال متن به رایانه  ←",true,()->{String value=clip.getText().toString();if(!value.isEmpty())run("ارسال متن","منتظر تأیید رایانه…",false,()->session.post("/clip/write",value));});
       button(c,"دریافت متن از رایانه",false,()->run("دریافت متن","منتظر تأیید رایانه…",false,()->{String value=session.post("/clip/read","");ui(()->clip.setText(value));}));
       button(c,"کپی متن در گوشی",false,()->{((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("H Suite",clip.getText().toString()));state("متن کپی شد","می‌توانید آن را در برنامهٔ موردنظرتان بچسبانید.",false,false);});}
-   if(mode.equals("drop")){
+   if(session.canUpload()){
      LinearLayout send=card(body,surface);text(send,"ارسال فایل به رایانه",18,ink,true);text(send,"فایل را انتخاب کن و انتقال را تأیید کن.",13,muted,false);
-     iconButton(send,"انتخاب و ارسال فایل","send",true,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,UPLOAD);});
+     iconButton(send,"انتخاب و ارسال فایل","send",true,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);openDocument(i,UPLOAD);});
    }
    JSONArray names=info.optJSONArray("names");
-   if(mode.equals("gallery")||mode.equals("drop")){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"فایل‌های آمادهٔ دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
+   if(session.canReadSelected()){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"فایل‌های آمادهٔ دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
      ArrayList<View> results=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();if(count>0){gap(selected,8);search(selected,"جستجو در موارد منتخب",results,keys);}
-     for(int i=0;i<count;i++){final int id=i;String name=names.optString(i);LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"⇣  ذخیره فایل","receive",false,()->fetch(id,name,false));}}
+     for(int i=0;i<count;i++){final int id=i;String name=RemoteDownloadItem.safeName(names.optString(i),"فایل "+(i+1));LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"⇣  ذخیره فایل","receive",false,()->fetch(id,name,false));}}
    Button disconnect=compact("قطع ارتباط و بازگشت",false);icon(disconnect,"disconnect",false);body.addView(disconnect,new LinearLayout.LayoutParams(-1,dp(52)));disconnect.setOnClickListener(v->home());gap(body,10);text(body,"برای لغو دسترسی از سمت رایانه، پنجرهٔ نشست را ببندید.",12,muted,false);mount();
+ }
+ private void refreshDownloads(LinearLayout host){
+   final Session current=session;final int requestEpoch=epoch;
+   if(current==null||!current.canReadDownloads())return;
+   run("دریافت فهرست دانلود","در حال خواندن فهرست مجاز رایانه…",false,()->{
+     JSONArray arr=new JSONArray(current.listDownloads());
+     if(arr.length()>RemoteDownloadItem.MAX_ROWS)throw new IOException("Oversized download list");
+     ArrayList<RemoteDownloadItem> items=new ArrayList<>();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
+     for(int i=0;i<arr.length();i++){
+       JSONObject o=arr.getJSONObject(i);
+       RemoteDownloadItem item=new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
+       if(!ids.add(item.id))throw new IOException("Duplicate id");
+       items.add(item);
+     }
+     ui(()->{if(epoch!=requestEpoch||session!=current)return;renderDownloads(host,items);});
+   });
+ }
+ private static boolean inside(View view,View parent){
+   for(android.view.ViewParent p=view.getParent();p!=null;p=p.getParent())if(p==parent)return true;
+   return false;
+ }
+ private void renderDownloads(LinearLayout host,ArrayList<RemoteDownloadItem> items){
+   actions.removeIf(v->inside(v,host));host.removeAllViews();
+   if(items.isEmpty()){text(host,"در این نشست دانلود مجازی برای نمایش وجود ندارد.",13,muted,false);return;}
+   text(host,java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("fa-IR")).format(items.size())+" مورد در فهرست",13,accent,true);
+   ArrayList<View> rows=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
+   search(host,"جست‌وجوی نام دانلود",rows,keys);
+   LinearLayout list=vertical();host.addView(list,new LinearLayout.LayoutParams(-1,-2));
+   for(RemoteDownloadItem item:items){
+     LinearLayout r=card(list,raised);
+     TextView name=text(r,item.name,14,ink,true);name.setMaxLines(3);name.setEllipsize(TextUtils.TruncateAt.END);
+     text(r,item.sizeLabel()+"  •  "+item.stateLabel(),12,muted,false);
+     if(item.canReceive())iconButton(r,"دریافت و ذخیره در گوشی","receive",false,()->fetchManaged(item));
+     rows.add(r);keys.add(item.name);
+   }
+   setBusy(busy);
+ }
+ private void openDocument(Intent intent,int request){
+   if(!documents.begin(request,epoch)){state("عملیات دیگری در حال انجام است","ابتدا انتخاب فایل قبلی را کامل کنید.",true,false);return;}
+   setBusy(true);
+   try{startActivityForResult(intent,request);}
+   catch(RuntimeException e){documents.reset();setBusy(false);if(request==SAVE)discard();state("انتخاب فایل ممکن نیست","مدیر فایل سیستم را بررسی کنید.",true,false);}
  }
  private void toggleAudio(){
    if(session==null||session.isClosed()||audioState==null)return;
@@ -284,31 +350,39 @@ public final class MainActivity extends Activity {
  private void stopAudio(String message){
    audioGeneration++;RemoteAudioPlayer p=audioPlayer;audioPlayer=null;if(p!=null)p.close();
    if(audioState!=null)audioState.setText(message);
-   if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(!busy);}
+   if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(true);}
  }
- @Override protected void onStop(){super.onStop();stopAudio("پخش هنگام خروج از برنامه متوقف شد.");}
+ @Override protected void onStop(){super.onStop();if(!documents.pending())stopAudio("پخش هنگام خروج از برنامه متوقف شد.");}
  private void control(int id,String label){run(label,"در حال ارسال فرمان محدود به H Suite…",false,()->session.post("/control/"+id,""));}
- private void fetch(int id,String name,boolean preview){
+ private void fetchManaged(RemoteDownloadItem item){
+   if(item.canReceive())fetch(item.id,item.name,false,item);
+ }
+ private void fetch(int id,String name,boolean preview){fetch(id,name,preview,null);}
+ private void fetch(int id,String name,boolean preview,RemoteDownloadItem managed){
    final Session current=session;final int requestEpoch=epoch;run(preview?"دریافت تصویر":"دریافت فایل","در حال انتقال منتخب شما…",false,()->{
-     File f=File.createTempFile("transfer-",".tmp",getCacheDir());boolean ok=false;try(FileOutputStream out=new FileOutputStream(f)){current.download(id,out);ok=true;}finally{if(!ok)f.delete();}
+     File f=File.createTempFile("transfer-",".tmp",getCacheDir());boolean ok=false;try(FileOutputStream out=new FileOutputStream(f)){if(managed==null)current.download(id,out);else current.downloadManaged(managed,out);ok=true;}finally{if(!ok)f.delete();}
      runOnUiThread(()->{if(isDestroyed()||isFinishing()||epoch!=requestEpoch){f.delete();return;}discard();cached=f;
        if(preview){BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(f.getPath(),bounds);if(bounds.outWidth<=0||bounds.outHeight<=0){state("تصویر قابل نمایش نیست","فایل را در رایانه بررسی کنید.",true,false);discard();return;}
          BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=Math.max(1,Math.max(bounds.outWidth,bounds.outHeight)/1024+1);Bitmap bmp=BitmapFactory.decodeFile(f.getPath(),opt);if(bmp==null){state("تصویر قابل نمایش نیست","فایل را در رایانه بررسی کنید.",true,false);discard();return;}ImageView img=new ImageView(this);img.setAdjustViewBounds(true);img.setImageBitmap(bmp);img.setContentDescription(name);dialog().setTitle(name).setView(img).setPositiveButton("بستن",(d,w)->discard()).setOnDismissListener(d->discard()).show();
-       }else{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.setType("application/octet-stream");intent.addCategory(Intent.CATEGORY_OPENABLE);intent.putExtra(Intent.EXTRA_TITLE,name.replace('/','_').replace('\\','_'));startActivityForResult(intent,SAVE);}
+       }else{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.setType("application/octet-stream");intent.addCategory(Intent.CATEGORY_OPENABLE);intent.putExtra(Intent.EXTRA_TITLE,RemoteDownloadItem.safeName(name,"فایل دریافتی"));openDocument(intent,SAVE);}
      });
    });
  }
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==QR_SCAN){if(result==RESULT_OK&&data!=null){String raw=data.getStringExtra(QrScanActivity.EXTRA_RESULT);try{Pairing.parse(raw);qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();return;}if(session==null)return;Uri uri=data.getData();final Session current=session;
-   if(request==UPLOAD){dialog().setTitle("ارسال فایل منتخب؟").setMessage("فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل","منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){if(q!=null&&q.moveToFirst()&&!q.isNull(0))size=q.getLong(0);}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size);}})).show();
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==QR_SCAN){if(result==RESULT_OK&&data!=null){String raw=data.getStringExtra(QrScanActivity.EXTRA_RESULT);try{Pairing.parse(raw);qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(request!=UPLOAD&&request!=SAVE)return;if(!documents.finish(request,epoch))return;setBusy(false);if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();state("لغو شد","فایل ذخیره یا ارسال نشد.",false,false);return;}if(session==null||session.isClosed()){discard();return;}Uri uri=data.getData();final Session current=session;
+   if(request==UPLOAD&&current.canUpload()){dialog().setTitle("ارسال فایل منتخب؟").setMessage("فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل","منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){if(q!=null&&q.moveToFirst()&&!q.isNull(0))size=q.getLong(0);}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size);}})).show();
    }else if(request==SAVE&&cached!=null){File f=cached;run("ذخیره فایل","در حال نوشتن در محل انتخاب‌شده…",false,()->{try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();Session.copy(in,out,f.length(),true);}finally{ui(this::discard);}});}}
  private void discard(){if(cached!=null){cached.delete();cached=null;}}
  private interface Job{void run()throws Exception;}
  private void ui(Runnable r){runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())r.run();});}
  private void run(String title,String description,boolean pairing,Job job){if(busy)return;setBusy(true);int id=epoch;state(title,description,false,true);worker.execute(()->{
-   try{job.run();ui(()->{if(epoch==id&&!pairing&&spinner.getVisibility()==View.VISIBLE)state("انجام شد","عملیات با موفقیت پایان یافت.",false,false);});}
+   try{job.run();ui(()->{if(epoch==id&&!pairing&&!documents.pending()&&spinner.getVisibility()==View.VISIBLE)state("انجام شد","عملیات با موفقیت پایان یافت.",false,false);});}
    catch(Exception e){final String kind=ConnectionFailure.classify(e);ui(()->{if(epoch!=id)return;if(pairing){if(pendingSession!=null)pendingSession.close();pendingSession=null;wizardStep.setText("گام ۱ از ۳  •  یافتن دستگاه");}String message=switch(kind){case "security"->"هویت رایانه تأیید نشد. ساعت دستگاه‌ها و QR تازه را بررسی کنید؛ هشدار امنیتی را نادیده نگیرید.";case "denied"->"درخواست رد شد، نشست پایان یافته یا تأیید لازم انجام نشده است. QR یا نشست تازه بسازید.";case "network"->"دسترسی به رایانه برقرار نشد. اتصال Wi-Fi، شبکهٔ یکسان و پنجرهٔ H Suite را بررسی کنید.";case "timeout"->"زمان انتظار پایان یافت. بررسی کنید درخواست رایانه تأیید شده باشد و دوباره تلاش کنید.";case "conflict"->"ابزار موردنظر در رایانه آماده نیست. H Suite مربوطه را بررسی کنید.";default->"عملیات کامل نشد. اتصال و فایل منتخب را بررسی کنید.";};state("عملیات ناموفق",message,true,false);});}
-   finally{ui(()->{if(epoch==id)setBusy(false);});}
+   finally{ui(()->{if(epoch==id){
+     setBusy(documents.pending());
+     Runnable first=initialDownloads;initialDownloads=null;
+     if(first!=null&&!busy)first.run();
+   }});}
  });}
  private void closeSessions(){stopAudio("");audioState=null;audioToggle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
- @Override protected void onDestroy(){epoch++;closeSessions();worker.shutdownNow();discard();super.onDestroy();}
+ @Override protected void onDestroy(){epoch++;documents.reset();initialDownloads=null;closeSessions();worker.shutdownNow();discard();super.onDestroy();}
 }
