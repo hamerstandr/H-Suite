@@ -8,9 +8,9 @@ async function render(){
  const {candidate:item}=await api.runtime.sendMessage({type:'candidate'});candidate=item||null;
  $('candidate').hidden=!candidate;
  if(candidate){$('candidate-url').textContent=candidate.url;$('candidate-note').textContent=candidate.source==='download'?'مرورگر دانلودی را آغاز کرده است؛ در صورت تمایل آن را جداگانه به برنامه بفرستید. دانلود مرورگر لغو نمی‌شود.':'پیوند انتخاب‌شده برای بررسی؛ هنوز ارسال نشده است.';}
- const state=await api.storage.local.get('watchDownloads');
+ const state=await api.storage.local.get(['watchDownloads','autoOpen']);
  $('watch').checked=state.watchDownloads===true&&await api.permissions.contains({permissions:['downloads']});
- $('selection').checked=await api.permissions.contains({permissions:['activeTab','scripting']});
+ $('auto-open').checked=state.autoOpen===true&&$('watch').checked; $('auto-open').disabled=!$('watch').checked; $('selection').checked=await api.permissions.contains({permissions:['activeTab','scripting']});
 }
 $('save').onclick=()=>run(async()=>{const token=$('token').value.trim();if(!token)throw new Error('کلید خالی است');await api.storage.local.set({token});$('token').value='';show('کلید فقط در حافظهٔ افزونه ذخیره شد.');});
 $('forget').onclick=()=>run(async()=>{await api.storage.local.remove('token');show('کلید حذف شد.');});
@@ -22,11 +22,17 @@ $('watch').onchange=async()=>{
  const enable=$('watch').checked;
  try{const granted=enable?await api.permissions.request({permissions:['downloads']}):false;
   if(!enable)await api.permissions.remove({permissions:['downloads']});
-  await api.storage.local.set({watchDownloads:granted});
+  await api.storage.local.set(granted?{watchDownloads:true}:{watchDownloads:false,autoOpen:false});
   await api.runtime.sendMessage({type:'watch'});
   if(!granted)await api.runtime.sendMessage({type:'clear'});
   show(granted?'پیشنهاد خودکار فعال شد؛ هیچ پیوندی خودکار ارسال یا لغو نمی‌شود.':'پیشنهاد خودکار خاموش است.');
  }catch(e){show('ناموفق: '+e.message);}await render();
+};
+$('auto-open').onchange=async()=>{
+ const enable=$('auto-open').checked&&await api.permissions.contains({permissions:['downloads']});
+ await api.storage.local.set({autoOpen:enable});
+ show(enable?'پنجرهٔ دانلود برای لینک‌های عمومی به‌صورت خودکار باز می‌شود.':'باز شدن خودکار خاموش شد.');
+ await render();
 };
 $('selection').onchange=async()=>{
  try{const enable=$('selection').checked; const granted=enable?await api.permissions.request({permissions:['activeTab','scripting']}):false;

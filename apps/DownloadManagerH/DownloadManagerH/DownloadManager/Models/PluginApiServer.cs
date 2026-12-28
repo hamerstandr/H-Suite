@@ -254,6 +254,13 @@ namespace DownloadManagerH.Models
                     return;
                 }
                 
+                // The automated browser opener may only request one interactive review.
+                if (downloadRequest.Type == "review" && validLinks.Count != 1)
+                {
+                    await SendErrorResponse(response, 400, "Review requires one link");
+                    return;
+                }
+
                 // Process downloads
                 var result = await ProcessDownloadRequest(downloadRequest, validLinks);
                 
@@ -281,7 +288,7 @@ namespace DownloadManagerH.Models
         {
             var status = new
             {
-                status = "running",
+                status = "running", reviewDialog = true,
                 version = API_VERSION,
                 timestamp = DateTime.UtcNow,
                 activeDownloads = _downloadManager.GetActiveDownloadsCount(),
@@ -461,7 +468,7 @@ namespace DownloadManagerH.Models
                 {
                     // Single download
                     var link = validLinks[0];
-                    var success = await ProcessSingleDownload(link);
+                    var success = await ProcessSingleDownload(link, request.Type == "review");
                     
                     if (success)
                     {
@@ -501,11 +508,11 @@ namespace DownloadManagerH.Models
             }
         }
         
-        private async Task<bool> ProcessSingleDownload(PluginLinkData linkData)
+        private async Task<bool> ProcessSingleDownload(PluginLinkData linkData, bool requireReview = false)
         {
             try
             {
-                if (Settings.AddDownloadsDirectly)
+                if (Settings.AddDownloadsDirectly && !requireReview)
                 {
                     // Add directly without dialog
                     await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>

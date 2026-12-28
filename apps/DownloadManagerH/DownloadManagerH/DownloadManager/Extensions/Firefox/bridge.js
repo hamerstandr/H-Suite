@@ -8,10 +8,10 @@ function cleanLinks(values) {
  }
  return [...links];
 }
-async function request(path,token,urls){
+async function request(path,token,urls,review=false){
  if(!token || typeof token!=='string')throw new Error('ابتدا کلید اتصال مدیر دانلود حامد را ذخیره کنید');
  if(path!=='status'&&path!=='add')throw new Error('درخواست پشتیبانی نمی‌شود');
- const body=path==='add'?JSON.stringify({links:cleanLinks(urls).map(url=>({url})),type:'manual',extensionVersion:'3.2.0'}):undefined;
+ const body=path==='add'?JSON.stringify({links:cleanLinks(urls).map(url=>({url})),type:review?'review':'manual',extensionVersion:'3.2.1'}):undefined;
  if(body&&JSON.parse(body).links.length===0)throw new Error('هیچ پیوند معتبر دانلودی وارد نشده');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
  try{

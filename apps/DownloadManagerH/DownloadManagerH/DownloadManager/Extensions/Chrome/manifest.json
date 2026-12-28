@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DownloadManagerH | مدیر دانلود حامد",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "ارسال امن پیوندهای انتخابی به مدیر دانلود حامد و پیشنهاد اختیاری دانلود",
   "permissions": [
     "storage",
