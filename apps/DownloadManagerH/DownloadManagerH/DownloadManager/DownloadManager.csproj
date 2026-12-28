@@ -23,12 +23,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="icons8_chevron_down.ico" />
+    <!-- Keep the window icon inside the compiled WPF resources; a duplicate Content item shadows the embedded icon and crashes a self-contained install. -->
     <Resource Include="add_48px.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="icons8_chevron_down.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="icons8_chevron_down2.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
