@@ -12,6 +12,9 @@ internal static class WizardSmoke
     internal static void Run()
     {
         void Require(bool good,string name){if(!good)throw new InvalidOperationException(name);}
+        Require(Enum.GetValues<H.Core.ActionCode>().All(code=>Program.ActionLabel(code).Any(ch=>ch>=0x0600&&ch<=0x06ff)),"All six controls Persian");
+        var localized=Program.PersianSummary("center · online\ntraffic · online\nmusic-player · 23%\ndownload-manager · 2 downloads\ntodo · 1 notebooks");
+        Require(!localized.Contains("online")&&!localized.Contains("downloads")&&!localized.Contains("notebooks")&&localized.Contains("23%"),"Status localization preserves numbers");
         var names=new[]{"center","traffic","player","downloads","tasks","focus","notes","storage","drop","clipboard","gallery","remote","phone","server","link","help","update","theme","play","pause","save","stop"};
         foreach(var name in names)
         {

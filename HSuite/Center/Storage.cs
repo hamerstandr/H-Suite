@@ -38,7 +38,7 @@ public sealed class Storage: Window
     public Storage()
     {
         IconKit.WindowIcon(this,"storage");
-        Title="H.Storage   /   فضای دیسک";Width=850;Height=570;
+        Title="فضای دیسک • H.Storage";Width=850;Height=570;MinWidth=430;MinHeight=350;FlowDirection=FlowDirection.RightToLeft;H.UI.Glass.Attach(this,true);
         var box=new DockPanel{Margin=new Thickness(22)};Content=box;
         var row=new StackPanel{Orientation=Orientation.Horizontal};
         DockPanel.SetDock(row,Dock.Top); box.Children.Add(row);
@@ -48,7 +48,10 @@ public sealed class Storage: Window
         row.Children.Add(select); row.Children.Add(stop);
         var summary=new TextBlock{Text="۱۰۰ فایل بزرگ • فقط خواندنی",Margin=new Thickness(0,14,0,14),TextWrapping=TextWrapping.Wrap};
         DockPanel.SetDock(summary,Dock.Top);box.Children.Add(summary);
-        var table=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,Foreground=System.Windows.Media.Brushes.Black};
+        var table=new DataGrid{IsReadOnly=true,AutoGenerateColumns=false,CanUserAddRows=false,Foreground=System.Windows.Media.Brushes.Black};
+        table.Columns.Add(new DataGridTextColumn{Header="حجم (بایت)",Binding=new System.Windows.Data.Binding("Bytes"){StringFormat="N0"},Width=new DataGridLength(155)});
+        var pathStyle=new Style(typeof(TextBlock));pathStyle.Setters.Add(new Setter(TextBlock.FlowDirectionProperty,FlowDirection.LeftToRight));
+        table.Columns.Add(new DataGridTextColumn{Header="مسیر فایل",Binding=new System.Windows.Data.Binding("Path"),Width=new DataGridLength(1,DataGridLengthUnitType.Star),ElementStyle=pathStyle});
         box.Children.Add(table);
         CancellationTokenSource? active=null;
         stop.Click+=(_,_)=>active?.Cancel();Closed+=(_,_)=>active?.Cancel();
@@ -61,7 +64,7 @@ public sealed class Storage: Window
             try{
                 var result=await Task.Run(()=>Scan(folder,cts.Token));
                 table.ItemsSource=result.largest;
-                summary.Text=$"{result.files:N0} files • {result.bytes/1048576d:N2} MiB • {result.skipped} skipped";
+                summary.Text=$"{result.files:N0} فایل • {result.bytes/1048576d:N2} مگابایت • {result.skipped} مورد ردشده";
             }catch(OperationCanceledException){summary.Text="متوقف شد";}
             catch(Exception e){summary.Text=e.Message;}
             finally{active=null;select.IsEnabled=true;}

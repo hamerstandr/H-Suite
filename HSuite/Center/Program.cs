@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,6 +13,28 @@ namespace H.Center;
 public static class Program
 {
     static readonly string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,".."));
+    internal static string ActionLabel(H.Core.ActionCode code)=>code.ToString() switch{
+        "Toggle"=>"پخش / مکث","Next"=>"آهنگ بعدی","Previous"=>"آهنگ قبلی","Stop"=>"توقف پخش",
+        "PauseQueue"=>"توقف موقت دانلودها","ResumeQueue"=>"ادامهٔ دانلودها",_=>"فرمان"
+    };
+    internal static string PersianSummary(string value){
+        return string.Join(Environment.NewLine,value.Split(new[]{"\r\n","\n"},StringSplitOptions.RemoveEmptyEntries).Select(line=>{
+            var parts=line.Split('·',2,StringSplitOptions.TrimEntries);if(parts.Length!=2)return line;
+            var app=parts[0] switch{
+                "center"=>"مرکز برنامه‌ها","music-player"=>"پخش موسیقی","download-manager"=>"مدیر دانلود","traffic"=>"شبکه و کنترل","todo"=>"مدیریت کارها",
+                "drop"=>"تبادل فایل","remote"=>"کنترل از راه دور","gallery"=>"گالری تصاویر","clipboard"=>"اشتراک متن","focus"=>"تمرکز","notes"=>"یادداشت","storage"=>"فضای دیسک",_=>parts[0]
+            };
+            var status=parts[1].Replace("online","آنلاین").Replace("downloads","دانلود").Replace("notebooks","یادداشت");
+            return app+" • "+status;
+        }));
+    }
+    static Brush GlassButtonBrush(bool hover){
+        if(SystemParameters.HighContrast)return SystemColors.ControlBrush;
+        var b=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,1)};
+        b.GradientStops.Add(new GradientStop(hover?Color.FromArgb(220,49,111,125):Color.FromArgb(190,31,76,92),0));
+        b.GradientStops.Add(new GradientStop(hover?Color.FromArgb(220,36,72,100):Color.FromArgb(175,24,51,75),1));
+        b.Freeze(); return b;
+    }
     [STAThread] public static void Main(string[] args)
     {
         if(args.Length==1 && args[0]=="--test-suite"){Smoke.Run().GetAwaiter().GetResult();return;}
@@ -25,29 +48,29 @@ public static class Program
         if(mode=="storage"){app.Run(new Storage());return;}
         if(mode is "drop" or "clipboard" or "gallery" or "remote"){app.Run(new LinkWindow(mode));return;}
         var panel=new StackPanel{Margin=new Thickness(25)};
-        var win=new Window{Title="H Suite",Content=new ScrollViewer{Content=panel},Width=510,Height=705,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var win=new Window{Title="H Suite",Content=new ScrollViewer{Content=panel},Width=510,Height=705,MinWidth=360,MinHeight=420,FlowDirection=FlowDirection.RightToLeft,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         H.UI.Glass.Attach(win,true);
         IconKit.WindowIcon(win,mode=="home"?"center":mode);
         TextBlock Text(string text,int size=16)
         {
-            var t=new TextBlock{Text=text,FontSize=size,Foreground=Brushes.White,Margin=new Thickness(4,8,4,10),TextWrapping=TextWrapping.Wrap};
+            var t=new TextBlock{Text=text,FontSize=size,Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,Margin=new Thickness(4,8,4,10),TextWrapping=TextWrapping.Wrap};
             panel.Children.Add(t);return t;
         }
         Button Add(string name, Action action, string key="help")
         {
             var button=new Button{Content=name,Padding=new Thickness(14,9,14,9),Margin=new Thickness(2,4,2,4),
-                Background=new SolidColorBrush(Color.FromArgb(220,215,244,249)),FontSize=15};
+                Background=GlassButtonBrush(false),Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,FontSize=15,MinHeight=46,HorizontalContentAlignment=HorizontalAlignment.Stretch};
             var rim=new FrameworkElementFactory(typeof(Border));
             rim.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
             rim.SetValue(Border.PaddingProperty,new Thickness(14,10,14,10));
-            rim.SetValue(Border.BorderBrushProperty,Brushes.White);
+            rim.SetValue(Border.BorderBrushProperty,new SolidColorBrush(Color.FromArgb(86,167,235,239)));
             rim.SetValue(Border.BorderThicknessProperty,new Thickness(0.7));
             rim.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Button.BackgroundProperty));
             rim.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             button.Template=new ControlTemplate(typeof(Button)){VisualTree=rim};
             IconKit.Track(button,key);
-            button.MouseEnter+=(_,_)=>button.Background=Brushes.White;
-            button.MouseLeave+=(_,_)=>button.Background=new SolidColorBrush(Color.FromArgb(220,215,244,249));
+            button.MouseEnter+=(_,_)=>button.Background=GlassButtonBrush(true);
+            button.MouseLeave+=(_,_)=>button.Background=GlassButtonBrush(false);
             button.Click+=(_,_)=>{try{action();}catch(Exception e){MessageBox.Show(e.Message);}};
             panel.Children.Add(button);return button;
         }
@@ -89,7 +112,7 @@ public static class Program
             var state=Text("فقط روی این رایانه");
             void Save(){
                 if(original==editor.Text)return;
-                if((File.Exists(path)?File.ReadAllText(path):"")!=original)throw new IOException("File changed elsewhere. Copy your edits before reloading.");
+                if((File.Exists(path)?File.ReadAllText(path):"")!=original)throw new IOException("فایل در جای دیگری تغییر کرده است. پیش از بارگذاری دوباره، متن ویرایش‌شده را کپی کنید.");
                 var tmp=path+Guid.NewGuid().ToString("N");
                 File.WriteAllText(tmp,editor.Text);
                 File.Move(tmp,path,true);
@@ -135,7 +158,7 @@ public static class Program
                 finally{toggle.IsEnabled=true;}
             };
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
-            timer.Tick+=(_,_)=>{if(hub!=null)online.Text=hub.Summary();};
+            timer.Tick+=(_,_)=>{if(hub!=null)online.Text=PersianSummary(hub.Summary());};
             timer.Start();
             win.Closed+=(_,_)=>{
                 timer.Stop();
@@ -149,7 +172,7 @@ public static class Program
                 if(hub==null || !hub.Running){connection.Text="ابتدا سرور H Suite را روشن کنید";return;}
                 if(dashboard!=null){dashboard.Activate();return;}
                 var current=hub;
-                dashboard=new LinkWindow("dashboard",current.Summary){Owner=win};
+                dashboard=new LinkWindow("dashboard",()=>PersianSummary(current.Summary())){Owner=win};
                 dashboard.Closed+=(_,_)=>dashboard=null;
                 dashboard.Show();
             },"link");
@@ -157,28 +180,28 @@ public static class Program
             var controls=new WrapPanel();
             panel.Children.Add(controls);
             foreach(var code in Enum.GetValues<H.Core.ActionCode>()){
-                var action=new Button{Content=code.ToString(),Padding=new Thickness(9,5,9,5),Margin=new Thickness(3)};
+                var label=ActionLabel(code);var action=new Button{Content=label,Padding=new Thickness(12,9,12,9),Margin=new Thickness(3),MinHeight=42,Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,Background=GlassButtonBrush(false)};
                 action.Click+=async(_,_)=>{
                     action.IsEnabled=false;
                     try{connection.Text=await H.Core.Bus.Send(code)?"فرمان پذیرفته شد":"سرور یا برنامهٔ مقصد آماده نیست";}
                     catch(Exception ex){connection.Text=ex.Message;}
                     finally{action.IsEnabled=true;}
                 };
-                IconKit.Decorate(action,code.ToString().Contains("Pause")?"pause":code.ToString().Contains("Resume")||code.ToString().Contains("Play")?"play":"remote",code.ToString(),20);
+                IconKit.Decorate(action,code.ToString().Contains("Pause")?"pause":code.ToString().Contains("Resume")||code.ToString().Contains("Play")?"play":"remote",label,20);
                 controls.Children.Add(action);
             }
-            Add("TrafficWatch   •   شبکه و کنترل",()=>Launch(@"Traffic\TrafficWatch.exe"),"traffic");
-            Add("Music Player H   •   موسیقی",()=>Launch(@"Player\MusicPlayerH.exe"),"player");
-            Add("DownloadManagerH   •   دانلود",()=>Launch(@"Downloads\DownloadManagerH.exe"),"downloads");
-            Add("ToDoHWork2   •   کارها",()=>Launch(@"Tasks\ToDoHWork2.exe"),"tasks");
-            Add("H.Focus   •   تمرکز",()=>Launch(@"Center\H.Center.exe","focus"),"focus");
-            Add("H.Notes   •   یادداشت",()=>Launch(@"Center\H.Center.exe","notes"),"notes");
-            Add("H.Storage   •   تحلیل فضای دیسک",()=>Launch(@"Center\H.Center.exe","storage"),"storage");
-            Text("MOBILE    •    جفت‌سازی خصوصی",13);
-            Add("H.Drop   •   تبادل فایل",()=>Launch(@"Center\H.Center.exe","drop"),"drop");
-            Add("H.Clipboard   •   اشتراک متن",()=>Launch(@"Center\H.Center.exe","clipboard"),"clipboard");
-            Add("H.Gallery   •   گالری تصاویر",()=>Launch(@"Center\H.Center.exe","gallery"),"gallery");
-            Add("H.Remote   •   کنترل پخش و دانلود",()=>Launch(@"Center\H.Center.exe","remote"),"remote");
+            Add("شبکه و کنترل • TrafficWatch",()=>Launch(@"Traffic\TrafficWatch.exe"),"traffic");
+            Add("پخش موسیقی • Music Player H",()=>Launch(@"Player\MusicPlayerH.exe"),"player");
+            Add("مدیر دانلود • DownloadManagerH",()=>Launch(@"Downloads\DownloadManagerH.exe"),"downloads");
+            Add("مدیریت کارها • ToDoHWork2",()=>Launch(@"Tasks\ToDoHWork2.exe"),"tasks");
+            Add("تمرکز • H.Focus",()=>Launch(@"Center\H.Center.exe","focus"),"focus");
+            Add("یادداشت • H.Notes",()=>Launch(@"Center\H.Center.exe","notes"),"notes");
+            Add("تحلیل فضای دیسک • H.Storage",()=>Launch(@"Center\H.Center.exe","storage"),"storage");
+            Text("اتصال گوشی • جفت‌سازی خصوصی",13);
+            Add("تبادل فایل • H.Drop",()=>Launch(@"Center\H.Center.exe","drop"),"drop");
+            Add("اشتراک متن • H.Clipboard",()=>Launch(@"Center\H.Center.exe","clipboard"),"clipboard");
+            Add("گالری تصاویر • H.Gallery",()=>Launch(@"Center\H.Center.exe","gallery"),"gallery");
+            Add("کنترل موسیقی، دانلود و فایل • H.Remote",()=>Launch(@"Center\H.Center.exe","remote"),"remote");
             Add("تغییر رنگ منو",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet),"theme");
             var status=Text("به‌روزرسانی با تأیید شما",13);
             async void Update(){
