@@ -42,7 +42,7 @@ namespace DownloadManagerH.Models
         private long _downloadedBytes;
         public long DownloadedBytes { get => _downloadedBytes; set { _downloadedBytes = value; OnPropertyChanged(); OnPropertyChanged(nameof(DownloadedSizeText)); } }
         private DateTime? _scheduledTime;
-        public DateTime? ScheduledTime { get => _scheduledTime; set { _scheduledTime = value; OnPropertyChanged(); } }
+        public DateTime? ScheduledTime { get => _scheduledTime; set { _scheduledTime = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusFa)); } }
         private string _group = "";
         public string Group { get => _group; set { _group = value; OnPropertyChanged(); } }
         private bool _canResume = true;
@@ -88,7 +88,7 @@ namespace DownloadManagerH.Models
         {
             get
             {
-                return Status switch
+                if(Status==DownloadStatus.Pending && ScheduledTime is DateTime when) return "زمان‌بندی: "+when.ToString("g",System.Globalization.CultureInfo.CurrentCulture); return Status switch
                 {
                     DownloadStatus.Pending => "در انتظار",
                     DownloadStatus.Downloading => "در حال دانلود",

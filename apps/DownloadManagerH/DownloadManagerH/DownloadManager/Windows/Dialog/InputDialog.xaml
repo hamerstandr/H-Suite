@@ -1,8 +1,8 @@
 <Window x:Class="DownloadManagerH.Windows.Dialog.InputDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="افزودن دانلود جدید" Height="465" Width="590"
-        ResizeMode="CanResize" MinWidth="550" MinHeight="430" WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}" Icon="{StaticResource DmAddIcon}">
+        Title="افزودن دانلود جدید" Height="550" Width="590"
+        ResizeMode="CanResize" MinWidth="550" MinHeight="520" WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}" Icon="{StaticResource DmAddIcon}">
     <Window.ToolTip>
         افزودن دانلود جدید
     </Window.ToolTip>
@@ -50,6 +50,14 @@
                             </Button>
                         </StackPanel>
                     </StackPanel>
+                    <Separator Margin="0,6,0,8"/>
+                    <TextBlock Text="زمان‌بندی (تاریخ محلی و ساعت ۲۴ ساعته)" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                    <StackPanel Orientation="Horizontal">
+                        <DatePicker x:Name="scheduleDate" AutomationProperties.Name="تاریخ دانلود" Width="150" Margin="0,0,6,0"/>
+                        <TextBox x:Name="scheduleTime" AutomationProperties.Name="ساعت دانلود" FlowDirection="LeftToRight" Width="82" Margin="0,0,6,0"/>
+                        <Button Content="ثبت زمان" AutomationProperties.Name="ثبت زمان‌بندی دانلود" Click="BtnSchedule_Click" Width="110"/>
+                    </StackPanel>
+                    <TextBlock Text="شروع دانلود در زمان انتخابی، هنگامی که برنامه باز باشد." FontSize="11" Margin="0,4,0,0"/>
                 </StackPanel>
             </TabItem>
             <!--<TabItem>

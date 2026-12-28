@@ -17,16 +17,16 @@ namespace DownloadManagerH.Windows.Dialog
         public string FileName => txtFileName.Text;
         public string SavePath => txtSavePath.Text;
         public string Group => cmbGroup.SelectedItem?.ToString() ?? "پیش‌فرض";
-        public DateTime? ScheduledTime
-        {
-            get { return null; }
-        }
+        public DateTime? ScheduledTime { get; private set; }
         public bool ShouldStartDownload { get; private set; } = false;
         private List<string> groups = new List<string>();
         
         public InputDialog()
         {
             InitializeComponent();
+            var suggested=DateTime.Now.AddHours(1);
+            scheduleDate.SelectedDate=suggested.Date;
+            scheduleTime.Text=suggested.ToString("HH:mm",CultureInfo.InvariantCulture);
             this.Loaded+=(s, e) => { this.Focus();this.Activate(); };
             // مقداردهی گروه‌ها
             groups = LoadGroups();
@@ -115,6 +115,20 @@ namespace DownloadManagerH.Windows.Dialog
             }
         }
         
+        private void BtnSchedule_Click(object sender,RoutedEventArgs e)
+        {
+            if(!DownloadSchedule.TryParseLocal(scheduleDate.SelectedDate,scheduleTime.Text,DateTime.Now,out var time))
+            {
+                CustomMessageBox.Show("تاریخ و ساعت آینده (مانند ۲۳:۳۰) را وارد کنید.", "زمان‌بندی", CustomMessageBoxType.OK);
+                return;
+            }
+            if(!ValidateInputs())return;
+            ScheduledTime=time;
+            ShouldStartDownload=false;
+            DialogResult=true;
+            Close();
+        }
+
         private bool ValidateInputs()
         {
             // اعتبارسنجی ورودی‌ها

@@ -777,12 +777,12 @@ namespace DownloadManagerH.Windows
                                 Url = dialog.Url,
                                 FileName = dialog.FileName,
                                 SavePath = dialog.SavePath,
-                                Group = dialog.Group,
+                                Group = dialog.Group, ScheduledTime = dialog.ScheduledTime,
                                 Status = DownloadStatus.Pending,
                                 Speed = "-",
                                 ParallelParts=Settings.ParallelParts
                             };
-                            AddDownloadWithGroupSync(item);
+                            AddDownloadWithGroupSync(item); if(dialog.ShouldStartDownload) _ = manager.StartDownloadAsync(item);
                             CustomMessageBox.Show("دانلود جدید از کلیپ‌بورد اضافه شد!", "افزودن دانلود", CustomMessageBoxType.Success);
                         }
                     }

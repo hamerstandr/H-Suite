@@ -546,7 +546,7 @@ namespace DownloadManagerH.Models
                                     Url = dialog.Url,
                                     FileName = dialog.FileName,
                                     SavePath = dialog.SavePath,
-                                    Group = dialog.Group,
+                                    Group = dialog.Group, ScheduledTime = dialog.ScheduledTime,
                                     Status = DownloadStatus.Pending,
                                     Speed = "-",
                                     Headers = linkData.Headers,
@@ -559,7 +559,7 @@ namespace DownloadManagerH.Models
                                 _downloadManager.SaveDownloads();
                                 MainWindow.Me?.RefreshList();
                                 
-                                result = true;
+                                if(dialog.ShouldStartDownload) _ = _downloadManager.StartDownloadAsync(downloadItem); result = true;
                             }
                         }
                         catch (Exception ex)

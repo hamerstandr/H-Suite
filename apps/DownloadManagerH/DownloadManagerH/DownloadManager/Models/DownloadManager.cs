@@ -92,12 +92,18 @@ namespace DownloadManagerH.Models
 
         private void ScheduleTimer_Elapsed(object sender, ElapsedEventArgs e)
         {
-            var now = DateTime.Now;
-            var scheduled = Downloads.Where(d => d.Status == DownloadStatus.Pending && d.ScheduledTime != null && d.ScheduledTime <= now).ToList();
-            foreach (var item in scheduled)
+            if (_disposed) return;
+            void DispatchDue()
             {
-                _ = StartDownloadAsync(item);
+                if (_disposed) return;
+                var now=DateTime.Now;
+                foreach(var item in Downloads.Where(d=>DownloadSchedule.IsDue(d,now)).OrderBy(d=>d.ScheduledTime).ToList())
+                    _ = StartDownloadAsync(item);
             }
+            var dispatcher=System.Windows.Application.Current?.Dispatcher;
+            if(dispatcher!=null && !dispatcher.CheckAccess())
+                dispatcher.BeginInvoke((Action)DispatchDue);
+            else DispatchDue();
         }
 
         public event EventHandler<DownloadItem>? DownloadAdded;

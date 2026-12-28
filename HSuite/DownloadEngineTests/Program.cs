@@ -114,5 +114,16 @@ try{
   if(Settings.GlobalSpeedLimitKiB!=256)throw new Exception("Limit persistence failed");
   Console.WriteLine("PASS limiter cancellation, unlimited mode and persisted preference");
  }finally{Settings.GlobalSpeedLimitKiB=0;}
+ var now=DateTime.Now;
+ if(!DownloadSchedule.TryParseLocal(now.Date.AddDays(1),"۲۳:۳۰",now,out var parsed)||parsed.Hour!=23||
+    DownloadSchedule.TryParseLocal(now.Date.AddDays(-1),"23:30",now,out _)||
+    DownloadSchedule.TryParseLocal(now.Date.AddDays(1),"24:01",now,out _))
+    throw new Exception("Schedule validation failed");
+ var scheduled=Fixture("ranges","scheduled.bin");scheduled.ScheduledTime=DateTime.Now.AddSeconds(3);manager.SaveDownloads();
+ await Task.Delay(1000);
+ if(scheduled.Status!=DownloadStatus.Pending||File.Exists(Target(scheduled)))throw new Exception("Schedule started early");
+ for(int n=0;n<150&&scheduled.Status!=DownloadStatus.Completed;n++)await Task.Delay(200);
+ if(scheduled.Status!=DownloadStatus.Completed||!Exact(scheduled))throw new Exception("Scheduler did not run at due time");
+ Console.WriteLine("PASS Persian digit schedule validation, no early start, timer completion and SHA-256 integrity");
 
 }finally{listener.Stop();await loop;}
