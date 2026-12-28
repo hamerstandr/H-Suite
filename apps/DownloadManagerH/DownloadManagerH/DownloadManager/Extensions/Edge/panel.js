@@ -30,6 +30,7 @@ async function render(){
 async function checkConnection(){
  const r=await api.runtime.sendMessage({type:'connection'});
  if(!r.ok)throw new Error(r.error||'اتصال برقرار نشد.');
+ if(r.mode==='native'&&r.status==='ready'){show(r.reviewDialog&&r.reviewBatch?'رابط بومی آماده است؛ برنامه فعلاً بسته است و فقط هنگام درخواست بررسی باز خواهد شد.':'رابط بومی آماده است؛ برنامه بسته است و بررسی کامل پشتیبانی نمی‌شود.');return;}
  show(r.reviewDialog&&r.reviewBatch?'متصل به مدیر دانلود حامد؛ پنجرهٔ تکی و گروهی آماده است.':'اتصال برقرار است؛ نسخهٔ برنامه از بررسی تکی یا گروهی پشتیبانی کامل ندارد.');
 }
 $('connect-native').onclick=()=>run(async()=>{
