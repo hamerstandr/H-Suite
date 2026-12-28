@@ -6,12 +6,18 @@ namespace MusicPlayerH
 {
     public partial class MainWindow : Window
     {
-        private readonly MainViewModel _viewModel;
+        private readonly MainViewModel _viewModel = null!;
         private VideoView? _videoView;
 
-        public MainWindow()
+        public MainWindow() : this(false) { }
+
+        // Layout-only instance avoids LibVLC, media playback, Bus listeners and user state.
+        internal MainWindow(bool layoutOnly)
         {
             InitializeComponent();
+            ApplyResponsiveLayout(Width);
+            SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
+            if (layoutOnly) return;
 
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
@@ -35,6 +41,25 @@ namespace MusicPlayerH
             InitializeVideoView();
 
             Closed += (_, _) => { if (_videoView != null) _videoView.MediaPlayer = null; _viewModel.Dispose(); };
+        }
+
+        internal void ApplyResponsiveLayout(double width)
+        {
+            var narrow = width < 690;
+            NowColumn.Width = new GridLength(narrow ? 1 : 2, GridUnitType.Star);
+            ListColumn.Width = narrow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
+            NowRow.Height = narrow ? new GridLength(112) : new GridLength(1, GridUnitType.Star);
+            ListRow.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            System.Windows.Controls.Grid.SetRow(PlaylistCard, narrow ? 1 : 0);
+            System.Windows.Controls.Grid.SetColumn(PlaylistCard, narrow ? 0 : 1);
+            NowPlayingCard.Margin = narrow ? new Thickness(0,0,0,6) : new Thickness(0,0,7,0);
+            CoverRow.Height = new GridLength(1, GridUnitType.Star);
+            TrackRow.Height = narrow ? new GridLength(0) : GridLength.Auto;
+            CoverColumn.Width = narrow ? new GridLength(138) : new GridLength(1, GridUnitType.Star);
+            TrackColumn.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            System.Windows.Controls.Grid.SetRow(TrackInfo, narrow ? 0 : 1);
+            System.Windows.Controls.Grid.SetColumn(TrackInfo, narrow ? 1 : 0);
+            Cover.Margin = narrow ? new Thickness(0,0,9,0) : new Thickness(0,0,0,8);
         }
 
         private async System.Threading.Tasks.Task Meter(System.Threading.CancellationToken token)

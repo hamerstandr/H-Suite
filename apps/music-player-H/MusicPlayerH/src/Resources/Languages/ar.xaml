@@ -5,11 +5,11 @@
     <!-- العربية -->
     
     <!-- عنوان النافذة -->
-    <sys:String x:Key="WindowTitle">Music Player H - مشغل موسيقى وفيديو احترافي</sys:String>
+    <sys:String x:Key="WindowTitle">مشغل الموسيقى H</sys:String>
     
     <!-- الرأس -->
-    <sys:String x:Key="HeaderTitle">🎵 Music Player H</sys:String>
-    <sys:String x:Key="HeaderSubtitle">| مشغل موسيقى وفيديو احترافي</sys:String>
+    <sys:String x:Key="HeaderTitle">مشغل الموسيقى</sys:String>
+    <sys:String x:Key="HeaderSubtitle">تشغيل الموسيقى والفيديو</sys:String>
     
     <!-- قسم التشغيل الآن -->
     <sys:String x:Key="NowPlayingTitle">جاري التشغيل</sys:String>
@@ -19,9 +19,9 @@
     
     <!-- قائمة التشغيل -->
     <sys:String x:Key="PlaylistTitle">قائمة التشغيل</sys:String>
-    <sys:String x:Key="AddFilesButton">➕ إضافة ملفات</sys:String>
-    <sys:String x:Key="AddFolderButton">📁 إضافة مجلد</sys:String>
-    <sys:String x:Key="ClearAllButton">🗑️ مسح الكل</sys:String>
+    <sys:String x:Key="AddFilesButton">إضافة ملفات</sys:String>
+    <sys:String x:Key="AddFolderButton">مجلد</sys:String>
+    <sys:String x:Key="ClearAllButton">مسح</sys:String>
     
     <!-- أزرار التحكم -->
     <sys:String x:Key="PlayButton">▶️</sys:String>
@@ -32,11 +32,11 @@
     <sys:String x:Key="MuteButton">🔊</sys:String>
     
     <!-- حالة الاتصال -->
-    <sys:String x:Key="ConnectedStatus">متصل بـ H Suite</sys:String>
-    <sys:String x:Key="DisconnectedStatus">H Suite غير قيد التشغيل</sys:String>
+    <sys:String x:Key="ConnectedStatus">المركز متصل</sys:String>
+    <sys:String x:Key="DisconnectedStatus">المركز غير متاح</sys:String>
     
     <!-- قائمة اللغة -->
-    <sys:String x:Key="LanguageMenu">🌐 اللغة</sys:String>
+    <sys:String x:Key="LanguageMenu">اللغة</sys:String>
     <sys:String x:Key="LanguageFA">فارسی</sys:String>
     <sys:String x:Key="LanguageAR">العربیة</sys:String>
     <sys:String x:Key="LanguageEN">English</sys:String>
@@ -46,4 +46,19 @@
     <sys:String x:Key="SelectFilesTitle">حدد ملفات الموسيقى أو الفيديو</sys:String>
     <sys:String x:Key="SelectFolderTitle">حدد مجلداً يحتوي على ملفات الوسائط</sys:String>
     
+    <sys:String x:Key="HubOffStatus">المركز متوقف</sys:String>
+    <sys:String x:Key="StudioButton">الصوت والهاتف</sys:String>
+    <sys:String x:Key="SignalLabel">مستوى الإشارة الصوتية</sys:String>
+    <sys:String x:Key="SeekLabel">موضع التشغيل</sys:String>
+    <sys:String x:Key="PreviousLabel">المقطع السابق</sys:String>
+    <sys:String x:Key="NextLabel">المقطع التالي</sys:String>
+    <sys:String x:Key="PlayLabel">تشغيل</sys:String>
+    <sys:String x:Key="PauseLabel">إيقاف مؤقت</sys:String>
+    <sys:String x:Key="StopLabel">إيقاف</sys:String>
+    <sys:String x:Key="MuteLabel">كتم الصوت</sys:String>
+    <sys:String x:Key="VolumeLabel">مستوى الصوت</sys:String>
+    <sys:String x:Key="RemoveTrackButton">إزالة من قائمة التشغيل</sys:String>
+    <sys:String x:Key="MediaFilter">ملفات الوسائط</sys:String>
+    <sys:String x:Key="AllFilesFilter">جميع الملفات</sys:String>
+    <sys:String x:Key="FolderAccessError">تعذر الوصول إلى المجلد. اختر مجلداً آخر.</sys:String>
 </ResourceDictionary>

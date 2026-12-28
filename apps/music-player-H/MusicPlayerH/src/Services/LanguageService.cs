@@ -50,7 +50,7 @@ namespace MusicPlayerH.Services
 
         public void LoadLanguage(SupportedLanguage language)
         {
-            if (CurrentLanguage == language) return;
+            if (CurrentLanguage == language && _currentLanguageDictionary != null) return;
 
             var culture = GetCultureInfo(language);
             
@@ -58,22 +58,24 @@ namespace MusicPlayerH.Services
             Thread.CurrentThread.CurrentCulture = culture;
             Thread.CurrentThread.CurrentUICulture = culture;
 
-            // Remove old language dictionary
-            if (_currentLanguageDictionary != null && Application.Current.Resources.MergedDictionaries.Contains(_currentLanguageDictionary))
-            {
-                Application.Current.Resources.MergedDictionaries.Remove(_currentLanguageDictionary);
-            }
+            // Replace the initial Persian resource or the previous locale only after the new
+            // dictionary has loaded; keep styles and converters untouched.
+            var dictionaries = Application.Current.Resources.MergedDictionaries;
+            var oldLanguage = _currentLanguageDictionary ?? dictionaries.FirstOrDefault(d =>
+                d.Source?.OriginalString.Contains("Resources/Languages/", StringComparison.OrdinalIgnoreCase) == true);
 
             // Load new language dictionary
             var langPath = $"src/Resources/Languages/{language.ToString().ToLower()}.xaml";
             try
             {
-                _currentLanguageDictionary = new ResourceDictionary
+                var next = new ResourceDictionary
                 {
                     Source = new Uri(langPath, UriKind.Relative)
                 };
 
-                Application.Current.Resources.MergedDictionaries.Add(_currentLanguageDictionary);
+                dictionaries.Add(next);
+                if (oldLanguage != null) dictionaries.Remove(oldLanguage);
+                _currentLanguageDictionary = next;
                 
                 CurrentLanguage = language;
                 CurrentLanguageName = GetLanguageDisplayName(language);

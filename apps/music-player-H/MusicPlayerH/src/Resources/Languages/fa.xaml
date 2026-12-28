@@ -5,23 +5,23 @@
     <!-- فارسی - زبان پیش‌فرض -->
     
     <!-- عنوان پنجره -->
-    <sys:String x:Key="WindowTitle">Music Player H - پخش‌کننده حرفه‌ای موسیقی و ویدیو</sys:String>
+    <sys:String x:Key="WindowTitle">پخش‌کنندهٔ موسیقی H</sys:String>
     
     <!-- هدر -->
-    <sys:String x:Key="HeaderTitle">🎵 Music Player H</sys:String>
-    <sys:String x:Key="HeaderSubtitle">| پخش‌کننده حرفه‌ای موسیقی و ویدیو</sys:String>
+    <sys:String x:Key="HeaderTitle">پخش‌کنندهٔ موسیقی</sys:String>
+    <sys:String x:Key="HeaderSubtitle">پخش موسیقی و ویدیو</sys:String>
     
     <!-- بخش Now Playing -->
     <sys:String x:Key="NowPlayingTitle">در حال پخش</sys:String>
-    <sys:String x:Key="NoMediaText">هیچ رسانه‌ای</sys:String>
+    <sys:String x:Key="NoMediaText">رسانه‌ای انتخاب نشده</sys:String>
     <sys:String x:Key="UnknownAlbum">آلبوم ناشناخته</sys:String>
     <sys:String x:Key="NoTrackSelected">هیچ آهنگی انتخاب نشده است</sys:String>
     
     <!-- لیست پخش -->
-    <sys:String x:Key="PlaylistTitle">لیست پخش</sys:String>
-    <sys:String x:Key="AddFilesButton">➕ افزودن فایل‌ها</sys:String>
-    <sys:String x:Key="AddFolderButton">📁 افزودن پوشه</sys:String>
-    <sys:String x:Key="ClearAllButton">🗑️ پاک کردن همه</sys:String>
+    <sys:String x:Key="PlaylistTitle">فهرست پخش</sys:String>
+    <sys:String x:Key="AddFilesButton">افزودن فایل</sys:String>
+    <sys:String x:Key="AddFolderButton">پوشه</sys:String>
+    <sys:String x:Key="ClearAllButton">پاک‌کردن</sys:String>
     
     <!-- کنترل‌های پخش -->
     <sys:String x:Key="PlayButton">▶️</sys:String>
@@ -32,11 +32,11 @@
     <sys:String x:Key="MuteButton">🔊</sys:String>
     
     <!-- وضعیت اتصال -->
-    <sys:String x:Key="ConnectedStatus">متصل به H Suite</sys:String>
-    <sys:String x:Key="DisconnectedStatus">H Suite در حال اجرا نیست</sys:String>
+    <sys:String x:Key="ConnectedStatus">مرکز متصل</sys:String>
+    <sys:String x:Key="DisconnectedStatus">مرکز در دسترس نیست</sys:String>
     
     <!-- منوی زبان -->
-    <sys:String x:Key="LanguageMenu">🌐 زبان</sys:String>
+    <sys:String x:Key="LanguageMenu">زبان</sys:String>
     <sys:String x:Key="LanguageFA">فارسی</sys:String>
     <sys:String x:Key="LanguageAR">العربیة</sys:String>
     <sys:String x:Key="LanguageEN">English</sys:String>
@@ -46,4 +46,19 @@
     <sys:String x:Key="SelectFilesTitle">انتخاب فایل‌های موسیقی یا ویدیو</sys:String>
     <sys:String x:Key="SelectFolderTitle">انتخاب پوشه حاوی فایل‌های رسانه‌ای</sys:String>
     
+    <sys:String x:Key="HubOffStatus">مرکز خاموش</sys:String>
+    <sys:String x:Key="StudioButton">تنظیم صدا و گوشی</sys:String>
+    <sys:String x:Key="SignalLabel">سطح سیگنال صدا</sys:String>
+    <sys:String x:Key="SeekLabel">موقعیت پخش</sys:String>
+    <sys:String x:Key="PreviousLabel">آهنگ قبلی</sys:String>
+    <sys:String x:Key="NextLabel">آهنگ بعدی</sys:String>
+    <sys:String x:Key="PlayLabel">پخش</sys:String>
+    <sys:String x:Key="PauseLabel">مکث</sys:String>
+    <sys:String x:Key="StopLabel">توقف</sys:String>
+    <sys:String x:Key="MuteLabel">قطع و وصل صدا</sys:String>
+    <sys:String x:Key="VolumeLabel">بلندی صدا</sys:String>
+    <sys:String x:Key="RemoveTrackButton">حذف از فهرست</sys:String>
+    <sys:String x:Key="MediaFilter">فایل‌های رسانه‌ای</sys:String>
+    <sys:String x:Key="AllFilesFilter">همهٔ فایل‌ها</sys:String>
+    <sys:String x:Key="FolderAccessError">دسترسی به پوشه ممکن نیست. پوشهٔ دیگری انتخاب کنید.</sys:String>
 </ResourceDictionary>

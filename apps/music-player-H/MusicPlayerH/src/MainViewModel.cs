@@ -48,7 +48,7 @@ namespace MusicPlayerH.Services
         private string _totalTime = "0:00";
 
         [ObservableProperty]
-        private string _connectionStatus = "Disconnected";
+        private string _connectionStatus = "مرکز خاموش است";
 
         [ObservableProperty]
         private bool _isMuted;
@@ -57,13 +57,25 @@ namespace MusicPlayerH.Services
         private double _volume = 50;
 
         [ObservableProperty]
-        private string _nowPlayingText = "No track selected";
+        private string _nowPlayingText = "هیچ آهنگی انتخاب نشده است";
 
         [ObservableProperty]
         private bool _isLanguageMenuOpen;
 
         [ObservableProperty]
         private string _currentLanguageDisplay = "فارسی";
+
+        [ObservableProperty]
+        private FlowDirection _uiFlowDirection = FlowDirection.RightToLeft;
+
+        [ObservableProperty]
+        private bool _isVideoTrack;
+
+        partial void OnCurrentTrackChanged(MediaTrack? value)
+        {
+            var ext = Path.GetExtension(value?.FilePath ?? "").ToLowerInvariant();
+            IsVideoTrack = ext is ".mp4" or ".avi" or ".mkv" or ".mov" or ".wmv" or ".flv" or ".webm";
+        }
 
         // Expose MediaPlayer for VideoView
         public MediaPlayer MediaPlayer => _mediaPlayer;
@@ -131,7 +143,7 @@ namespace MusicPlayerH.Services
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Media|*.mp3;*.wav;*.flac;*.aac;*.ogg;*.wma;*.mp4;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm|All|*.*",
+                Title = GetLocalizedString("SelectFilesTitle"), Filter = GetLocalizedString("MediaFilter") + "|*.mp3;*.wav;*.flac;*.aac;*.ogg;*.wma;*.mp4;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm|" + GetLocalizedString("AllFilesFilter") + "|*.*",
                 Multiselect = true
             };
             if (dialog.ShowDialog() == true) await Import(dialog.FileNames);
@@ -140,7 +152,7 @@ namespace MusicPlayerH.Services
         [RelayCommand]
         private async Task AddFolder()
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog();
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = GetLocalizedString("SelectFolderTitle") };
             if (dialog.ShowDialog() != true) return;
             var folder = dialog.FolderName;
             try
@@ -151,7 +163,7 @@ namespace MusicPlayerH.Services
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (!_disposed) MessageBox.Show(ex.Message);
+                if (!_disposed) MessageBox.Show(GetLocalizedString("FolderAccessError"), GetLocalizedString("WindowTitle"));
             }
         }
 
@@ -288,10 +300,11 @@ namespace MusicPlayerH.Services
         private void UpdateUiTexts()
         {
             // Update connection status based on current language
-            ConnectionStatus = !CompanionStatus.Publisher.Enabled ? "H Suite · Off" : IsTrafficWatchConnected
+            ConnectionStatus = !CompanionStatus.Publisher.Enabled ? GetLocalizedString("HubOffStatus") : IsTrafficWatchConnected
                 ? GetLocalizedString("ConnectedStatus") 
                 : GetLocalizedString("DisconnectedStatus");
             
+            UiFlowDirection = _languageService.CurrentLanguage == SupportedLanguage.EN ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
             NowPlayingText = CurrentTrack != null 
                 ? $"{CurrentTrack.Title} - {CurrentTrack.Artist}" 
                 : GetLocalizedString("NoTrackSelected");
