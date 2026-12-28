@@ -1,10 +1,25 @@
 [CmdletBinding()]
-param([string]$AndroidApk=$env:HSUITE_ANDROID_APK,[switch]$RequireAndroid,[switch]$SkipInstallTest,[string]$InnoCompiler=$env:HSUITE_INNO_COMPILER,[string]$BuildNumber=$env:GITHUB_RUN_NUMBER,[string]$BuildId=$env:GITHUB_RUN_ID)
+param([string]$AndroidApk=$env:HSUITE_ANDROID_APK,[switch]$RequireAndroid,[switch]$SkipInstallTest,[string]$InnoCompiler=$env:HSUITE_INNO_COMPILER,[string]$BuildNumber=$env:GITHUB_RUN_NUMBER,[string]$BuildId=$env:GITHUB_RUN_ID,[switch]$UseLocalQaSigning)
 $ErrorActionPreference='Stop'
 if(!$BuildNumber){$BuildNumber='0'}
 if(!$BuildId){$BuildId='0'}
 if($BuildNumber -notmatch '^\d+$' -or $BuildId -notmatch '^\d+$'){throw 'Invalid build identifiers'}
 if($RequireAndroid -and !$AndroidApk){throw 'Supply a locally signed companion via -AndroidApk for a complete release'}
+$qaMarker=Join-Path $PWD 'installer/LOCAL-QA-UNTRUSTED-SIGNING.txt'
+if(!$UseLocalQaSigning -and (Test-Path -LiteralPath $qaMarker)){throw 'Installer output belongs to local QA. Use a fresh release workspace.'}
+$signTool=Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+if($UseLocalQaSigning){
+ if($env:GITHUB_ACTIONS -eq 'true' -or ($env:CI -and $env:CI -notin @('false','0'))){throw 'Local QA signing is prohibited in CI'}
+ if($BuildId -ne '0' -or !$SkipInstallTest){throw 'Local QA signing requires -BuildId 0 and -SkipInstallTest'}
+ if($env:HSUITE_SIGNING_THUMBPRINT){throw 'Local QA signing may not use any existing production signing identity'}
+}
+if(!$signTool -and !$UseLocalQaSigning){throw 'Windows SDK signing tools required; local QA only can opt in to -UseLocalQaSigning'}
+$qaFallback=$UseLocalQaSigning -and !$signTool
+if($qaFallback){
+ . ./HSuite/LocalQaSigning.ps1
+ Write-Warning 'LOCAL QA ONLY: Windows may report the self-issued certificate as untrusted. Do not publish, trust the certificate or bypass Windows security prompts.'
+}
+
 $targets = [ordered]@{
   Traffic='apps/TrafficWatch/TrafficWatch/TrafficWatch.csproj'
   Center='HSuite/Center/H.Center.csproj'
@@ -27,23 +42,32 @@ if($AndroidApk){
 }
 Set-Content -LiteralPath bundle/AndroidPackage.txt -Value $(if($androidFlag -eq '1'){'included'}else{'none'}) -Encoding ascii
 New-Item -ItemType Directory -Force installer | Out-Null
-$signTool=Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1
-if(!$signTool){throw 'Windows SDK signing tools required'}
+if($UseLocalQaSigning){Set-Content -LiteralPath $qaMarker 'LOCAL QA ONLY. Self-issued certificate is not trusted. Do not publish or add trust. Windows security prompts must be respected.'}
 if ($env:HSUITE_SIGNING_THUMBPRINT) {
  $thumb=$env:HSUITE_SIGNING_THUMBPRINT
  $cert=Get-Item "Cert:\CurrentUser\My\$thumb"
  Export-Certificate -Cert $cert -FilePath installer/H-Suite.cer | Out-Null
 } else {
- $thumb=& ./HSuite/New-SigningFiles.ps1 -OutputDirectory (Join-Path $PWD 'installer') -Temporary
+ $thumb=& ./HSuite/New-SigningFiles.ps1 -OutputDirectory (Join-Path $PWD 'installer') -Temporary -LocalQa:$UseLocalQaSigning
  $cert=Get-Item "Cert:\CurrentUser\My\$thumb"
 }
+$signedHashes=@{}
 function Set-SuiteSignature([string]$File){
- & $signTool.FullName sign /fd SHA256 /sha1 $thumb /s My $File
- if($LASTEXITCODE){throw "Sign failed: $File"}
+ if($qaFallback){
+   $qa=Set-LocalQaSignature -File $File -Certificate $cert
+   $signedHashes[$File]=$qa.Sha256
+   Write-Output "QA_SIGNED: $File SHA256=$($qa.Sha256) Trust=$($qa.TrustStatus)"
+ } else{
+   & $signTool.FullName sign /fd SHA256 /sha1 $thumb /s My $File
+   if($LASTEXITCODE){throw "Sign failed: $File"}
+ }
 }
+try {
+
 foreach($entry in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Tasks\ToDoHWork2.exe'){
  Set-SuiteSignature "bundle\$entry"
 }
+if($qaFallback){foreach($file in $signedHashes.Keys){Assert-LocalQaSignature -File $file -Certificate $cert -ExpectedSha256 $signedHashes[$file] | Out-Null}}
 Set-Content bundle/build.txt $BuildId
 $compiler = $InnoCompiler
 if(!$compiler){
@@ -56,13 +80,17 @@ else{& $compiler "/DBuild=$BuildNumber" HSuite/Setup.iss}
 if ($LASTEXITCODE) {throw 'Inno Setup failed'}
 $setup=(Resolve-Path installer/H-Suite-Setup.exe).Path
 Set-SuiteSignature $setup
+if($qaFallback){Assert-LocalQaSignature -File $setup -Certificate $cert -ExpectedSha256 $signedHashes[$setup] | Out-Null}
 $key=[System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 $stream=[System.IO.File]::OpenRead($setup)
 try{
  $signature=$key.SignData($stream,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
  [System.IO.File]::WriteAllBytes((Join-Path $PWD 'installer/H-Suite-Setup.sig'),$signature)
 }finally{$stream.Dispose();$key.Dispose()}
-if (!$env:HSUITE_SIGNING_THUMBPRINT) {Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey}
+if($qaFallback){Assert-LocalQaSignature -File $setup -Certificate $cert -ExpectedSha256 $signedHashes[$setup] | Out-Null}
+}finally{
+ if (!$env:HSUITE_SIGNING_THUMBPRINT -and $thumb) {Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey}
+}
 Copy-Item HSuite/Install-HSuite.ps1,HSuite/Test-Laptop.ps1 installer
 $hash=(Get-FileHash $setup).Hash
 Write-Output "INSTALLER_SHA256=$hash"
