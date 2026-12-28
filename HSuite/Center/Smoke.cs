@@ -11,6 +11,8 @@ namespace H.Center;
 internal static class Smoke
 {
  internal static async Task Run(){
+    await RemoteTransferSmoke.Run();
+    if(Environment.GetEnvironmentVariable("HSUITE_REMOTE_TRANSFER_SMOKE_ONLY")=="1")return;
     await SharedAudioSmoke.Run();
     if(Environment.GetEnvironmentVariable("HSUITE_MEDIA_SMOKE_ONLY")=="1")return;
     // Pure discovery checks: no LAN listener, no real device traffic, no firewall changes.

@@ -81,6 +81,18 @@ namespace DownloadManagerH.Windows
                 return accepted;
             }, lifetime.Token);
             statusPublisher = new CompanionStatus.Publisher("download-manager", () => downloadList.Count);
+            // A same-user named pipe returns a bounded snapshot of managed completed
+            // rows only. The Center asks for it after explicit desktop opt-in.
+            var completedBridge = new H.Core.ManagedDownloadPipe(async cancel =>
+                await Dispatcher.InvokeAsync(() => downloadList
+                    .Where(item => item.Status == DownloadStatus.Completed && item.TotalBytes > 0 &&
+                        item.TotalBytes == item.DownloadedBytes &&
+                        H.Core.ManagedDownloadPipe.ValidName(item.FileName) &&
+                        !string.IsNullOrWhiteSpace(item.SavePath) && Path.IsPathFullyQualified(item.SavePath))
+                    .Select(item => new H.Core.ManagedDownloadEntry(item.FileName,item.TotalBytes,Path.Combine(item.SavePath,item.FileName)))
+                    .Take(H.Core.ManagedDownloadPipe.MaxEntries).ToArray(),
+                    System.Windows.Threading.DispatcherPriority.Background,cancel).Task);
+            Closed += (_,_) => completedBridge.Dispose();
 
             // اضافه کردن event handlers
             manager.DownloadAdded += Manager_DownloadAdded;
