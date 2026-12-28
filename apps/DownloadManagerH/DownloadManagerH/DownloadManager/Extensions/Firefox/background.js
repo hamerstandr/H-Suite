@@ -58,7 +58,7 @@ async function openNativeReview(candidate){
   }
   const cancelled=response.cancelled===true||(mode==='legacy'&&response.success===false&&response.addedCount===0);
   const latest=await getPending();if(latest?.id===candidate.id)await clearPending();
-  return {ok:true,cancelled,addedCount:response.addedCount||0,mode};
+  return {ok:true,cancelled,addedCount:response.addedCount||0,mode,handoffApproved:mode==='native'&&response.success===true&&response.handoffApproved===true};
  }catch(e){
   if(sent){
    await markUncertain(candidate);
@@ -104,7 +104,7 @@ function autoReviewUrl(value){
 }
 // The handoff is tied to a single freshly-created, unchanged browser transfer.
 async function completeConfirmedHandoff(item,response){
- if(response?.ok!==true||response.mode!=='native'||response.cancelled||response.addedCount!==1)return;
+ if(response?.ok!==true||response.mode!=='native'||response.cancelled||response.addedCount!==1||response.handoffApproved!==true)return;
  if(!Number.isInteger(item.id)||!item.url||item.paused||item.state!=='in_progress'||!autoReviewUrl(item.url))return;
  try{
   const {watchDownloads,autoOpen,confirmedHandoff}=await api.storage.local.get(['watchDownloads','autoOpen','confirmedHandoff']);

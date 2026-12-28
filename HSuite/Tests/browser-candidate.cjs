@@ -4,12 +4,12 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
 function event(){const f=new Set();return{addListener:x=>f.add(x),removeListener:x=>f.delete(x),hasListener:x=>f.has(x),async emit(...args){await Promise.all([...f].map(x=>x(...args)));}}}
 (async()=>{
  for(const b of ['Chrome','Edge','Firefox']){
-  const local={token:'fixture-secret'},session={},granted=new Set(),badges=[],menus=[],native=[],http=[],cancelledIds=[],downloadRows=new Map();let addCount=null,reviewSupported=true,accept=true,ambiguous=false,missing=false,ready=false;
+  const local={token:'fixture-secret'},session={},granted=new Set(),badges=[],menus=[],native=[],http=[],cancelledIds=[],downloadRows=new Map();let addCount=null,handoffApproved=true,reviewSupported=true,accept=true,ambiguous=false,missing=false,ready=false;
   const storage=o=>({async get(k){return Object.fromEntries((Array.isArray(k)?k:[k]).map(x=>[x,o[x]]));},async set(v){Object.assign(o,v);},async remove(k){delete o[k];}});
   const api={runtime:{id:'qa-only',getURL:s=>'chrome-extension://qa-only/'+s,onInstalled:event(),onMessage:event(),sendNativeMessage(host,payload,cb){
     native.push({host,payload:JSON.parse(JSON.stringify(payload))});assert.equal(host,'ir.hamed.downloadmanager');assert.equal('token' in payload,false);
     const error=missing?'Specified native messaging host not found.':ambiguous&&payload.action==='review'?'Native host has exited.':null;
-    const r=payload.action==='status'?{status:ready?'ready':'running',reviewDialog:reviewSupported,reviewBatch:reviewSupported}:accept?{success:true,addedCount:addCount??payload.urls.length,cancelled:false}:{cancelled:true,addedCount:0};
+    const r=payload.action==='status'?{status:ready?'ready':'running',reviewDialog:reviewSupported,reviewBatch:reviewSupported}:accept?{success:true,addedCount:addCount??payload.urls.length,cancelled:false,handoffApproved}:{cancelled:true,addedCount:0};
     if(cb){if(error)api.runtime.lastError={message:error};cb(error?undefined:r);delete api.runtime.lastError;}else return error?Promise.reject(Error(error)):Promise.resolve(r);
    }},storage:{local:storage(local),session:storage(session)},permissions:{contains:async p=>p.permissions.every(x=>granted.has(x)),onRemoved:event()},downloads:{onCreated:event(),search:async({id})=>downloadRows.has(id)?[downloadRows.get(id)]:[],cancel:async id=>{cancelledIds.push(id);downloadRows.get(id).state='interrupted';}},action:{setBadgeText:async({text})=>badges.push(text)},contextMenus:{removeAll:cb=>cb?cb():Promise.resolve(),create:x=>menus.push(x),onClicked:event()}};
   const context={console,URL,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
@@ -41,6 +41,7 @@ function event(){const f=new Set();return{addListener:x=>f.add(x),removeListener
   await detected('default-off');assert.deepEqual(cancelledIds,[]);
   local.confirmedHandoff=true;
   const accepted=await detected('accepted');assert.deepEqual(cancelledIds,[accepted.id]);assert.equal(downloadRows.get(accepted.id).state,'interrupted');
+  handoffApproved=false;await detected('edited-or-not-durable');handoffApproved=undefined;await detected('missing-approval');handoffApproved=true;
   accept=false;await detected('declined');accept=true;
   addCount=0;await detected('zero-accepted');addCount=null;
   await detected('completed',{}, {state:'complete'});
