@@ -48,7 +48,7 @@ final class Pairing {
    SSLContext context=SSLContext.getInstance("TLS");context.init(null,new TrustManager[]{trust},new SecureRandom());return context.getSocketFactory();
  }
  HttpsURLConnection connect(String path) throws Exception {
-   if(!path.matches("/(?:pair|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6])"))throw new IllegalArgumentException("Invalid request");
+   if(!path.matches("/(?:pair|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6]|audio)"))throw new IllegalArgumentException("Invalid request");
    HttpsURLConnection c=(HttpsURLConnection)new URL("https",ip,17484,path).openConnection(Proxy.NO_PROXY);
    c.setSSLSocketFactory(factory());
    c.setHostnameVerifier((host,session)->{
