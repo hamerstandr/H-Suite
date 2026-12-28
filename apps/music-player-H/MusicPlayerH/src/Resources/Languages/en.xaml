@@ -8,7 +8,7 @@
     <sys:String x:Key="WindowTitle">Music Player H - Professional Music &amp; Video Player</sys:String>
     
     <!-- Header -->
-    <sys:String x:Key="HeaderTitle">🎵 Music Player H</sys:String>
+    <sys:String x:Key="HeaderTitle">Music Player H</sys:String>
     <sys:String x:Key="HeaderSubtitle">| Professional Music &amp; Video Player</sys:String>
     
     <!-- Now Playing Section -->
@@ -19,9 +19,9 @@
     
     <!-- Playlist -->
     <sys:String x:Key="PlaylistTitle">Playlist</sys:String>
-    <sys:String x:Key="AddFilesButton">➕ Add Files</sys:String>
-    <sys:String x:Key="AddFolderButton">📁 Add Folder</sys:String>
-    <sys:String x:Key="ClearAllButton">🗑️ Clear All</sys:String>
+    <sys:String x:Key="AddFilesButton">Add files</sys:String>
+    <sys:String x:Key="AddFolderButton">Folder</sys:String>
+    <sys:String x:Key="ClearAllButton">Clear</sys:String>
     
     <!-- Playback Controls -->
     <sys:String x:Key="PlayButton">▶️</sys:String>
@@ -32,11 +32,11 @@
     <sys:String x:Key="MuteButton">🔊</sys:String>
     
     <!-- Connection Status -->
-    <sys:String x:Key="ConnectedStatus">Connected to H Suite</sys:String>
-    <sys:String x:Key="DisconnectedStatus">H Suite not running</sys:String>
+    <sys:String x:Key="ConnectedStatus">Hub connected</sys:String>
+    <sys:String x:Key="DisconnectedStatus">Hub unavailable</sys:String>
     
     <!-- Language Menu -->
-    <sys:String x:Key="LanguageMenu">🌐 Language</sys:String>
+    <sys:String x:Key="LanguageMenu">Language</sys:String>
     <sys:String x:Key="LanguageFA">فارسی</sys:String>
     <sys:String x:Key="LanguageAR">العربیة</sys:String>
     <sys:String x:Key="LanguageEN">English</sys:String>
@@ -46,4 +46,19 @@
     <sys:String x:Key="SelectFilesTitle">Select Music or Video Files</sys:String>
     <sys:String x:Key="SelectFolderTitle">Select a folder containing media files</sys:String>
     
+    <sys:String x:Key="HubOffStatus">Hub off</sys:String>
+    <sys:String x:Key="StudioButton">Sound &amp; phone</sys:String>
+    <sys:String x:Key="SignalLabel">Audio peak level</sys:String>
+    <sys:String x:Key="SeekLabel">Playback position</sys:String>
+    <sys:String x:Key="PreviousLabel">Previous track</sys:String>
+    <sys:String x:Key="NextLabel">Next track</sys:String>
+    <sys:String x:Key="PlayLabel">Play</sys:String>
+    <sys:String x:Key="PauseLabel">Pause</sys:String>
+    <sys:String x:Key="StopLabel">Stop</sys:String>
+    <sys:String x:Key="MuteLabel">Toggle mute</sys:String>
+    <sys:String x:Key="VolumeLabel">Volume</sys:String>
+    <sys:String x:Key="RemoveTrackButton">Remove from playlist</sys:String>
+    <sys:String x:Key="MediaFilter">Media files</sys:String>
+    <sys:String x:Key="AllFilesFilter">All files</sys:String>
+    <sys:String x:Key="FolderAccessError">Unable to access this folder. Choose another folder.</sys:String>
 </ResourceDictionary>
