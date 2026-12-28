@@ -1,3 +1,4 @@
-# DownloadManagerH browser connector 3.2.0
-
-See [Persian installation and privacy guide](../../../docs/EXTENSIONS_GUIDE.md). Only Chrome, Edge and Firefox folders are maintained; no legacy add-ons are shipped. No browser download is automatically transferred or cancelled.
+# DownloadManagerH browser connector 3.3.0
+Only the maintained Chrome, Edge and Firefox folders are supported. Standard connection uses the installed native messaging host `ir.hamed.downloadmanager`. The user chooses “اتصال استاندارد (پیشنهادی)” to grant the optional nativeMessaging permission. This connection has no bridge token or direct TCP port.
+The local authenticated 127.0.0.1:24680 route remains an explicitly selected manual fallback; it never activates automatically due to a native failure. The browser download is never cancelled. After an ambiguous review response the suggestion is locked until the user checks the desktop queue and consciously dismisses it. Automatic suggestions are optional, local to the extension, and native auto-open allows only public HTTPS links. No cookies, authentication headers, broad site permission, or incognito browsing is requested.
+The separate optional current-tab selection permission accesses only selected links during a user action.

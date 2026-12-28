@@ -1,10 +1,13 @@
 'use strict';
 const api=typeof browser!=='undefined'?browser:chrome;
 const menuId='dmh-review-link',groupMenuId='dmh-review-selection';
-let pending=null, watching=false, reviewBusy=false;
+let pending=null,watching=false,reviewBusy=false;
 async function badge(text){try{await api.action.setBadgeText({text});}catch{}}
 async function setPending(values,source){
  const urls=cleanLinks(Array.isArray(values)?values:[values]);if(!urls.length)return null;
+ const existing=await getPending();
+ // Do not lose an uncertain handoff or permit a duplicate retry without a conscious dismissal.
+ if(existing?.uncertain)return existing;
  pending={url:urls[0],urls,source,id:String(Date.now())+Math.random(),expiresAt:Date.now()+10*60*1000};
  if(api.storage.session)await api.storage.session.set({dmhPending:pending});
  await badge('1');return pending;
@@ -14,26 +17,55 @@ async function getPending(){
  if(!pending||pending.expiresAt<Date.now()){await clearPending();return null;}return pending;
 }
 async function clearPending(){pending=null;if(api.storage.session)await api.storage.session.remove('dmhPending');await badge('');}
+async function markUncertain(candidate){
+ // Keep the affected request as the sole pending record until the user checks the desktop and dismisses it.
+ pending={...candidate,uncertain:true,expiresAt:Date.now()+10*60*1000};
+ if(api.storage.session)await api.storage.session.set({dmhPending:pending});
+ await badge('!');
+}
 function createMenu(){
- try{api.contextMenus.create({id:menuId,title:'باز کردن پنجره دانلود حامد',contexts:['link']});}catch{}
- try{api.contextMenus.create({id:groupMenuId,title:'دانلود گروهی پیوندهای انتخاب‌شده',contexts:['selection']});}catch{}
+ try{api.contextMenus.create({id:menuId,title:'باز کردن پنجرهٔ مدیر دانلود حامد',contexts:['link']});}catch{}
+ try{api.contextMenus.create({id:groupMenuId,title:'بررسی گروهی پیوندهای انتخاب‌شده',contexts:['selection']});}catch{}
 }
 api.runtime.onInstalled.addListener(()=>{if(typeof browser!=='undefined')api.contextMenus.removeAll().then(createMenu);else api.contextMenus.removeAll(createMenu);});
+async function connectionMode(){
+ const {bridgeMode}=await api.storage.local.get('bridgeMode');
+ return bridgeMode==='legacy'?'legacy':'native';
+}
+async function readStatus(mode){
+ if(mode==='native')return nativeRequest(api,'status');
+ const {token}=await api.storage.local.get('token');
+ return request('status',token);
+}
 async function openNativeReview(candidate){
- if(!candidate)return;
- if(reviewBusy)return; // Keep new candidate visible, never stack modal windows.
- reviewBusy=true;
+ if(!candidate)return {error:'پیوند معتبری پیدا نشد.'};
+ if(candidate.uncertain)return {error:'نتیجهٔ درخواست قبلی نامشخص است. ابتدا پنجره یا صف مدیر دانلود را بررسی و پیشنهاد قبلی را کنار بگذارید.',unknown:true};
+ if(reviewBusy)return {error:'یک پنجرهٔ بررسی دیگر در حال اجراست؛ پس از بستن آن دوباره بررسی کنید.'};
+ reviewBusy=true;let sent=false;
  try{
-  const {token}=await api.storage.local.get('token');
-  if(!token)throw new Error('No local bridge key');
-  const status=await request('status',token);
-  if(status.reviewDialog!==true||(candidate.urls.length>1&&status.reviewBatch!==true))throw new Error('Native review unavailable');
-  // A native dialog is the only confirmation. Closing it is a normal outcome.
-  await request('add',token,candidate.urls,true);
+  const mode=await connectionMode();
+  // Automatic detection may only open the native transport; the legacy mode is always a conscious, manual choice.
+  if(candidate.source==='download'&&mode!=='native')return {error:'اتصال جایگزین فقط برای ارسال دستی است.'};
+  const status=await readStatus(mode);
+  if(status.reviewDialog!==true||(candidate.urls.length>1&&status.reviewBatch!==true))throw new BridgeError('review-unavailable','این نسخهٔ مدیر دانلود پنجرهٔ بررسی مورد نیاز را پشتیبانی نمی‌کند.');
+  let response;
+  if(mode==='native'){
+   sent=true;response=await nativeRequest(api,'review',candidate.urls);
+  }else{
+   const {token}=await api.storage.local.get('token');
+   sent=true;response=await request('add',token,candidate.urls,true);
+   if(response?.cancelled!==true&&!(response?.success===false&&response?.addedCount===0)&&!(response?.success===true&&Number.isInteger(response.addedCount)&&response.addedCount>=0))throw new BridgeError('bad-response','نتیجهٔ درخواست بررسی روشن نیست.');
+  }
+  const cancelled=response.cancelled===true||(mode==='legacy'&&response.success===false&&response.addedCount===0);
   const latest=await getPending();if(latest?.id===candidate.id)await clearPending();
- }catch{
-  // Preserve the suggestion rather than lose the download on bridge errors.
-  // Never open a chrome-extension panel automatically, even if the desktop is unavailable.
+  return {ok:true,cancelled,addedCount:response.addedCount||0,mode};
+ }catch(e){
+  if(sent){
+   await markUncertain(candidate);
+   return {error:'نتیجهٔ درخواست بررسی نامشخص است. پیش از تلاش دوباره، پنجره و صف مدیر دانلود را بررسی کنید؛ ارسال جایگزین خودکار انجام نشد.',unknown:true};
+  }
+  const error=bridgeError(e);
+  return {error:error.message,code:error.code};
  }finally{reviewBusy=false;}
 }
 async function selectedLinks(info,tab){
@@ -60,14 +92,12 @@ api.contextMenus.onClicked.addListener(async(info,tab)=>{
  else if(info.menuItemId===groupMenuId){
   const urls=await selectedLinks(info,tab);
   if(urls.length)await openNativeReview(await setPending(urls,'context'));
-  // No selected URLs: never read the whole page or launch a review.
  }
 });
 function autoReviewUrl(value){
  const [candidate]=cleanLinks([value]);if(!candidate)return null;
  const u=new URL(candidate);
  if(u.protocol!=='https:'||u.hash||!u.hostname.includes('.')||/^\d|:|(?:^|\.)(?:local|localhost|internal|lan|home)$/i.test(u.hostname))return null;
- // Permit ordinary public download parameters, not signed/authenticated URLs.
  const publicKeys=new Set(['download','file','filename','id','format','version','lang','quality','type']);
  if(u.search.length>512||[...u.searchParams].some(([k,v])=>!publicKeys.has(k.toLowerCase())||v.length>128))return null;
  return candidate;
@@ -77,7 +107,8 @@ async function onDownload(item){
  if(watchDownloads!==true||item.incognito||item.byExtensionId===api.runtime.id)return;
  if(!(await api.permissions.contains({permissions:['downloads']})))return;
  const candidate=await setPending(item.url,'download');
- if(!candidate||!autoOpen||!autoReviewUrl(item.url)||(item.danger&&item.danger!=='safe'))return;
+ if(!candidate||candidate.uncertain||!autoOpen||!autoReviewUrl(item.url)||(item.danger&&item.danger!=='safe'))return;
+ if(await connectionMode()!=='native'||!await api.permissions.contains({permissions:['nativeMessaging']}))return;
  await openNativeReview(candidate);
 }
 function observeDownloads(enable){
@@ -91,7 +122,8 @@ async function loadWatch(){
  observeDownloads(watchDownloads===true&&await api.permissions.contains({permissions:['downloads']}));
 }
 api.permissions.onRemoved.addListener(async p=>{
- if(p.permissions?.includes('downloads')){observeDownloads(false);await api.storage.local.set({watchDownloads:false,autoOpen:false});await clearPending();}
+ if(p.permissions?.includes('downloads')){observeDownloads(false);await api.storage.local.set({watchDownloads:false,autoOpen:false});const c=await getPending();if(c?.source==='download'&&!c.uncertain)await clearPending();}
+ if(p.permissions?.includes('nativeMessaging'))await api.storage.local.set({autoOpen:false});
 });
 if(api.downloads?.onCreated)api.downloads.onCreated.addListener(onDownload);
 loadWatch().catch(()=>{});
@@ -101,11 +133,17 @@ api.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   if(message.type==='candidate')return {candidate:await getPending()};
   if(message.type==='clear'){await clearPending();return {ok:true};}
   if(message.type==='watch'){await loadWatch();return {watching};}
-  if(message.type==='open'){
-   const candidate=await setPending(message.urls,'panel');
-   if(!candidate)throw new Error('پیوند معتبر نیست');
-   await openNativeReview(candidate);return {ok:true,remaining:!!(await getPending())};
+  if(message.type==='connection'){
+   const mode=await connectionMode();
+   try{const state=await readStatus(mode);return {ok:true,mode,status:state.status,reviewDialog:state.reviewDialog===true,reviewBatch:state.reviewBatch===true};}
+   catch(e){const error=bridgeError(e);return {ok:false,mode,error:error.message,code:error.code};}
   }
-  throw new Error('درخواست ناشناخته');
- })().then(sendResponse,()=>sendResponse({error:'خطای داخلی افزونه'}));return true;
+  if(message.type==='open'){
+   // An explicit click may hand off a previously detected candidate even in legacy mode.
+   const candidate=await setPending(message.urls,'panel');
+   if(!candidate)throw new BridgeError('bad-links','پیوند معتبری پیدا نشد.');
+   const result=await openNativeReview(candidate);return {...result,remaining:!!(await getPending())};
+  }
+  throw new BridgeError('bad-action','عملیات ناشناخته است.');
+ })().then(sendResponse,()=>sendResponse({error:'بررسی دانلود انجام نشد.'}));return true;
 });
