@@ -5,7 +5,7 @@
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:controls="clr-namespace:DownloadManager.Controls"
         Title="جزئیات دانلود" Height="580" Width="600"
-        ResizeMode="CanResize" MinWidth="620" MinHeight="470" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="{StaticResource DmGlassCanvas}" Icon="/icons8_chevron_down.ico">
+        ResizeMode="CanResize" MinWidth="620" MinHeight="470" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}" Icon="/icons8_chevron_down.ico">
     <Window.ToolTip>
         جزئیات دانلود
     </Window.ToolTip>

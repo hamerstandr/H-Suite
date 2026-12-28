@@ -7,14 +7,14 @@
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:controls="clr-namespace:DownloadManager.Controls"
         mc:Ignorable="d"
-        Title="دانلود منجر حامد" Height="680" Width="1040" MinWidth="760" MinHeight="480" Icon="/icons8_chevron_down_480px.png" FlowDirection="RightToLeft" Background="{StaticResource DmGlassCanvas}">
+        Title="دانلود منجر حامد" Height="680" Width="1040" MinWidth="760" MinHeight="480" Icon="/icons8_chevron_down_480px.png" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}">
 
     <Window.Resources>
         <!--<models:GroupColorConverter x:Key="GroupColorConverter"/>
         <models:StatusColorConverter x:Key="StatusColorConverter"/>
         <models:CompletedOnlyConverter x:Key="CompletedOnlyConverter" />-->
     </Window.Resources>
-    <Border Background="{StaticResource DmGlassPanel}" CornerRadius="20" BorderBrush="{StaticResource DmGlassRim}" BorderThickness="1" Margin="10" Padding="6">
+    <Border Background="{DynamicResource DmGlassPanel}" CornerRadius="20" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" Margin="10" Padding="6">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" MinHeight="24"/>
@@ -23,7 +23,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <!-- File Menu -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="4,2,4,10"><Image Width="38" Height="38" Source="{StaticResource DmDownloadIcon}"/><StackPanel Margin="10,0"><TextBlock Text="مدیر دانلود" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource DmText}"/><TextBlock Text="H Suite | صف دانلود و فایل‌های دریافتی" FontSize="12" Foreground="{StaticResource DmMuted}"/></StackPanel></StackPanel><Menu Background="Transparent" Margin="0,0,0,5">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="4,2,4,10"><Image Width="38" Height="38" Source="{StaticResource DmDownloadIcon}"/><StackPanel Margin="10,0"><TextBlock Text="مدیر دانلود" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="H Suite | صف دانلود و فایل‌های دریافتی" FontSize="12" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel><Menu Background="Transparent" Margin="0,0,0,5">
             <MenuItem Header="فایل" Icon="{StaticResource DmFileIcon}">
                 <MenuItem Header="مدیریت گروه‌ها/صف‌ها" Click="MenuGroupManager_Click" />
                 <Separator/>
@@ -34,7 +34,7 @@
             </MenuItem>
         </Menu></StackPanel>
         <!-- Toolbar -->
-        <Border Grid.Row="1" Background="{StaticResource DmGlassPanel}" BorderBrush="{StaticResource DmGlassRim}" BorderThickness="1" CornerRadius="14" Padding="6"><WrapPanel VerticalAlignment="Center" Margin="4,0">
+        <Border Grid.Row="1" Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="14" Padding="6"><WrapPanel VerticalAlignment="Center" Margin="4,0">
 
                 <Button x:Name="btnAdd" ToolTip="افزودن دانلود جدید" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="btnAdd_Click">
                     <StackPanel Orientation="Horizontal">
@@ -86,7 +86,7 @@
                 </Button>
             </WrapPanel></Border>
         <!-- Download List -->
-        <DataGrid x:Name="dgDownloads" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,10,0,0" RowHeight="48" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="#DCEAF5F8" RowBackground="#F4FFFFFF" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+        <DataGrid x:Name="dgDownloads" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,10,0,0" RowHeight="48" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="{DynamicResource DmAlternateRow}" RowBackground="{DynamicResource DmRow}" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   MouseDoubleClick="DgDownloads_MouseDoubleClick" KeyDown="DgDownloads_KeyDown"
                   LoadingRow="DgDownloads_LoadingRow" ContextMenuOpening="DgDownloads_ContextMenuOpening" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <DataGrid.ContextMenu>
@@ -229,7 +229,7 @@
             </DataGrid.Columns>
         </DataGrid>
         <!-- StatusBar در پایین صفحه -->
-        <StatusBar Grid.Row="3" VerticalAlignment="Bottom" Background="Transparent" Foreground="{StaticResource DmText}" FontWeight="Bold">
+        <StatusBar Grid.Row="3" VerticalAlignment="Bottom" Background="Transparent" Foreground="{DynamicResource DmText}" FontWeight="Bold">
             <StatusBarItem>
                 <StackPanel VerticalAlignment="Top" Orientation="Horizontal">
                     <TextBlock Text="تعداد کل دانلودها: "/>
