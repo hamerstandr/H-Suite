@@ -20,5 +20,5 @@
     <Resource Include="Resources\stop.png" />
     <Resource Include="Resources\Warning.png" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../HSuite/H.UI/H.UI.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../../HSuite/H.UI/H.UI.csproj" /></ItemGroup>
 </Project>

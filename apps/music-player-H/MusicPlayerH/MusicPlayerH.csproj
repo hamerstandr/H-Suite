@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../HSuite/H.UI/H.UI.csproj"/>
+    <ProjectReference Include="../../../HSuite/H.UI/H.UI.csproj"/>
     <FrameworkReference Include="Microsoft.AspNetCore.App"/>
     <None Update="mobile.html" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
