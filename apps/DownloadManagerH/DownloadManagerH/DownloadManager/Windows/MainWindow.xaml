@@ -230,9 +230,8 @@
                 <DataGridTemplateColumn Header="گروه" Width="Auto" MinWidth="100" MaxWidth="180">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="8" Padding="4" Margin="2"
-                                    Background="{Binding Group, Converter={StaticResource GroupColorConverter}}">
-                                <TextBlock Text="{Binding Group}" Foreground="White" FontWeight="Bold"
+                            <Border CornerRadius="8" Padding="6,4" Margin="3" VerticalAlignment="Center" Background="{DynamicResource DmGlassPanel}" BorderThickness="1.5" BorderBrush="{Binding Group, Converter={StaticResource GroupColorConverter}}">
+                                <TextBlock Text="{Binding Group}" Foreground="{DynamicResource DmText}" FontWeight="Bold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                             </Border>
                         </DataTemplate>
@@ -242,9 +241,8 @@
                 <DataGridTemplateColumn Header="وضعیت" Width="Auto" MinWidth="105" MaxWidth="160">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="8" Padding="4" Margin="2"
-                                    Background="{Binding StatusFa, Converter={StaticResource StatusColorConverter}}">
-                                <TextBlock Text="{Binding StatusFa}" Foreground="White" FontWeight="Bold"
+                            <Border CornerRadius="8" Padding="6,4" Margin="3" VerticalAlignment="Center" Background="{DynamicResource DmGlassPanel}" BorderThickness="1.5" BorderBrush="{Binding StatusFa, Converter={StaticResource StatusColorConverter}}">
+                                <TextBlock Text="{Binding StatusFa}" Foreground="{DynamicResource DmText}" FontWeight="Bold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                             </Border>
                         </DataTemplate>
