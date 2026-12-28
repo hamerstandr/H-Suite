@@ -151,7 +151,7 @@ namespace DownloadManagerH.Windows
             {
                 if (mw.BrowserBridgeActive)
                 {
-                    mw.StopBrowserBridge();
+                    mw.StopBrowserBridge(true);
                     CustomMessageBox.Show("ارتباط افزونه متوقف شد.", "H Suite", CustomMessageBoxType.OK);
                 }
                 else

@@ -9,7 +9,7 @@ namespace DownloadManagerH.Windows.Dialog
     {
         public ObservableCollection<BulkLinkItem> Links { get; set; }
         public string SelectedGroup => cmbGroup.SelectedItem?.ToString() ?? "پیش‌فرض";
-        public string SavePath => txtSavePath.Text;
+        public string SavePath => txtSavePath.Text; public bool ShouldStartDownloads => (FindName("startImmediately") as System.Windows.Controls.CheckBox)?.IsChecked==true;
         public BulkAddDialog(System.Collections.Generic.IEnumerable<string> urls, System.Collections.Generic.IEnumerable<string> groups, string defaultPath)
         {
             InitializeComponent();
@@ -19,8 +19,8 @@ namespace DownloadManagerH.Windows.Dialog
             cmbGroup.SelectedIndex = 0;
             txtSavePath.Text = defaultPath;
         }
-        private void BtnSelectAll_Click(object sender, RoutedEventArgs e) => Links.ToList().ForEach(l => l.IsSelected = true);
-        private void BtnDeselectAll_Click(object sender, RoutedEventArgs e) => Links.ToList().ForEach(l => l.IsSelected = false);
+        private void BtnSelectAll_Click(object sender, RoutedEventArgs e) { Links.ToList().ForEach(l => l.IsSelected = true); dgLinks.Items.Refresh(); }
+        private void BtnDeselectAll_Click(object sender, RoutedEventArgs e) { Links.ToList().ForEach(l => l.IsSelected = false); dgLinks.Items.Refresh(); }
         private void BtnAddGroup_Click(object sender, RoutedEventArgs e)
         {
             var input = CustomInputBox.ShowInputBox("نام گروه جدید را وارد کنید:", "افزودن گروه جدید");
@@ -35,7 +35,7 @@ namespace DownloadManagerH.Windows.Dialog
         }
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
-            DialogResult = true;
+            if(!Links.Any(l=>l.IsSelected)||string.IsNullOrWhiteSpace(SavePath)||!System.IO.Path.IsPathFullyQualified(SavePath)){CustomMessageBox.Show("حداقل یک پیوند و مسیر ذخیره معتبر انتخاب کنید.","دانلود گروهی",CustomMessageBoxType.OK);return;} DialogResult = true;
             Close();
         }
         private void BtnCancel_Click(object sender, RoutedEventArgs e)

@@ -29,16 +29,16 @@ namespace DownloadManagerH.Windows
         private CompanionStatus.Publisher? statusPublisher;
         private readonly ObservableCollection<DownloadItem> downloadList;
         private NativeMessagingHost? nativeMessagingHost;
-        private DownloadListener? browserBridge;
+        private DownloadListener? browserBridge; private bool browserBridgeStarting;
         internal bool BrowserBridgeActive => browserBridge != null;
         internal async System.Threading.Tasks.Task StartBrowserBridgeAsync()
         {
-            if (browserBridge != null) return;
+            if (browserBridge != null || browserBridgeStarting) return; browserBridgeStarting=true;
             var next = new DownloadListener(manager, 24680, "127.0.0.1");
-            try { await next.StartAsync(); browserBridge = next; }
-            catch { next.Dispose(); throw; }
+            try { await next.StartAsync(); browserBridge = next; Settings.BrowserBridgeEnabled=true; Settings.Save(); }
+            catch { next.Dispose(); throw; } finally { browserBridgeStarting=false; }
         }
-        internal void StopBrowserBridge() { browserBridge?.Dispose(); browserBridge = null; }
+        internal void StopBrowserBridge(bool disablePreference=false) { browserBridge?.Dispose(); browserBridge = null; if(disablePreference){Settings.BrowserBridgeEnabled=false;Settings.Save();} }
         private readonly ClipboardMonitor clipboardMonitor;
         public ObservableCollection<GroupMenuItem> GroupMenuItems { get; set; } = new ObservableCollection<GroupMenuItem>();
         public int DownloadCount => manager.DownloadCount;
@@ -119,6 +119,12 @@ namespace DownloadManagerH.Windows
             clipboardMonitor.NewUrlFound += ClipboardMonitor_NewUrlFound;
             if (Settings.MonitorClipboard)
                 clipboardMonitor.Start();
+            Loaded += async (_,_) =>
+            {
+                if(Settings.BrowserBridgeEnabled)
+                    try { await StartBrowserBridgeAsync(); }
+                    catch(Exception ex) { System.Diagnostics.Debug.WriteLine("Local download bridge startup failed: "+ex.GetType().Name); }
+            };
             
         }
 

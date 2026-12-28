@@ -31,7 +31,7 @@ namespace DownloadManagerH.Models
         public static int MaxConcurrentDownloadsLimit { get; set; } = 5; public static int GlobalSpeedLimitKiB { get; set; } = 0;
         public static bool EnableStartup { get; set; } = false;
         public static bool MonitorClipboard { get; set; } = true;
-        public static bool AddDownloadsDirectly { get; set; } = false;
+        public static bool AddDownloadsDirectly { get; set; } = false; public static bool BrowserBridgeEnabled { get; set; } = false;
         public static bool EnableTrafficWatchIntegration { get; set; } = true;
         public static int TrafficWatchPort { get; set; } = 9090;
         public static string Language { get; set; } = "fa";
@@ -239,7 +239,7 @@ namespace DownloadManagerH.Models
                         MaxConcurrentDownloadsLimit = MaxConcurrentDownloadsLimit, GlobalSpeedLimitKiB = GlobalSpeedLimitKiB,
                         EnableStartup = EnableStartup,
                         MonitorClipboard = MonitorClipboard,
-                        AddDownloadsDirectly = AddDownloadsDirectly,
+                        AddDownloadsDirectly = AddDownloadsDirectly, BrowserBridgeEnabled = BrowserBridgeEnabled,
                         EnableTrafficWatchIntegration = EnableTrafficWatchIntegration,
                         TrafficWatchPort = TrafficWatchPort,
                         Language = Language,
@@ -297,7 +297,7 @@ namespace DownloadManagerH.Models
                         MaxConcurrentDownloadsLimit = settingsData.MaxConcurrentDownloadsLimit; GlobalSpeedLimitKiB = Math.Clamp(settingsData.GlobalSpeedLimitKiB, 0, 1048576);
                         EnableStartup = settingsData.EnableStartup;
                         MonitorClipboard = settingsData.MonitorClipboard;
-                        AddDownloadsDirectly = settingsData.AddDownloadsDirectly;
+                        AddDownloadsDirectly = settingsData.AddDownloadsDirectly; BrowserBridgeEnabled = settingsData.BrowserBridgeEnabled;
                         EnableTrafficWatchIntegration = settingsData.EnableTrafficWatchIntegration;
                         TrafficWatchPort = settingsData.TrafficWatchPort;
                         Language = settingsData.Language;
@@ -341,7 +341,7 @@ namespace DownloadManagerH.Models
                 MaxConcurrentDownloadsLimit = 5; GlobalSpeedLimitKiB = 0;
                 EnableStartup = false;
                 MonitorClipboard = true;
-                AddDownloadsDirectly = false;
+                AddDownloadsDirectly = false; BrowserBridgeEnabled = false;
                 EnableTrafficWatchIntegration = true;
                 TrafficWatchPort = 9090;
                 Language = "fa";
@@ -387,7 +387,7 @@ namespace DownloadManagerH.Models
         public int MaxConcurrentDownloadsLimit { get; set; } = 5; public int GlobalSpeedLimitKiB { get; set; }
         public bool EnableStartup { get; set; } = false;
         public bool MonitorClipboard { get; set; } = true;
-        public bool AddDownloadsDirectly { get; set; } = false;
+        public bool AddDownloadsDirectly { get; set; } = false; public bool BrowserBridgeEnabled { get; set; }
         public bool EnableTrafficWatchIntegration { get; set; } = true;
         public int TrafficWatchPort { get; set; } = 9090;
         public string Language { get; set; } = "fa";

@@ -8,11 +8,11 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   assert.deepEqual(m.permissions,['storage','contextMenus']);
   assert.deepEqual(m.optional_permissions,['downloads','activeTab','scripting']);
   assert.equal(m.incognito,'not_allowed');
-  assert.equal(m.version,'3.2.1');
+  assert.equal(m.version,'3.2.2');
   assert(m.name.startsWith('DownloadManagerH'));
   const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');
-  assert(background.includes('autoReviewUrl')&&!background.includes('downloads.cancel')&&background.includes('setPending')&&background.includes('incognito'));
-  assert(fs.readFileSync(path.join(dir,'panel.js'),'utf8').includes('confirm('));
+  assert(background.includes('autoReviewUrl')&&!background.includes('downloads.cancel')&&!background.includes('tabs.create')&&background.includes('setPending')&&background.includes('incognito'));
+  assert(fs.readFileSync(path.join(dir,'panel.js'),'utf8').includes("type:'open'"));
   assert.deepEqual(m.host_permissions,['http://127.0.0.1:24680/*']);
   assert(!m.content_scripts && !m.web_accessible_resources);
   const {cleanLinks,request}=require(path.join(dir,'bridge.js'));
@@ -32,6 +32,7 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   assert.equal(calls,1);
   global.fetch=async()=>({ok:true,json:async()=>({success:false,addedCount:0})});
   await assert.rejects(request('add','fixture-secret',['https://example.com/a']));
+  assert.equal((await request('add','fixture-secret',['https://example.com/a'],true)).addedCount,0);
   global.fetch=async()=>({ok:false,status:401});
   await assert.rejects(request('status','fixture-secret'),/401/);
   global.fetch=async()=>({ok:true,json:async()=>({status:'running'})});

@@ -29,6 +29,7 @@ namespace DownloadManagerH.Models
         private bool _isRunning = false;
         private readonly Dictionary<string, Queue<DateTime>> _rateLimitTracker;
         private readonly object _rateLimitLock = new object();
+        private readonly System.Threading.SemaphoreSlim reviewGate = new(1,1);
         
         // Configuration
         private const int MAX_REQUESTS_PER_MINUTE = 60;
@@ -254,15 +255,15 @@ namespace DownloadManagerH.Models
                     return;
                 }
                 
-                // The automated browser opener may only request one interactive review.
-                if (downloadRequest.Type == "review" && validLinks.Count != 1)
+                bool review=downloadRequest.Type=="review";
+                if(review && !await reviewGate.WaitAsync(0))
                 {
-                    await SendErrorResponse(response, 400, "Review requires one link");
+                    await SendErrorResponse(response,409,"Another native review is active");
                     return;
                 }
-
-                // Process downloads
-                var result = await ProcessDownloadRequest(downloadRequest, validLinks);
+                PluginResponse result;
+                try { result=await ProcessDownloadRequest(downloadRequest,validLinks); }
+                finally { if(review)reviewGate.Release(); }
                 
                 // Send response
                 await SendJsonResponse(response, 200, result);
@@ -288,7 +289,7 @@ namespace DownloadManagerH.Models
         {
             var status = new
             {
-                status = "running", reviewDialog = true,
+                status = "running", reviewDialog = true, reviewBatch = true,
                 version = API_VERSION,
                 timestamp = DateTime.UtcNow,
                 activeDownloads = _downloadManager.GetActiveDownloadsCount(),
@@ -534,7 +535,7 @@ namespace DownloadManagerH.Models
                     {
                         try
                         {
-                            var dialog = new InputDialog();
+                            var dialog = new InputDialog { WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen, ShowActivated=true, Topmost=true };
                             dialog.txtUrl.Text = linkData.Url;
                             dialog.txtFileName.Text = ExtractFileName(linkData.Url, linkData.Filename);
                             dialog.txtSavePath.Text = Settings.DefaultDownloadPath;
@@ -595,11 +596,11 @@ namespace DownloadManagerH.Models
                         IsSelected = true
                     }).ToList();
                     
-                    var dialog = new BulkAddDialog(linkItems.Select(l => l.Url).ToList(), groups, Settings.DefaultDownloadPath);
+                    var dialog = new BulkAddDialog(linkItems.Select(l => l.Url).ToList(), groups, Settings.DefaultDownloadPath) { WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen, ShowActivated=true, Topmost=true };
                     
                     if (dialog.ShowDialog() == true)
                     {
-                        var selectedLinks = dialog.GetSelectedLinks();
+                        var selectedLinks = dialog.GetSelectedLinks(); var addedItems=new List<DownloadItem>();
                         
                         foreach (var selectedLink in selectedLinks)
                         {
@@ -622,7 +623,7 @@ namespace DownloadManagerH.Models
                                 };
                                 
                                 _downloadManager.AddDownload(downloadItem);
-                                addedDownloads.Add(selectedLink.Url);
+                                addedDownloads.Add(selectedLink.Url); addedItems.Add(downloadItem);
                             }
                             catch (Exception ex)
                             {
@@ -634,7 +635,7 @@ namespace DownloadManagerH.Models
                         if (addedDownloads.Any())
                         {
                             _downloadManager.SaveDownloads();
-                            MainWindow.Me?.RefreshList();
+                            MainWindow.Me?.RefreshList(); if(dialog.ShouldStartDownloads) foreach(var item in addedItems) _ = _downloadManager.StartDownloadAsync(item);
                         }
                     }
                 }

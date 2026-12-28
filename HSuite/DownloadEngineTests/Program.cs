@@ -110,7 +110,7 @@ try{
   try{await limiter.WaitAsync(65536,()=>1024,()=>false,cancel.Token);throw new Exception("Cancellation failed");}
   catch(OperationCanceledException){}
   if(!await limiter.WaitAsync(65536,()=>0,()=>false))throw new Exception("Unlimited mode failed");
-  Settings.Save();Settings.GlobalSpeedLimitKiB=0;Settings.Load();
+  Settings.BrowserBridgeEnabled=true;Settings.Save();Settings.GlobalSpeedLimitKiB=0;Settings.BrowserBridgeEnabled=false;Settings.Load();if(!Settings.BrowserBridgeEnabled)throw new Exception("Opt-in bridge preference did not persist");Settings.BrowserBridgeEnabled=false;
   if(Settings.GlobalSpeedLimitKiB!=256)throw new Exception("Limit persistence failed");
   Console.WriteLine("PASS limiter cancellation, unlimited mode and persisted preference");
  }finally{Settings.GlobalSpeedLimitKiB=0;}
