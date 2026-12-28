@@ -3,6 +3,22 @@ using System.Net;
 using System.Security.Cryptography;
 using DownloadManagerH.Models;
 using DownloadManagerH.Models.Logging;
+// View-state contract: a filename search never modifies the queue; taskbar actions
+// enable only on the explicit selected and resumable transfer.
+var activeView = new DownloadItem { FileName="Archive-example.ZIP", Group="نمونه", Status=DownloadStatus.Downloading, TotalBytes=100, DownloadedBytes=50, CanResume=true };
+var activeLarge = new DownloadItem { FileName="Second.bin", Status=DownloadStatus.Downloading, TotalBytes=300, DownloadedBytes=75, CanResume=false };
+var pausedView = new DownloadItem { FileName="Frozen.txt", Status=DownloadStatus.Paused, TotalBytes=50, DownloadedBytes=25, CanResume=true };
+var completedView = new DownloadItem { FileName="Done.txt", Status=DownloadStatus.Completed, TotalBytes=4000, DownloadedBytes=4000 };
+if(!QueuePresentation.Matches(activeView,"active","archive") || !QueuePresentation.Matches(activeView,"all","نمونه") || QueuePresentation.Matches(activeView,"complete","") || QueuePresentation.Matches(completedView,"all","archive") || !QueuePresentation.Matches(pausedView,"paused","Frozen")) throw new Exception("queue view filters failed");
+var states=new[]{activeView,activeLarge,pausedView,completedView};
+var taskbar=QueuePresentation.Taskbar(states,activeView);
+if(taskbar.State!=System.Windows.Shell.TaskbarItemProgressState.Normal || Math.Abs(taskbar.Progress-0.3125)>1e-8 || !taskbar.CanPause || taskbar.CanResume)throw new Exception("weighted taskbar progress failed");
+if(QueuePresentation.Taskbar(states,activeLarge).CanPause || QueuePresentation.Taskbar(states,null).CanPause || QueuePresentation.Taskbar(states,null).CanResume)throw new Exception("taskbar unsafe selection");
+var pausedState=QueuePresentation.Taskbar(new[]{pausedView,completedView},pausedView);
+if(pausedState.State!=System.Windows.Shell.TaskbarItemProgressState.Paused || pausedState.Progress!=0.5 || !pausedState.CanResume)throw new Exception("paused taskbar state failed");
+activeLarge.IsLengthUnknown=true;
+if(QueuePresentation.Taskbar(states,activeLarge).State!=System.Windows.Shell.TaskbarItemProgressState.Indeterminate || QueuePresentation.Taskbar(new[]{completedView},completedView).State!=System.Windows.Shell.TaskbarItemProgressState.None)throw new Exception("unknown/completed taskbar states failed");
+Console.WriteLine("PASS queue search/status filtering, taskbar aggregate progress, unknown/paused/completed states and selection safety");
 var data=new byte[512*1024]; new Random(41).NextBytes(data);
 using var listener=new HttpListener(); listener.Prefixes.Add("http://127.0.0.1:24681/"); listener.Start();
 var loop=Task.Run(async()=>{while(listener.IsListening){HttpListenerContext ctx;try{ctx=await listener.GetContextAsync();}catch{break;}_=Task.Run(async()=>{

@@ -13,6 +13,7 @@ using DownloadManagerH;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System;
 using System.Text.RegularExpressions;
 using System.Collections.Generic;
@@ -60,6 +61,7 @@ namespace DownloadManagerH.Windows
             manager.LoadDownloads();
             downloadList = new ObservableCollection<DownloadItem>(manager.Downloads);
             dgDownloads.ItemsSource = downloadList;
+            CollectionViewSource.GetDefaultView(downloadList).Filter = MatchesQueueView;
             var lifetime = new System.Threading.CancellationTokenSource();
             Closed += (_, _) => lifetime.Cancel();
             _ = H.Core.Bus.Listen(false, command =>
@@ -109,6 +111,11 @@ namespace DownloadManagerH.Windows
             RefreshGroupMenuItems(); // عملی و داینامیک
             this.DataContext = this;
             this.Closing += MainWindow_Closing;
+            // Taskbar thumbnails never act on an unselected or ineligible transfer.
+            var taskbarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
+            taskbarTimer.Tick += (_, _) => { RefreshTaskbar(); RefreshQueueIfNeeded(); };
+            Loaded += (_, _) => { RefreshTaskbar(); RefreshQueueIfNeeded(); taskbarTimer.Start(); };
+            Closed += (_, _) => taskbarTimer.Stop();
             
             // راه‌اندازی Native Messaging Host
             // Do not start a stdio native host inside the normal desktop UI.
@@ -128,6 +135,56 @@ namespace DownloadManagerH.Windows
             
         }
 
+        private string currentQueueFilter = "all";
+        private string currentQueueSearch = "";
+        private string lastQueueSignature = "";
+        private bool MatchesQueueView(object value) => value is DownloadItem item &&
+            QueuePresentation.Matches(item, currentQueueFilter, currentQueueSearch);
+        private void QueueView_Changed(object sender, RoutedEventArgs e)
+        {
+            if (downloadList == null || queueFilter == null || queueSearch == null) return;
+            currentQueueFilter = (queueFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
+            currentQueueSearch = queueSearch.Text.Trim();
+            lastQueueSignature = "";
+            RefreshQueueIfNeeded(true);
+        }
+        private void RefreshQueueIfNeeded(bool force = false)
+        {
+            if (downloadList == null || queueSummary == null) return;
+            var shown = downloadList.Where(MatchesQueueView).ToArray();
+            var active = downloadList.Count(d => d.Status == DownloadStatus.Downloading);
+            queueSummary.Text = $"{shown.Length} فایل • {active} فعال";
+            // Refresh only when the set of filtered items changes; avoid selection loss on progress ticks.
+            var signature = string.Join("|", shown.Select(d => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(d)));
+            if (!force && signature == lastQueueSignature) return;
+            lastQueueSignature = signature;
+            var view = CollectionViewSource.GetDefaultView(downloadList);
+            if (view == null) return;
+            var selected = dgDownloads.SelectedItem;
+            view.Refresh();
+            if (selected is DownloadItem item && shown.Contains(item)) dgDownloads.SelectedItem = item;
+        }
+        private void TaskbarSelection_Changed(object sender, SelectionChangedEventArgs e) => RefreshTaskbar();
+        private void TaskbarAdd_Click(object sender, EventArgs e) => btnAdd_Click(sender, new RoutedEventArgs());
+        private void TaskbarPause_Click(object sender, EventArgs e)
+        {
+            if (dgDownloads.SelectedItem is DownloadItem { Status: DownloadStatus.Downloading, CanResume: true })
+                btnPause_Click(sender, new RoutedEventArgs());
+        }
+        private void TaskbarResume_Click(object sender, EventArgs e)
+        {
+            if (dgDownloads.SelectedItem is DownloadItem { Status: DownloadStatus.Paused, CanResume: true })
+                btnResume_Click(sender, new RoutedEventArgs());
+        }
+        private void RefreshTaskbar()
+        {
+            if (TaskbarItemInfo == null || downloadList == null || dgDownloads == null) return;
+            var state = QueuePresentation.Taskbar(downloadList, dgDownloads.SelectedItem as DownloadItem);
+            TaskbarItemInfo.ThumbButtonInfos[1].IsEnabled = state.CanPause;
+            TaskbarItemInfo.ThumbButtonInfos[2].IsEnabled = state.CanResume;
+            TaskbarItemInfo.ProgressValue = state.Progress;
+            TaskbarItemInfo.ProgressState = state.State;
+        }
         private void MainWindow_Closing(object? sender, CancelEventArgs e)
         {
             // Hide to tray instead of closing

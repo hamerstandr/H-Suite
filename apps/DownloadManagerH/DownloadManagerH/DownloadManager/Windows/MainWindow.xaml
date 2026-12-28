@@ -7,7 +7,17 @@
         xmlns:models="clr-namespace:DownloadManagerH.Models"
         xmlns:controls="clr-namespace:DownloadManager.Controls"
         mc:Ignorable="d"
-        Title="دانلود منجر حامد" Height="680" Width="1040" MinWidth="760" MinHeight="480" Icon="/icons8_chevron_down_480px.png" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}">
+        Title="دانلود منجر حامد" Height="680" Width="1040" MinWidth="760" MinHeight="480" Icon="/icons8_chevron_down.ico" ResizeMode="CanResize" ShowInTaskbar="True" FlowDirection="RightToLeft" Background="{DynamicResource DmGlassCanvas}">
+
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo Description="مدیر دانلود حامد">
+            <TaskbarItemInfo.ThumbButtonInfos>
+                <ThumbButtonInfo Description="افزودن دانلود جدید" ImageSource="{StaticResource DmAddIcon}" Click="TaskbarAdd_Click"/>
+                <ThumbButtonInfo Description="توقف دانلود انتخاب‌شده" ImageSource="{StaticResource DmPauseIcon}" IsEnabled="False" Click="TaskbarPause_Click"/>
+                <ThumbButtonInfo Description="ادامه دانلود انتخاب‌شده" ImageSource="{StaticResource DmPlayIcon}" IsEnabled="False" Click="TaskbarResume_Click"/>
+            </TaskbarItemInfo.ThumbButtonInfos>
+        </TaskbarItemInfo>
+    </Window.TaskbarItemInfo>
 
     <Window.Resources>
         <!--<models:GroupColorConverter x:Key="GroupColorConverter"/>
@@ -19,22 +29,25 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" MinHeight="24"/>
             <RowDefinition Height="Auto" MinHeight="48"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <!-- File Menu -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="4,2,4,10"><Image Width="38" Height="38" Source="{StaticResource DmDownloadIcon}"/><StackPanel Margin="10,0"><TextBlock Text="مدیر دانلود" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="H Suite | صف دانلود و فایل‌های دریافتی" FontSize="12" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel><Menu Background="Transparent" Margin="0,0,0,5">
+        <Grid Grid.Row="0" Margin="4,0,4,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Image Width="32" Height="32" Source="{StaticResource DmDownloadIcon}"/><StackPanel Margin="8,0"><TextBlock Text="مدیر دانلود" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="H Suite | صف دانلود و فایل‌های دریافتی" FontSize="11" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel><Menu Grid.Column="1" Background="Transparent" VerticalAlignment="Center" Margin="4,0">
             <MenuItem Header="فایل"><MenuItem.Icon><Image Width="16" Height="16" Source="{StaticResource DmFileIcon}"/></MenuItem.Icon>
                 <MenuItem Header="مدیریت گروه‌ها/صف‌ها" Click="MenuGroupManager_Click" />
                 <Separator/>
                 <MenuItem Header="خروجی لیست دانلودها" Click="btnExport_Click"/>
                 <MenuItem Header="ورودی لیست دانلودها" Click="btnImport_Click"/>
                 <Separator/>
+                <MenuItem Header="تست منابع" Click="btnResourceTest_Click"><MenuItem.Icon><Image Width="16" Height="16" Source="{StaticResource DmTestIcon}"/></MenuItem.Icon></MenuItem>
+                <Separator/>
                 <MenuItem Header="خروج" Click="MenuExit_Click"/>
             </MenuItem>
-        </Menu></StackPanel>
+        </Menu></Grid>
         <!-- Toolbar -->
-        <Border Grid.Row="1" Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="14" Padding="6"><WrapPanel VerticalAlignment="Center" Margin="4,0">
+        <Border Grid.Row="1" Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="14" Padding="5"><WrapPanel VerticalAlignment="Center" Margin="3,0">
 
                 <Button x:Name="btnAdd" ToolTip="افزودن دانلود جدید" Margin="0,2,6,2" Click="btnAdd_Click" Style="{StaticResource DmActionButton}">
                     <StackPanel Orientation="Horizontal">
@@ -78,16 +91,27 @@
                         <TextBlock Text="راهنما" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnResourceTest" ToolTip="تست‌های عملکرد منابع" Margin="0,2,6,2" Click="btnResourceTest_Click" Style="{StaticResource DmSecondaryButton}">
-                    <StackPanel Orientation="Horizontal">
-                        <Image Width="20" Height="20" Source="{StaticResource DmTestIcon}"/>
-                        <TextBlock Text="تست منابع" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                    </StackPanel>
-                </Button>
             </WrapPanel></Border>
+        <Border Grid.Row="2" CornerRadius="14" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" Background="{DynamicResource DmGlassPanel}" Margin="0,8,0,0" Padding="8,5">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="نمایش:" Foreground="{DynamicResource DmMuted}" VerticalAlignment="Center" Margin="4,0,4,0"/>
+                <ComboBox x:Name="queueFilter" MinWidth="142" SelectedIndex="0" Margin="2,0,10,0" SelectionChanged="QueueView_Changed" AutomationProperties.Name="فیلتر وضعیت دانلود">
+                    <ComboBoxItem Content="همه دانلودها" Tag="all"/>
+                    <ComboBoxItem Content="در حال دانلود" Tag="active"/>
+                    <ComboBoxItem Content="در انتظار" Tag="waiting"/>
+                    <ComboBoxItem Content="متوقف‌شده" Tag="paused"/>
+                    <ComboBoxItem Content="تکمیل‌شده" Tag="complete"/>
+                    <ComboBoxItem Content="خطادار" Tag="failed"/>
+                </ComboBox>
+                <Image Width="18" Height="18" Source="{StaticResource DmFileIcon}" Margin="2,0,4,0" VerticalAlignment="Center"/>
+                <TextBlock Text="جست‌وجو در فایل‌ها:" Foreground="{DynamicResource DmMuted}" VerticalAlignment="Center" Margin="2,0,4,0"/>
+                <TextBox x:Name="queueSearch" Width="206" MinHeight="34" Margin="2,0,4,0" TextChanged="QueueView_Changed" AutomationProperties.Name="جست‌وجوی نام فایل" ToolTip="جست‌وجو با نام فایل یا نام گروه"/>
+                <TextBlock x:Name="queueSummary" Text="" VerticalAlignment="Center" Foreground="{DynamicResource DmMuted}" Margin="8,4,4,4" TextWrapping="Wrap"/>
+            </WrapPanel>
+        </Border>
         <!-- Download List -->
-        <DataGrid ColumnHeaderStyle="{StaticResource DmGridHeaderStyle}" Foreground="{DynamicResource DmText}" x:Name="dgDownloads" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,10,0,0" RowHeight="48" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="{DynamicResource DmAlternateRow}" RowBackground="{DynamicResource DmRow}" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                  MouseDoubleClick="DgDownloads_MouseDoubleClick" KeyDown="DgDownloads_KeyDown"
+        <DataGrid ColumnHeaderStyle="{StaticResource DmGridHeaderStyle}" Foreground="{DynamicResource DmText}" x:Name="dgDownloads" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Margin="0,7,0,0" RowHeight="NaN" MinRowHeight="54" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" AlternationCount="2" AlternatingRowBackground="{DynamicResource DmAlternateRow}" RowBackground="{DynamicResource DmRow}" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  MouseDoubleClick="DgDownloads_MouseDoubleClick" KeyDown="DgDownloads_KeyDown" SelectionChanged="TaskbarSelection_Changed"
                   LoadingRow="DgDownloads_LoadingRow" ContextMenuOpening="DgDownloads_ContextMenuOpening" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <DataGrid.ContextMenu>
                 <ContextMenu>
@@ -118,7 +142,7 @@
                 <DataGridTemplateColumn Header="نام فایل" Width="2*" MinWidth="150" >
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="6,0"><Image Width="23" Height="23" Source="{StaticResource DmFileIcon}"/><TextBlock Text="{Binding FileName}" ToolTip="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="7,0"/></StackPanel>
+                            <Grid Margin="8,5"><Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Image Width="23" Height="23" Source="{StaticResource DmFileIcon}" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{Binding FileName}" ToolTip="{Binding FileName}" VerticalAlignment="Center" TextWrapping="Wrap" FlowDirection="LeftToRight" TextAlignment="Left" Margin="7,0"/></Grid>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -198,30 +222,30 @@
                 <DataGridTemplateColumn Header="سرعت" Width="90">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Speed}" VerticalAlignment="Center" Width="auto" Height="16"/>
+                            <TextBlock Text="{Binding Speed}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <!-- ستون گروه با رنگ پس‌زمینه گروه -->
-                <DataGridTemplateColumn Header="گروه">
+                <DataGridTemplateColumn Header="گروه" Width="Auto" MinWidth="100" MaxWidth="180">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <Border CornerRadius="8" Padding="4" Margin="2"
                                     Background="{Binding Group, Converter={StaticResource GroupColorConverter}}">
                                 <TextBlock Text="{Binding Group}" Foreground="White" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                             </Border>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <!-- ستون وضعیت با رنگ پس‌زمینه بر اساس وضعیت -->
-                <DataGridTemplateColumn Header="وضعیت">
+                <DataGridTemplateColumn Header="وضعیت" Width="Auto" MinWidth="105" MaxWidth="160">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <Border CornerRadius="8" Padding="4" Margin="2"
                                     Background="{Binding StatusFa, Converter={StaticResource StatusColorConverter}}">
                                 <TextBlock Text="{Binding StatusFa}" Foreground="White" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                             </Border>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
@@ -229,7 +253,7 @@
             </DataGrid.Columns>
         </DataGrid>
         <!-- StatusBar در پایین صفحه -->
-        <StatusBar Grid.Row="3" VerticalAlignment="Bottom" Background="Transparent" Foreground="{DynamicResource DmText}" FontWeight="Bold">
+        <StatusBar Grid.Row="4" VerticalAlignment="Bottom" Background="Transparent" Foreground="{DynamicResource DmText}" FontWeight="Bold"><StatusBar.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></StatusBar.ItemsPanel>
             <StatusBarItem>
                 <StackPanel VerticalAlignment="Top" Orientation="Horizontal">
                     <TextBlock Text="تعداد کل دانلودها: "/>
@@ -247,7 +271,7 @@
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right" >
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="مدیر دانلود • H Suite " Foreground="#888" FontWeight="Bold"/>
+                    <TextBlock Text="مدیر دانلود • H Suite " Foreground="{DynamicResource DmMuted}" FontWeight="Bold"/>
                     <Image Width="20" Height="20" Source="{StaticResource DmHeartIcon}"/>
                 </StackPanel>
             </StatusBarItem>
