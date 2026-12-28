@@ -25,19 +25,19 @@
             <ComboBox x:Name="cmbGroup" Width="150" Margin="0,0,10,0"/>
             <Button Content="افزودن گروه" Width="100" Margin="0,0,10,0" Click="BtnAddGroup_Click"/>
             <TextBlock Text="آدرس دانلود:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <TextBox x:Name="txtSavePath" Width="220" Margin="0,0,10,0"/>
-            <Button ToolTip="تایید" Background="#4caf50" Foreground="White" Click="BtnOk_Click" Width="100">
+            <TextBox x:Name="txtSavePath" FlowDirection="LeftToRight" Width="220" Margin="0,0,10,0"/>
+            <Button ToolTip="تایید" AutomationProperties.Name="تایید" Background="#4caf50" Foreground="White" Click="BtnOk_Click" Width="100">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10">
-                    <Image Width="20" Height="20" Source="{StaticResource SaveIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmSaveIcon}"/>
                     <TextBlock Text="تایید" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="انصراف" Width="100" Foreground="White" Click="BtnCancel_Click">
+            <Button ToolTip="انصراف" AutomationProperties.Name="انصراف" Width="100" Foreground="White" Click="BtnCancel_Click">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="20" Height="20" Source="{StaticResource CrossIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
                     <TextBlock Text="انصراف" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
         </StackPanel>
     </Grid>
-</Window> 
+</Window>

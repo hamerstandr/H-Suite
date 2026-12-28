@@ -1,12 +1,12 @@
 <Window x:Class="DownloadManagerH.Windows.Dialog.InputDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="افزودن دانلود جدید" Height="430" Width="520" 
-        ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Icon="{StaticResource addIcon}">
+        Title="افزودن دانلود جدید" Height="465" Width="590"
+        ResizeMode="CanResize" MinWidth="550" MinHeight="430" WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource DmGlassCanvas}" Icon="{StaticResource DmAddIcon}">
     <Window.ToolTip>
         افزودن دانلود جدید
     </Window.ToolTip>
-    <Grid Margin="10">
+    <Border Background="{StaticResource DmGlassPanel}" BorderBrush="{StaticResource DmGlassRim}" BorderThickness="1" CornerRadius="18" Margin="12" Padding="10"><Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -15,44 +15,38 @@
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource infoIcon}"/>
+                        <Image Width="18" Height="18" Source="{StaticResource DmInfoIcon}"/>
                         <TextBlock Text="اطلاعات دانلود" Margin="5,0,0,0"/>
                     </StackPanel>
                 </TabItem.Header>
                 <TabItem.ToolTip>اطلاعات دانلود</TabItem.ToolTip>
                 <StackPanel Margin="20">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Image Width="16" Height="16" Source="{StaticResource LinkIcon }"/>
+                        <Image Width="16" Height="16" Source="{StaticResource DmLinkIcon}"/>
                         <TextBlock Text="آدرس لینک" Margin="5,0,0,0" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txtUrl" Width="340" Margin="10,0"/>
+                        <TextBox x:Name="txtUrl" FlowDirection="LeftToRight" Width="340" Margin="10,0"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Image Width="16" Height="16" Source="{StaticResource FileIcon}"/>
+                        <Image Width="16" Height="16" Source="{StaticResource DmFileIcon}"/>
                         <TextBlock Text="نام فایل" Margin="5,0,0,0" VerticalAlignment="Center"/>
                         <TextBox x:Name="txtFileName" Width="340" Margin="10,0"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Image Width="16" Height="16" Source="{StaticResource FolderIcon}"/>
+                        <Image Width="16" Height="16" Source="{StaticResource DmFolderIcon}"/>
                         <TextBlock Text="مسیر ذخیره" Margin="5,0,0,0" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txtSavePath" Width="240" Margin="10,0"/>
-                        <Button ToolTip="انتخاب مسیر" Width="40" Height="28" Click="BtnBrowse_Click">
-                            <Viewbox Width="24" Height="24">
-                                <Canvas Width="24" Height="24">
-                                    <Path Data="M18,21H6c-1.657,0-3-1.343-3-3V6c0-1.657,1.343-3,3-3h12c1.657,0,3,1.343,3,3v12C21,19.657,19.657,21,18,21z" Opacity=".35" Fill="#5B5B5B" />
-                                    <Path Data="M17,14c-0.552,0-1-0.447-1-1V8h-5c-0.552,0-1-0.447-1-1s0.448-1,1-1h6c0.552,0,1,0.447,1,1v6C18,13.553,17.552,14,17,14z" Fill="#5B5B5B" />
-                                    <Path Data="M10,15c-0.256,0-0.512-0.098-0.707-0.293c-0.391-0.391-0.391-1.023,0-1.414l7-7c0.391-0.391,1.023-0.391,1.414,0s0.391,1.023,0,1.414l-7,7C10.512,14.902,10.256,15,10,15z" Fill="#5B5B5B" />
-                                </Canvas>
-                            </Viewbox>
+                        <TextBox x:Name="txtSavePath" FlowDirection="LeftToRight" Width="240" Margin="10,0"/>
+                        <Button ToolTip="انتخاب مسیر" AutomationProperties.Name="انتخاب مسیر" Width="40" Height="28" Click="BtnBrowse_Click">
+                            <Image Width="23" Height="23" Source="{StaticResource DmFolderIcon}"/>
                         </Button>
 
                     </StackPanel>
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Image Width="16" Height="16" Source="{StaticResource GroupIcon}"/>
+                            <Image Width="16" Height="16" Source="{StaticResource DmGroupIcon}"/>
                             <TextBlock Text="انتخاب گروه" Margin="5,0,0,0" VerticalAlignment="Center"/>
                             <ComboBox x:Name="cmbGroup" Width="200" Margin="10,0"/>
-                            <Button ToolTip="افزودن گروه جدید" Width="40" Height="28" Click="BtnAddGroup_Click">
-                                <Image Width="16" Height="16" Source="{StaticResource PlusIcon}"/>
+                            <Button ToolTip="افزودن گروه جدید" AutomationProperties.Name="افزودن گروه جدید" Width="40" Height="28" Click="BtnAddGroup_Click">
+                                <Image Width="16" Height="16" Source="{StaticResource DmAddIcon}"/>
                             </Button>
                         </StackPanel>
                     </StackPanel>
@@ -61,7 +55,7 @@
             <!--<TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource SettingsIcon}"/>
+                        <Image Width="18" Height="18" Source="{StaticResource DmSettingsIcon}"/>
                         <TextBlock Text="تنظیمات" Margin="5,0,0,0"/>
                     </StackPanel>
                 </TabItem.Header>
@@ -72,24 +66,23 @@
             </TabItem>-->
         </TabControl>
         <StackPanel Orientation="Horizontal" Grid.Row="1" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button ToolTip="شروع دانلود" Width="100" Margin="0,0,10,0" Click="BtnStart_Click" Foreground="White">
+            <Button ToolTip="شروع دانلود" AutomationProperties.Name="شروع دانلود" Width="100" Margin="0,0,10,0" Click="BtnStart_Click" Foreground="White">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="20" Height="20" Source="{StaticResource PlayIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmPlayIcon}"/>
                     <TextBlock Text="شروع" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="ذخیره برای بعد" Width="100" Margin="0,0,10,0" Click="BtnSave_Click" Background="#ff9800" Foreground="White">
+            <Button ToolTip="ذخیره برای بعد" AutomationProperties.Name="ذخیره برای بعد" Width="100" Margin="0,0,10,0" Click="BtnSave_Click" Background="#536C82" Foreground="White">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="20" Height="20" Source="{StaticResource SaveIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmSaveIcon}"/>
                     <TextBlock Text="بعداً" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="انصراف" Width="100" Click="BtnCancel_Click" Background="#e57373" Foreground="White">
+            <Button ToolTip="انصراف" AutomationProperties.Name="انصراف" Width="100" Click="BtnCancel_Click" Background="{StaticResource DmDanger}" Foreground="White">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10">
-                    <Image Width="20" Height="20" Source="{StaticResource CrossIcon}"/>
+                    <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
                     <TextBlock Text="انصراف" Margin="5,0,0,0" Foreground="White"/>
                 </StackPanel>
             </Button>
         </StackPanel>
-    </Grid>
-</Window> 
+    </Grid></Border></Window>
