@@ -12,16 +12,16 @@
         <TextBlock x:Name="lblPrompt" FontSize="16" FontWeight="Bold"/>
         <TextBox x:Name="txtInput" Grid.Row="1" FontSize="15"/>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button ToolTip="تایید" AutomationProperties.Name="تایید" Width="90" Margin="0,0,10,0" Click="BtnOk_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button ToolTip="تایید" AutomationProperties.Name="تایید" MinWidth="90" Margin="0,0,10,0" Click="BtnOk_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCheckIcon}"/>
-                    <TextBlock Text="تایید" Margin="5,0,0,0"/>
+                    <TextBlock Text="تایید" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="انصراف" AutomationProperties.Name="انصراف" Width="90" Click="BtnCancel_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button ToolTip="انصراف" AutomationProperties.Name="انصراف" MinWidth="90" Click="BtnCancel_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
-                    <TextBlock Text="انصراف" Margin="5,0,0,0"/>
+                    <TextBlock Text="انصراف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
         </StackPanel>

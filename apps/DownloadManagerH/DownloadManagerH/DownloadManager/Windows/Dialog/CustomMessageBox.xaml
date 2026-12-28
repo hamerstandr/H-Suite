@@ -26,28 +26,28 @@
                      Background="Transparent" BorderThickness="0" IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
         </ScrollViewer>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button x:Name="btnOk" Width="90" Margin="0,0,10,0" Click="BtnOk_Click" Style="{StaticResource ToolbarButtonStyle}">
+            <Button x:Name="btnOk" MinWidth="90" Margin="0,0,10,0" Click="BtnOk_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCheckIcon}"/>
-                    <TextBlock Text="تایید" Margin="5,0,0,0"/>
+                    <TextBlock Text="تایید" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="btnCancel" Width="90" Click="BtnCancel_Click" Style="{StaticResource ToolbarButtonStyle}" Visibility="Collapsed">
+            <Button x:Name="btnCancel" MinWidth="90" Click="BtnCancel_Click" Visibility="Collapsed" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
-                    <TextBlock Text="انصراف" Margin="5,0,0,0"/>
+                    <TextBlock Text="انصراف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="btnYes" Width="90" Margin="0,0,10,0" Click="BtnYes_Click" Style="{StaticResource ToolbarButtonStyle}" Visibility="Collapsed">
+            <Button x:Name="btnYes" MinWidth="90" Margin="0,0,10,0" Click="BtnYes_Click" Visibility="Collapsed" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCheckIcon}"/>
-                    <TextBlock Text="بله" Margin="5,0,0,0"/>
+                    <TextBlock Text="بله" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="btnNo" Width="90" Click="BtnNo_Click" Style="{StaticResource ToolbarButtonStyle}" Visibility="Collapsed">
+            <Button x:Name="btnNo" MinWidth="90" Click="BtnNo_Click" Visibility="Collapsed" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/>
-                    <TextBlock Text="خیر" Margin="5,0,0,0"/>
+                    <TextBlock Text="خیر" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
         </StackPanel>

@@ -88,12 +88,12 @@
         <!-- فوتر -->
         <StackPanel Grid.Row="2" Background="#FFE0E0E0" Margin="10">
             <Button ToolTip="تأیید" AutomationProperties.Name="تأیید"
-                    Width="100"
+                    MinWidth="100"
                     HorizontalAlignment="Center"
-                    Click="OkButton_Click">
+                    Click="OkButton_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="20" Height="20" Source="{StaticResource DmCheckIcon}"/>
-                    <TextBlock Text="تایید" Margin="5,0,0,0"/>
+                    <TextBlock Text="تایید" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
         </StackPanel>
