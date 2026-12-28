@@ -17,6 +17,7 @@ function Assert-LocalQaSignature {
        [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256)
  # Get-AuthenticodeSignature can legitimately report untrusted/self-issued status for a QA cert.
  # HashMismatch/NotSigned/other failures are never accepted.
+ $File=(Resolve-Path -LiteralPath $File).Path
  $actual=(Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash
  if($actual -ne $ExpectedSha256){throw 'Local QA signed-file SHA-256 mismatch'}
  $signature=Get-AuthenticodeSignature -LiteralPath $File
@@ -36,6 +37,7 @@ function Set-LocalQaSignature {
  if($Certificate.Subject -ne 'CN=H Suite Local QA Test Only' -or $Certificate.Issuer -ne $Certificate.Subject -or !$Certificate.HasPrivateKey){
    throw 'Local QA fallback requires the newly generated self-issued QA signing certificate'
  }
+ $File=(Resolve-Path -LiteralPath $File).Path
  $signed=Set-AuthenticodeSignature -LiteralPath $File -Certificate $Certificate -HashAlgorithm SHA256
  Assert-QASignatureStatus -Signature $signed -ExpectedThumbprint $Certificate.Thumbprint
  $hash=(Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash
