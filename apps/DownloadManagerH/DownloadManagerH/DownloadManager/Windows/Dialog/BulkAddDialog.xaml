@@ -23,7 +23,7 @@
   <StackPanel Grid.Row="2" Margin="0,12,0,0">
    <WrapPanel VerticalAlignment="Center">
     <TextBlock Text="گروه:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-    <ComboBox x:Name="cmbGroup" Width="180" Margin="0,0,8,0"/>
+    <ComboBox Style="{StaticResource DmComboBox}" x:Name="cmbGroup" Width="180" Margin="0,0,8,0"/>
     <Button Click="BtnAddGroup_Click" Style="{StaticResource DmSecondaryButton}"><StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmAddIcon}"/><TextBlock Text="افزودن گروه" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
    </WrapPanel>
    <Grid Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="مسیر ذخیره:" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBox Grid.Column="1" x:Name="txtSavePath" FlowDirection="LeftToRight" MinWidth="180"/></Grid>

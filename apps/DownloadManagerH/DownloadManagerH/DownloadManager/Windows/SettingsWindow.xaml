@@ -24,7 +24,7 @@
        <ToggleButton Grid.Row="4" Grid.Column="1" x:Name="toggleAddDirect" Width="50" Margin="0,4" HorizontalAlignment="Left"/>
       </Grid>
       <TextBlock Text="مسیر پیش‌فرض ذخیره" Foreground="{DynamicResource DmText}" Margin="0,12,0,4"/>
-      <TextBox x:Name="txtDefaultPath" FlowDirection="LeftToRight" MinWidth="180"/>
+      <TextBox x:Name="txtDefaultPath" FlowDirection="LeftToRight" MinWidth="180" Height="36" Padding="7,4"/>
      </StackPanel>
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,10">
@@ -38,7 +38,7 @@
        <TextBlock Grid.Row="2" Text="رنگ رابط کاربری" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}"/>
        <local1:ColorPicker Grid.Row="2" Grid.Column="1" x:Name="colorPickerTheme" Width="120" Margin="0,4" HorizontalAlignment="Left"/>
        <TextBlock Grid.Row="3" Text="زبان برنامه" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}"/>
-       <ComboBox Grid.Row="3" Grid.Column="1" x:Name="cmbLanguage" Width="150" SelectionChanged="CmbLanguage_SelectionChanged" Margin="0,4" HorizontalAlignment="Left">
+       <ComboBox Style="{StaticResource DmComboBox}" Grid.Row="3" Grid.Column="1" x:Name="cmbLanguage" Width="150" SelectionChanged="CmbLanguage_SelectionChanged" Margin="0,4" HorizontalAlignment="Left">
         <ComboBoxItem Content="فارسی (Persian)" Tag="fa"/><ComboBoxItem Content="العربية (Arabic)" Tag="ar"/><ComboBoxItem Content="English (انگلیسی)" Tag="en"/>
        </ComboBox>
       </Grid>

@@ -6,15 +6,15 @@
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" Margin="0,0,0,14"><Image Width="42" Height="42" Source="{StaticResource DmCheckIcon}"/><StackPanel Margin="10,0"><TextBlock Text="دانلود تکمیل شد" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource DmSuccess}"/><TextBlock Text="فایل آمادهٔ باز کردن یا انتقال است." Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel>
-   <Grid Grid.Row="1">
+   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid Margin="0,0,6,0">
     <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <TextBlock Text="نام فایل" Grid.Row="0" VerticalAlignment="Center"/><TextBox x:Name="txtFileName" Grid.Column="1" Grid.Row="0" IsReadOnly="True"/>
-    <TextBlock Text="آدرس فایل" Grid.Row="1" VerticalAlignment="Center"/><TextBox x:Name="txtFilePath" Grid.Column="1" Grid.Row="1" FlowDirection="LeftToRight" IsReadOnly="True"/>
-    <TextBlock Text="پیوند دانلود" Grid.Row="2" VerticalAlignment="Center"/><TextBox x:Name="txtUrl" Grid.Column="1" Grid.Row="2" FlowDirection="LeftToRight" IsReadOnly="True"/>
-    <TextBlock Text="حجم کل" Grid.Row="3" Margin="0,5"/><TextBlock x:Name="txtTotalSize" Grid.Row="3" Grid.Column="1" Margin="4,5" FontWeight="SemiBold"/>
-    <TextBlock Text="دریافت شده" Grid.Row="4" Margin="0,5"/><TextBlock x:Name="txtDownloadedSize" Grid.Row="4" Grid.Column="1" Margin="4,5" FontWeight="SemiBold"/>
-   </Grid>
+    <TextBlock Text="نام فایل" Grid.Row="0" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" VerticalAlignment="Center"/><TextBox x:Name="txtFileName" Grid.Column="1" Grid.Row="0" IsReadOnly="True" Height="36" Padding="7,4"/>
+    <TextBlock Text="آدرس فایل" Grid.Row="1" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" VerticalAlignment="Center"/><TextBox x:Name="txtFilePath" Grid.Column="1" Grid.Row="1" FlowDirection="LeftToRight" IsReadOnly="True" Height="36" Padding="7,4"/>
+    <TextBlock Text="پیوند دانلود" Grid.Row="2" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" VerticalAlignment="Center"/><TextBox x:Name="txtUrl" Grid.Column="1" Grid.Row="2" FlowDirection="LeftToRight" IsReadOnly="True" Height="36" Padding="7,4"/>
+    <TextBlock Text="حجم کل" Grid.Row="3" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" Margin="0,5"/><TextBlock x:Name="txtTotalSize" Grid.Row="3" Grid.Column="1" Margin="4,5" FontWeight="SemiBold"/>
+    <TextBlock Text="دریافت شده" Grid.Row="4" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" Margin="0,5"/><TextBlock x:Name="txtDownloadedSize" Grid.Row="4" Grid.Column="1" Margin="4,5" FontWeight="SemiBold"/>
+   </Grid></ScrollViewer>
    <WrapPanel Grid.Row="2" HorizontalAlignment="Center">
     <Button ToolTip="اجرا یا باز کردن فایل" AutomationProperties.Name="اجرا یا باز کردن فایل" Click="BtnOpenFile_Click" IsEnabled="{Binding _item.Status, Converter={StaticResource CompletedOnlyConverter}}" Padding="9,5" Style="{StaticResource DmActionButton}"><StackPanel Orientation="Horizontal"><Image Width="22" Height="22" Source="{StaticResource DmPlayIcon}"/><TextBlock Text="باز کردن" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
     <Button ToolTip="باز کردن با برنامه دیگر" AutomationProperties.Name="باز کردن با برنامه دیگر" Click="BtnOpenWith_Click" IsEnabled="{Binding _item.Status, Converter={StaticResource CompletedOnlyConverter}}" Padding="9,5" Style="{StaticResource DmSecondaryButton}"><StackPanel Orientation="Horizontal"><Image Width="22" Height="22" Source="{StaticResource DmFileIcon}"/><TextBlock Text="باز کردن با…" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
