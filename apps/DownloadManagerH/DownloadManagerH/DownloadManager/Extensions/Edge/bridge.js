@@ -34,7 +34,7 @@ async function nativeRequest(api,action,urls=[],promiseApi=typeof browser!=='und
  }catch(e){throw bridgeError(e);}
  if(!data||typeof data!=='object'||Array.isArray(data))throw new BridgeError('bad-response','پاسخ رابط بومی نامعتبر است.');
  if(data.error)throw new BridgeError('host-rejected','رابط بومی درخواست را نپذیرفت؛ وضعیت برنامه را بررسی کنید.');
- if(action==='status'&&data.status!=='running')throw new BridgeError('native-unavailable','مدیر دانلود آمادهٔ اتصال نیست.');
+ if(action==='status'&&!['running','ready'].includes(data.status))throw new BridgeError('native-unavailable','مدیر دانلود آمادهٔ اتصال نیست.');
  if(action==='review'&&data.cancelled!==true&&(data.success!==true||!Number.isInteger(data.addedCount)||data.addedCount<0||data.addedCount>links.length))throw new BridgeError('bad-response','نتیجهٔ درخواست بررسی روشن نیست.');
  return data;
 }

@@ -17,6 +17,7 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   await assert.rejects(nativeRequest(api,'status',[],b==='Firefox'),e=>e.code==='permission');assert.equal(calls.length,0);
   granted=true;assert.equal((await nativeRequest(api,'status',[],b==='Firefox')).status,'running');
   assert.deepEqual(calls.at(-1),{host:NATIVE_HOST,payload:{version:1,action:'status',urls:[]}});
+  response={status:'ready',reviewDialog:true,reviewBatch:true,transport:'native',version:1};assert.equal((await nativeRequest(api,'status',[],b==='Firefox')).status,'ready');
   response={success:true,addedCount:2,cancelled:false};
   assert.equal((await nativeRequest(api,'review',['https://example.com/a','https://example.com/a','https://example.com/b','file:///x'],b==='Firefox')).addedCount,2);
   assert.deepEqual(calls.at(-1).payload,{version:1,action:'review',urls:['https://example.com/a','https://example.com/b']});
