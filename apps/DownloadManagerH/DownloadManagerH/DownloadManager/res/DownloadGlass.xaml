@@ -80,4 +80,21 @@
   <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter Property="Background" Value="#96354A"/><Setter Property="ToolTip" Value="تلاش مجدد"/></DataTrigger>
  </Style.Triggers>
 </Style>
+<Style x:Key="DmGridHeaderStyle" TargetType="DataGridColumnHeader">
+ <Setter Property="Background" Value="#115F6D"/><Setter Property="Foreground" Value="White"/>
+ <Setter Property="BorderBrush" Value="#0B4654"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
+ <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="8,7"/>
+ <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridColumnHeader">
+  <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" TextElement.Foreground="{TemplateBinding Foreground}">
+   <Grid>
+    <StackPanel Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Orientation="Horizontal"><TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/><Path x:Name="sortArrow" Fill="{TemplateBinding Foreground}" Data="M0,5 L4,0 L8,5 Z" Width="8" Height="5" Stretch="Fill" Margin="4,0" Visibility="Collapsed"/></StackPanel>
+    <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Width="6" Background="Transparent" Cursor="SizeWE" Opacity="0"/>
+    <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Background="Transparent" Cursor="SizeWE" Opacity="0"/>
+   </Grid>
+  </Border>
+ <ControlTemplate.Triggers><Trigger Property="SortDirection" Value="Ascending"><Setter TargetName="sortArrow" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="SortDirection" Value="Descending"><Setter TargetName="sortArrow" Property="Visibility" Value="Visible"/><Setter TargetName="sortArrow" Property="Data" Value="M0,0 L4,5 L8,0 Z"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+ <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#0D4F5C"/></Trigger>
+ <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"/></DataTrigger></Style.Triggers>
+</Style>
 </ResourceDictionary>
