@@ -23,6 +23,8 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
  private LinearLayout panel,body;
+ private FrameLayout pendingRoot;
+ private ScrollView pendingScroll;
  private TextView status,statusTitle,statusMark;
  private ProgressBar spinner;
  private EditText qr,clip;
@@ -32,7 +34,7 @@ public final class MainActivity extends Activity {
  private volatile int epoch;
  private volatile boolean busy;
  private File cached;
- private boolean light,helpOpen;
+ private boolean light,helpOpen,compatibility;
  private int background,surface,raised,ink,muted,accent,onAccent,stroke;
  private static final int UPLOAD=11,SAVE=12;
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -40,15 +42,14 @@ public final class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){
    super.onCreate(b);light=getPreferences(MODE_PRIVATE).getBoolean("light",false);
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
    getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-   home();if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(session!=null||busy)home();else finish();});
+   home();
+   if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(session!=null||busy)home();else finish();});}catch(RuntimeException e){reportStartup(e);}});
  }
  private void palette(){
    background=light?0xffeef5f7:0xff081a28;surface=light?0xffffffff:0xff112c3b;raised=light?0xffe6f4f3:0xff173b49;
    ink=light?0xff123044:0xfff0f9ff;muted=light?0xff496571:0xffadc8d2;accent=light?0xff08776f:0xff83e5d3;onAccent=light?Color.WHITE:0xff102f35;stroke=light?0xffc7dfe0:0xff31525d;
-   if(Build.VERSION.SDK_INT>=30){getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(light?flags:0,flags);}}
-   else{getWindow().setStatusBarColor(background);getWindow().setNavigationBarColor(background);getWindow().getDecorView().setSystemUiVisibility(light? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);}
+
  }
  private GradientDrawable rounded(int fill,float radius,int border){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(border!=0)d.setStroke(dp(1),border);return d;}
  private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -56,19 +57,19 @@ public final class MainActivity extends Activity {
  private void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(-1,dp(n)));}
  private TextView label(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(2),1.08f);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
  private TextView text(LinearLayout host,String t,int size,int color,boolean bold){TextView v=label(t,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
- private LinearLayout card(LinearLayout host,int fill){LinearLayout l=vertical();l.setBackground(rounded(fill,20,stroke));l.setPadding(dp(16),dp(15),dp(16),dp(15));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));host.addView(l,p);return l;}
- private void chip(LinearLayout host,String s){TextView v=label(s,12,accent,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(7),dp(10),dp(7));v.setBackground(rounded(raised,16,stroke));host.addView(v,new LinearLayout.LayoutParams(-2,-2));}
+ private LinearLayout card(LinearLayout host,int fill){LinearLayout l=vertical();if(compatibility)l.setBackgroundColor(fill);else l.setBackground(rounded(fill,20,stroke));l.setPadding(dp(16),dp(15),dp(16),dp(15));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));host.addView(l,p);return l;}
+ private void chip(LinearLayout host,String s){TextView v=label(s,12,accent,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(7),dp(10),dp(7));if(compatibility)v.setBackgroundColor(raised);else v.setBackground(rounded(raised,16,stroke));host.addView(v,new LinearLayout.LayoutParams(-2,-2));}
  private void layout(boolean homeScreen,String toolTitle,String hostIp){
    palette();actions.clear();FrameLayout root=new FrameLayout(this);
-   root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{background,light?0xffe0f0ef:0xff102d3a,background}));
+   if(compatibility)root.setBackgroundColor(background);else root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{background,light?0xffe0f0ef:0xff102d3a,background}));
    ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);root.addView(sc,new FrameLayout.LayoutParams(-1,-1));
-   if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());sc.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return insets;});
+   pendingRoot=root;pendingScroll=sc;
    LinearLayout outer=vertical();outer.setGravity(Gravity.CENTER_HORIZONTAL);outer.setPadding(dp(16),dp(12),dp(16),dp(24));sc.addView(outer,new ScrollView.LayoutParams(-1,-2));
-   panel=vertical();panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);int wide=getResources().getConfiguration().screenWidthDp;outer.addView(panel,new LinearLayout.LayoutParams(wide>620?dp(560):-1,-2));setContentView(root);root.requestApplyInsets();
+   panel=vertical();panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);int wide=getResources().getConfiguration().screenWidthDp;outer.addView(panel,new LinearLayout.LayoutParams(wide>620?dp(560):-1,-2));
    LinearLayout toolbar=row();panel.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
-   ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hsuite_icon);toolbar.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));
+   if(!compatibility){ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hsuite_icon);toolbar.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));}
    LinearLayout brand=vertical();LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMarginStart(dp(11));toolbar.addView(brand,bp);
-   TextView brandName=text(brand,"H Suite",20,ink,true);brandName.setGravity(Gravity.RIGHT);brandName.setTextDirection(View.TEXT_DIRECTION_LTR);text(brand,"همراه رایانه",12,muted,false);
+   TextView brandName=text(brand,"H Suite",20,ink,true);brandName.setGravity(Gravity.START);brandName.setTextDirection(View.TEXT_DIRECTION_LTR);text(brand,"همراه رایانه",12,muted,false);
    if(homeScreen){Button theme=compact(light?"تم تیره":"تم روشن",false);theme.setContentDescription(light?"تغییر به تم تیره":"تغییر به تم روشن");toolbar.addView(theme,new LinearLayout.LayoutParams(-2,dp(48)));theme.setOnClickListener(v->{if(busy)return;light=!light;getPreferences(MODE_PRIVATE).edit().putBoolean("light",light).apply();String value=qr==null?"":qr.getText().toString();home();qr.setText(value);});}
    else chip(toolbar,"● خصوصی");
    gap(panel,16);LinearLayout hero=card(panel,surface);text(hero,homeScreen?"رایانه‌تان، همیشه نزدیک":toolTitle,24,ink,true);gap(hero,5);text(hero,homeScreen?"فایل‌ها، رسانه و کلیپ‌بورد را در همان شبکهٔ محلی مدیریت کنید.":"اتصال به "+hostIp+" • نشست خصوصی",14,muted,false);
@@ -78,17 +79,53 @@ public final class MainActivity extends Activity {
    spinner=new ProgressBar(this);spinner.setIndeterminateTintList(ColorStateList.valueOf(accent));spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
    body=vertical();panel.addView(body,new LinearLayout.LayoutParams(-1,-2));
  }
- private Button compact(String label,boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?onAccent:ink);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x33000000:0x3383e5d3),rounded(primary?accent:raised,14,primary?0:stroke),null));b.setPadding(dp(13),dp(9),dp(13),dp(9));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(dp(48));return b;}
+ private static void reportStartup(RuntimeException e){
+   StackTraceElement[] frames=e.getStackTrace();
+   android.util.Log.e("HSuiteStartup",e.getClass().getName()+(frames.length==0?"":" at "+frames[0].getClassName()+":"+frames[0].getLineNumber()));
+ }
+ // Mount only a complete view tree. On target 36, the system enforces edge-to-edge.
+ // Apply bar styling after attachment, using the root controller rather than a pre-decor Window controller.
+ private void mount(){
+   final FrameLayout root=pendingRoot;final ScrollView sc=pendingScroll;
+   if(root==null||sc==null)throw new IllegalStateException("Root unavailable");
+   if(Build.VERSION.SDK_INT>=30){
+      root.setOnApplyWindowInsetsListener((v,insets)->{
+        android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());
+        sc.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return insets;
+      });
+   }else root.setFitsSystemWindows(true);
+   setContentView(root);
+   root.post(()->{
+     if(!root.isAttachedToWindow()||isDestroyed()||isFinishing())return;
+     try{
+       if(Build.VERSION.SDK_INT>=30){
+         if(Build.VERSION.SDK_INT<35)getWindow().setDecorFitsSystemWindows(false);
+         WindowInsetsController c=root.getWindowInsetsController();
+         if(c!=null){int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(light?flags:0,flags);}
+       }else{
+         getWindow().setStatusBarColor(background);getWindow().setNavigationBarColor(background);
+         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
+       }
+       root.requestApplyInsets();
+     }catch(RuntimeException e){reportStartup(e);}
+   });
+ }
+ private Button compact(String label,boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?onAccent:ink);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);if(compatibility)b.setBackgroundTintList(ColorStateList.valueOf(primary?accent:raised));else b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x33000000:0x3383e5d3),rounded(primary?accent:raised,14,primary?0:stroke),null));b.setPadding(dp(13),dp(9),dp(13),dp(9));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(dp(48));return b;}
  private Button button(LinearLayout host,String s,boolean primary,Runnable action){Button b=compact(s,primary);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(7),0,0);host.addView(b,p);actions.add(b);b.setOnClickListener(v->{if(!busy)action.run();});return b;}
  private void pairButtons(LinearLayout host,String l1,Runnable a1,String l2,Runnable a2){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));Button b1=compact(l1,false),b2=compact(l2,false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginEnd(dp(6));r.addView(b1,p);r.addView(b2,new LinearLayout.LayoutParams(0,-2,1));actions.add(b1);actions.add(b2);b1.setOnClickListener(v->{if(!busy)a1.run();});b2.setOnClickListener(v->{if(!busy)a2.run();});}
- private EditText input(LinearLayout host,String hint,int lines,boolean pairing){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(ink);e.setHintTextColor(muted);e.setTextSize(15);e.setMinLines(lines);e.setMinHeight(dp(48));e.setMaxLines(pairing?4:8);e.setGravity(Gravity.TOP|Gravity.START);e.setBackground(rounded(background,14,stroke));e.setPadding(dp(13),dp(13),dp(13),dp(13));e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+ private EditText input(LinearLayout host,String hint,int lines,boolean pairing){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(ink);e.setHintTextColor(muted);e.setTextSize(15);e.setMinLines(lines);e.setMinHeight(dp(48));e.setMaxLines(pairing?4:8);e.setGravity(Gravity.TOP|Gravity.START);if(!compatibility)e.setBackground(rounded(background,14,stroke));e.setPadding(dp(13),dp(13),dp(13),dp(13));e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
    e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
    if(pairing){e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});}host.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
  private void state(String title,String message,boolean error,boolean running){statusTitle.setText(title);status.setText(message);statusMark.setText(error?"!":running?"◌":"●");statusMark.setTextColor(error?(light?0xffad391b:0xffffb193):accent);spinner.setVisibility(running?View.VISIBLE:View.GONE);}
  private void setBusy(boolean value){busy=value;for(View v:actions){v.setEnabled(!value);v.setAlpha(value?.55f:1f);}}
  private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
  private void home(){
-   epoch++;closeSessions();busy=false;discard();layout(true,"","");state("آمادهٔ اتصال","هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
+   if(compatibility){buildHome();return;}
+   UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
+ }
+ private void buildHome(){
+   epoch++;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
    LinearLayout c=card(body,surface);text(c,"۱  ·  جفت‌سازی دستگاه",18,ink,true);gap(c,5);text(c,"QR رایانه را با دوربین گوشی بخوانید، سپس متن HSUITE1 را اینجا بچسبانید.",14,muted,false);gap(c,10);qr=input(c,"HSUITE1 | کد جفت‌سازی",3,true);
    button(c,"▣  چسباندن کد از کلیپ‌بورد",false,()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData d=clipboard.getPrimaryClip();if(d==null||d.getItemCount()==0||d.getItemAt(0).getText()==null){state("کدی پیدا نشد","متن QR را ابتدا در دوربین کپی کنید.",true,false);return;}qr.setText(d.getItemAt(0).getText());state("کد آمادهٔ بررسی است","برای تأیید آدرس، دکمهٔ اتصال را بزنید.",false,false);});
    button(c,"اتصال امن  ←",true,this::startPair);
@@ -101,16 +138,16 @@ public final class MainActivity extends Activity {
    ArrayList<View> result=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
    LinearLayout list=vertical();search(tools,"جستجو در ابزارها",result,keys);
    tools.addView(list,new LinearLayout.LayoutParams(-1,-2));
-   for(int i=0;i<names.length;i++){String tool=names[i];View entry=modulePreview(list,marks[i],tool,desc[i]);entry.setMinimumHeight(dp(52));entry.setFocusable(true);entry.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),rounded(Color.TRANSPARENT,12,0),null));entry.setContentDescription(tool+"، راهنمای اتصال");entry.setOnClickListener(v->{if(!busy)dialog().setTitle(tool).setMessage("این ابزار را در H Center روی رایانه باز کنید و «جفت‌سازی امن اندروید» را بزنید. سپس کد QR را در این برنامه وارد کنید.").setPositiveButton("متوجه شدم",null).show();});result.add(entry);keys.add(tool+" "+desc[i]);}
-   text(body,"◈  هیچ اتصال عمومی، حساب ابری یا دسترسی به کل حافظه لازم نیست.",12,muted,false);
+   for(int i=0;i<names.length;i++){String tool=names[i];View entry=modulePreview(list,marks[i],tool,desc[i]);entry.setMinimumHeight(dp(52));entry.setFocusable(true);if(!compatibility)entry.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),rounded(Color.TRANSPARENT,12,0),null));entry.setContentDescription(tool+"، راهنمای اتصال");entry.setOnClickListener(v->{if(!busy)dialog().setTitle(tool).setMessage("این ابزار را در H Center روی رایانه باز کنید و «جفت‌سازی امن اندروید» را بزنید. سپس کد QR را در این برنامه وارد کنید.").setPositiveButton("متوجه شدم",null).show();});result.add(entry);keys.add(tool+" "+desc[i]);}
+   text(body,"◈  هیچ اتصال عمومی، حساب ابری یا دسترسی به کل حافظه لازم نیست.",12,muted,false);mount();
  }
- private View modulePreview(LinearLayout host,String mark,String title,String description){LinearLayout r=row();r.setPadding(0,dp(5),0,dp(5));host.addView(r,new LinearLayout.LayoutParams(-1,-2));TextView icon=label(mark,20,accent,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(raised,12,stroke));r.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;}
- private void search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});}
+ private View modulePreview(LinearLayout host,String mark,String title,String description){LinearLayout r=row();r.setPadding(0,dp(5),0,dp(5));host.addView(r,new LinearLayout.LayoutParams(-1,-2));TextView icon=label(mark,20,accent,true);icon.setGravity(Gravity.CENTER);if(compatibility)icon.setBackgroundColor(raised);else icon.setBackground(rounded(raised,12,stroke));r.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;}
+ private void search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});}
  private void startPair(){
    final Pairing p;try{p=Pairing.parse(qr.getText().toString());}catch(Exception e){state("کد جفت‌سازی نامعتبر است","کد کامل HSUITE1 را از QR رایانه وارد کنید.",true,false);return;}
    dialog().setTitle("این رایانه را تأیید می‌کنید؟").setMessage("اتصال فقط به آدرس "+p.ip+" برقرار می‌شود و گواهی همان QR بررسی خواهد شد. در رایانه نیز تأیید لازم است.").setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->{
      ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);qr.setText("");Session next=new Session(p);pendingSession=next;final int id=epoch;
-     run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{JSONObject info=next.pair(()->ui(()->{if(epoch==id)state("منتظر تأیید رایانه","در صورت نمایش درخواست، آن را در رایانه تأیید کنید.",false,true);}));ui(()->{if(epoch==id){session=next;pendingSession=null;tools(info);}});});
+     run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{JSONObject info=next.pair(()->ui(()->{if(epoch==id)state("منتظر تأیید رایانه","در صورت نمایش درخواست، آن را در رایانه تأیید کنید.",false,true);}));ui(()->{if(epoch==id){session=next;pendingSession=null;try{tools(info);}catch(RuntimeException e){reportStartup(e);compatibility=true;home();state("اتصال پایان یافت","رابط سازگار فعال شد. برای اتصال مجدد QR تازه بسازید.",true,false);}}});});
    }).show();
  }
  private void tools(JSONObject info){
@@ -127,7 +164,7 @@ public final class MainActivity extends Activity {
    if(mode.equals("gallery")||mode.equals("drop")){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"فایل‌های آمادهٔ دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
      ArrayList<View> results=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();if(count>0){gap(selected,8);search(selected,"جستجو در موارد منتخب",results,keys);}
      for(int i=0;i<count;i++){final int id=i;String name=names.optString(i);LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else button(item,"⇣  ذخیره فایل",false,()->fetch(id,name,false));}}
-   Button disconnect=compact("قطع ارتباط و بازگشت",false);body.addView(disconnect,new LinearLayout.LayoutParams(-1,dp(52)));disconnect.setOnClickListener(v->home());gap(body,10);text(body,"برای لغو دسترسی از سمت رایانه، پنجرهٔ نشست را ببندید.",12,muted,false);
+   Button disconnect=compact("قطع ارتباط و بازگشت",false);body.addView(disconnect,new LinearLayout.LayoutParams(-1,dp(52)));disconnect.setOnClickListener(v->home());gap(body,10);text(body,"برای لغو دسترسی از سمت رایانه، پنجرهٔ نشست را ببندید.",12,muted,false);mount();
  }
  private void control(int id,String label){run(label,"در حال ارسال فرمان محدود به H Suite…",false,()->session.post("/control/"+id,""));}
  private void fetch(int id,String name,boolean preview){
