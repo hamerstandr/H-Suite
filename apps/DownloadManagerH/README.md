@@ -64,7 +64,7 @@
 dotnet run --project .\DownloadManagerH\DownloadManager\DownloadManager.csproj -c Release --no-build
 ```
 
-برای آزمون اولیه، یک فایل کوچک با لینک مستقیم و مجاز اضافه کنید و اندازهٔ فایل ذخیره‌شده را با منبع مقایسه کنید. سپس همان لینک را از مرورگر امتحان کنید. اگر فقط مرحلهٔ دوم مشکل داشت، تنظیمات ارتباط محلی را در [راهنمای افزونه‌ها](DownloadManagerH/DownloadManager/Extensions/README.md) بررسی کنید.
+برای آزمون اولیه، یک فایل کوچک با لینک مستقیم و مجاز اضافه کنید و اندازهٔ فایل ذخیره‌شده را با منبع مقایسه کنید. سپس همان لینک را از مرورگر امتحان کنید. اگر فقط مرحلهٔ دوم مشکل داشت، تنظیمات ارتباط محلی را در [راهنمای افزونه‌ها](docs/EXTENSIONS_GUIDE.md) بررسی کنید.
 
 ## 🌍 تغییر زبان برنامه
 برای تغییر زبان برنامه:
@@ -98,7 +98,7 @@ dotnet run --project .\DownloadManagerH\DownloadManager\DownloadManager.csproj -
 2. روی **Load Temporary Add-on** کلیک کنید.
 3. فایل `manifest.json` داخل پوشه `DownloadManagerH/DownloadManager/Extensions/Firefox` را انتخاب کنید.
 
-> **نکته:** روش ارتباط در مرورگرها یکسان نیست. نسخهٔ Edge در manifest از Native Messaging استفاده می‌کند. در Firefox، روش بالا نصب موقت توسعه است. دسترسی‌های هر افزونه را پیش از نصب در manifest همان پوشه بررسی کنید.
+> **نکته:** تنها افزونهٔ DownloadManagerH ۳٫۲٫۰ و اتصال خصوصی ۲۴۶۸۰ پشتیبانی می‌شوند. برای مجوزهای اختیاری، ارسال تأییدشده و حذف نسخهٔ قدیمی به [راهنما](docs/EXTENSIONS_GUIDE.md) مراجعه کنید.
 
 ---
 
@@ -129,6 +129,6 @@ dotnet run --project .\DownloadManagerH\DownloadManager\DownloadManager.csproj -
 - **[راهنمای یکپارچه‌سازی با TrafficWatch](docs/TRAFFIC_WATCH_INTEGRATION.md)** - راهنمای کامل اتصال به داشبورد مانیتورینگ
 - **[راهنمای افزونه‌های مرورگر](docs/EXTENSIONS_GUIDE.md)** - نصب و پیکربندی افزونه‌های Chrome، Edge و Firefox
 - **[راهنمای سیستم افزونه‌ها](DownloadManagerH/DownloadManager/Services/PluginSystem/README.md)** - آموزش ایجاد افزونه‌های جدید با Named Pipe
-- **[راهنمای کامل افزونه‌های مرورگر](DownloadManagerH/DownloadManager/Extensions/README.md)** - جزئیات نصب و استفاده از افزونه‌ها
+- **[راهنمای کامل افزونه‌های مرورگر](docs/EXTENSIONS_GUIDE.md)** - جزئیات نصب و استفاده از افزونه‌ها
 
 </div>

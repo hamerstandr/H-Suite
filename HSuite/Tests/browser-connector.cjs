@@ -4,8 +4,15 @@ const fs=require('node:fs'),path=require('node:path');
 const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions');
 (async()=>{
  for(const b of ['Chrome','Edge','Firefox']){
-  const dir=path.join(base,'HSuite'+b),m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
+  const dir=path.join(base,b),m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
   assert.deepEqual(m.permissions,['storage','contextMenus']);
+  assert.deepEqual(m.optional_permissions,['downloads','activeTab','scripting']);
+  assert.equal(m.incognito,'not_allowed');
+  assert.equal(m.version,'3.2.0');
+  assert(m.name.startsWith('DownloadManagerH'));
+  const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');
+  assert(!background.includes('request(')&&!background.includes('downloads.cancel')&&background.includes('setPending')&&background.includes('incognito'));
+  assert(fs.readFileSync(path.join(dir,'panel.js'),'utf8').includes('confirm('));
   assert.deepEqual(m.host_permissions,['http://127.0.0.1:24680/*']);
   assert(!m.content_scripts && !m.web_accessible_resources);
   const {cleanLinks,request}=require(path.join(dir,'bridge.js'));
