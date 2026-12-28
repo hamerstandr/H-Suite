@@ -42,14 +42,15 @@ namespace DownloadManagerH.Windows
         private void UpdateFields()
         {
             //_item.Progress = _item.TotalBytes / _item.DownloadedBytes * 100;
-            txtTotalSize.Text = FormatSize(_item.TotalBytes);
+            txtTotalSize.Text = _item.IsLengthUnknown ? "نامشخص" : FormatSize(_item.TotalBytes);
             txtDownloadedSize.Text = FormatSize(_item.DownloadedBytes);
             txtSpeed.Text = _item.Speed;
             txtRemaining.Text = CalcRemainingTime();
             mainProgress.Value = _item.Progress;
+            mainProgress.ShowPercentage = !_item.IsLengthUnknown;
 
             //txtMainProgress.Text = $"پیشرفت کلی: {_item.Progress:F2}%";
-            mainProgress.ToolTip = $"پیشرفت کلی: {_item.Progress:F2}%";
+            mainProgress.ToolTip = _item.IsLengthUnknown ? "اندازه نهایی نامشخص است" : $"پیشرفت: {_item.Progress:F2}%";
             dgParts.ItemsSource = new ObservableCollection<DownloadPart>(_item.Parts);
             
             // بروزرسانی وضعیت قابلیت توقف

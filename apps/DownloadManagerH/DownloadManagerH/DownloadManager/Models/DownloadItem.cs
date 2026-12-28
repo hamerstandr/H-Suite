@@ -31,13 +31,16 @@ namespace DownloadManagerH.Models
         private string _savePath = "";
         public string SavePath { get => _savePath; set { _savePath = value; OnPropertyChanged(); } }
         private DownloadStatus _status;
-        public DownloadStatus Status { get => _status; set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusFa)); } }
+        public DownloadStatus Status { get => _status; set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusFa)); OnPropertyChanged(nameof(IsDownloadingUnknown)); } }
         private double _progress;
-        public double Progress { get => _progress; set { _progress = value; OnPropertyChanged(); } }
+        public double Progress { get => _progress; set { _progress = value; OnPropertyChanged(); OnPropertyChanged(nameof(ProgressText)); } }
+        private bool _isLengthUnknown;
+        public bool IsLengthUnknown { get => _isLengthUnknown; set { _isLengthUnknown=value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDownloadingUnknown)); OnPropertyChanged(nameof(FileSizeText)); OnPropertyChanged(nameof(ProgressText)); } }
+        public bool IsDownloadingUnknown => IsLengthUnknown && Status==DownloadStatus.Downloading;
         private long _totalBytes;
-        public long TotalBytes { get => _totalBytes; set { _totalBytes = value; OnPropertyChanged(); } }
+        public long TotalBytes { get => _totalBytes; set { _totalBytes = value; OnPropertyChanged(); OnPropertyChanged(nameof(FileSizeText)); } }
         private long _downloadedBytes;
-        public long DownloadedBytes { get => _downloadedBytes; set { _downloadedBytes = value; OnPropertyChanged(); } }
+        public long DownloadedBytes { get => _downloadedBytes; set { _downloadedBytes = value; OnPropertyChanged(); OnPropertyChanged(nameof(DownloadedSizeText)); } }
         private DateTime? _scheduledTime;
         public DateTime? ScheduledTime { get => _scheduledTime; set { _scheduledTime = value; OnPropertyChanged(); } }
         private string _group = "";
@@ -106,12 +109,12 @@ namespace DownloadManagerH.Models
         /// <summary>
         /// درصد پیشرفت به صورت متنی
         /// </summary>
-        public string ProgressText => $"{Progress:F1}%";
+        public string ProgressText => IsLengthUnknown ? "نامشخص" : $"{Progress:F1}%";
         
         /// <summary>
         /// اندازه فایل به صورت قابل خواندن
         /// </summary>
-        public string FileSizeText => FormatFileSize(TotalBytes);
+        public string FileSizeText => IsLengthUnknown ? "نامشخص" : FormatFileSize(TotalBytes);
         
         /// <summary>
         /// مقدار دانلود شده به صورت قابل خواندن

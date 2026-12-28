@@ -1,4 +1,4 @@
-﻿<Window x:Class="DownloadManagerH.Windows.MainWindow"
+<Window x:Class="DownloadManagerH.Windows.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -133,14 +133,28 @@
                 <DataGridTemplateColumn Header="پیشرفت" Width="160">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <controls:ProgressBarWithText 
-                                Value="{Binding Progress}" 
-                                Maximum="100" 
-                                Height="18" 
-                                UseGradientColor="True"
-                                ShowPercentage="True"
-                                TextFontSize="10"
-                                Margin="2"/>
+                            <Grid>
+                                <controls:ProgressBarWithText Value="{Binding Progress}" Maximum="100" Height="18"
+                                    UseGradientColor="True" ShowPercentage="True" TextFontSize="10" Margin="2">
+                                    <controls:ProgressBarWithText.Style>
+                                        <Style TargetType="{x:Type controls:ProgressBarWithText}">
+                                            <Style.Triggers><DataTrigger Binding="{Binding IsLengthUnknown}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </controls:ProgressBarWithText.Style>
+                                </controls:ProgressBarWithText>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel.Style><Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding IsLengthUnknown}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger></Style.Triggers>
+                                    </Style></StackPanel.Style>
+                                    <TextBlock Text="{Binding DownloadedSizeText, StringFormat={}{0} / نامشخص}" FontSize="10" HorizontalAlignment="Center"/>
+                                    <ProgressBar IsIndeterminate="{Binding IsDownloadingUnknown}" Height="3" Margin="5,1"/>
+                                </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
