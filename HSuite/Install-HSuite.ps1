@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256,[switch]$TestWindows)
+param([Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256,[switch]$TestWindows,[switch]$Silent)
 $ErrorActionPreference='Stop'
 $setup=Join-Path $PSScriptRoot 'H-Suite-Setup.exe'
 $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
@@ -13,6 +13,8 @@ try{
  $sig=[System.IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'H-Suite-Setup.sig'))
  if(!$key.VerifyData($stream,$sig,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.RSASignaturePadding]::Pkcs1)){throw 'Invalid installer signature'}
 } finally {$stream.Dispose();$key.Dispose()}
-$p=Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS' -Wait -PassThru
+$flags=@('/NORESTART')
+if($Silent -or $TestWindows){$flags=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS')}
+$p=Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru
 if($p.ExitCode){throw "Setup failed $($p.ExitCode)"}
 if ($TestWindows) { & (Join-Path $PSScriptRoot 'Test-Laptop.ps1') }

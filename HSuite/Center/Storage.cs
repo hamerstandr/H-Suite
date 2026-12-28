@@ -37,12 +37,14 @@ public sealed class Storage: Window
     }
     public Storage()
     {
+        IconKit.WindowIcon(this,"storage");
         Title="H.Storage   /   فضای دیسک";Width=850;Height=570;
         var box=new DockPanel{Margin=new Thickness(22)};Content=box;
         var row=new StackPanel{Orientation=Orientation.Horizontal};
         DockPanel.SetDock(row,Dock.Top); box.Children.Add(row);
         var select=new Button{Content="انتخاب پوشه یا درایو",Padding=new Thickness(12,7,12,7)};
         var stop=new Button{Content="توقف",Padding=select.Padding,Margin=new Thickness(6,0,0,0)};
+        IconKit.Track(select,"storage"); IconKit.Track(stop,"stop");
         row.Children.Add(select); row.Children.Add(stop);
         var summary=new TextBlock{Text="۱۰۰ فایل بزرگ • فقط خواندنی",Margin=new Thickness(0,14,0,14),TextWrapping=TextWrapping.Wrap};
         DockPanel.SetDock(summary,Dock.Top);box.Children.Add(summary);

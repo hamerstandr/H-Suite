@@ -71,3 +71,22 @@ QR تنها برای جفت‌سازی یک مرورگر و یک ابزار مع
 ### Local discovery for Android
 
 When the user explicitly starts the secure Android pairing window, H.Center offers three entry routes: manually enter the displayed private IP/port and certificate fingerprint/one-time code, scan the displayed QR, or find the private address using Android's automatic scan. Discovery uses only UDP 17485: ASCII `HSUITE_DISCOVER_1` and a unicast ASCII response `HSUITE_FOUND_1|IPv4|17484`. It never exposes a device name, certificate fingerprint, code, session token, file, or other data. The receiver checks the selected network interface, on-subnet private source, destination, exact request, and bounded rate. Discovery stops on the first valid pairing request, expiration or window close. It is not authentication: the normal pinned HTTPS, one-time code and explicit desktop approval remain mandatory. No firewall rules or network profiles are changed. Networks that block UDP broadcasts or incoming traffic may need QR/manual entry (or an explicitly configured trusted network). Never allow arbitrary incoming connections or ignore certificate mismatches.
+
+## نصب و راه‌اندازی مرحله‌ای (Windows + Android)
+
+- فایل `H-Suite-Setup.exe` به شکل ویزارد نمایش داده می‌شود: خوش‌آمد، بررسی پیش‌نیازها، مسیر نصب، انتخاب میان‌بر، نصب و راه‌اندازی گوشی. اسکریپت نصب و به‌روزرسانی عادی نیز همین ویزارد را باز می‌کنند؛ تنها `-Silent` یا `-TestWindows` برای اجرای صریح غیرتعاملی هستند.
+- ویندوز ۶۴ بیتی و نسخهٔ سازگار لازم است. برنامه‌ها self-contained هستند و Runtime جداگانهٔ .NET لازم نیست. Npcap برای ضبط بستهٔ TrafficWatch اختیاری است؛ فقط حضور درایور/DLL بررسی می‌شود، نه کارکرد واقعی ضبط. ویزارد لینک رسمی [Npcap](https://npcap.com/#download) و بررسی مجدد دارد. [مجوز رایگان](https://npcap.com/guide/index.html) اجازهٔ توزیع مجدد و نصب خاموش را نمی‌دهد؛ بنابراین درایور یا ابزارهای نصب آن در بسته گنجانده نمی‌شوند. کاربر نصب رسمی درایور و مجوز آن را شخصاً تأیید می‌کند.
+- در H.Center روی «راه‌اندازی و اتصال گوشی» بزنید؛ مرحلهٔ اول بررسی سیستم، مرحلهٔ دوم فایل APK تأییدشده (در صورت وجود در بسته)، مرحلهٔ سوم انتخاب ابزار و جفت‌سازی است. فایل APK را از همان برنامه ذخیره کنید و روی گوشی منتقل کنید. نصب APK و مجوز دوربین یا تنظیمات امنیتی گوشی خودکار نیست.
+- همهٔ ۲۲ آیکن PNG و ICO اختصاصی H Suite در `Center/icons` و پیاده‌سازی قابل‌بازتولید در `Generate-Icons.py` هستند؛ بدون فونت/تصویر خارجی. فایل‌های تولیدشده در مخزن موجودند، بنابراین Pillow هنگام نصب یا اجرا لازم نیست.
+- در بستهٔ کامل، APK امضاشده در `Android/H-Suite-Companion.apk` و SHA-256 آن در فایل کنار APK قرار دارد. بستهٔ ویندوز فقط APK ارائه‌شده با شناسهٔ `ir.hsuite.companion`، همان اثرانگشت عمومی گواهی قبلی و امضای v2/v3 را می‌پذیرد. هیچ کلید خصوصی یا رمز امضا منتقل نمی‌شود. برنامهٔ ویندوز از manifest بسته و SHA-256 برای تشخیص نبودن یا تغییر APK استفاده می‌کند.
+- اجرای CI معمولی بدون APK امضاشده، یک بیلد فقط ویندوز می‌سازد و در ویزارد صریحاً اعلام می‌شود. در این حالت حتی اگر APK قدیمی در مسیر نصب موجود باشد، گزینهٔ دریافت از خود برنامه غیرفعال می‌شود. برای انتشار کامل، مالک انتشار APK تازهٔ هم‌امضا را روی ماشین خودش تحویل می‌دهد:
+
+```powershell
+$env:ANDROID_SDK_ROOT = 'C:\path\to\Sdk'
+# اجرا از ریشه مخزن؛ شمارهٔ نسخه/بیلد را متناسب با انتشار تنظیم کنید.
+.\HSuite\Build.ps1 -AndroidApk 'C:\path\to\signed-companion.apk' -RequireAndroid -InnoCompiler 'C:\path\to\ISCC.exe' -BuildNumber 100 -BuildId 0 -SkipInstallTest
+```
+
+`-SkipInstallTest` فقط برای تولید بسته بدون نصب روی لپ‌تاپ است. `-BuildId 0` نشان‌دهندهٔ بیلد محلی و نه شناسهٔ یک انتشار GitHub تأییدشده است. ابزار رسمی Inno Setup را از [وب‌سایت سازنده](https://jrsoftware.org/inno-setup/downloads) دریافت و امضای آن را بررسی کنید؛ مجوز تجاری یا استفادهٔ غیرتجاری طبق شرایط سازنده است. در حالت کامل یا Windows-only، پس از انتخاب انتشار، ویزارد واقعی را روی سیستم تست و سپس نسخه را منتشر کنید.
+
+آزمون بدون شبکهٔ ویزارد: `dotnet run --project HSuite/Center -c Release -- --test-wizard` (آیکن‌های دوفرمتی، تغییر عنوان دکمه، مسیر ۳ مرحله، نبودن/قدیمی بودن و خراب‌شدن APK). این آزمون، نصب روی گوشی یا انتقال واقعی را تأیید نمی‌کند.

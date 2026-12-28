@@ -37,7 +37,10 @@ public sealed class LinkWindow:Window
         summary=snapshot;
         mode=name;
         Title="H."+char.ToUpper(name[0])+name.Substring(1);
-        Width=505;Height=690;
+        Width=555;Height=755;
+        MinWidth=420;MinHeight=485;
+        IconKit.WindowIcon(this,name=="dashboard"?"server":name);
+        IconKit.Track(start,"link");IconKit.Track(nativeStart,"phone");
         var panel=new StackPanel{Margin=new Thickness(24)};
         Content=new ScrollViewer{Content=panel};
         panel.Children.Add(new TextBlock{Text=Title,FontSize=30});
@@ -49,7 +52,13 @@ public sealed class LinkWindow:Window
             _=>"Only selected photos. Recipients can save copies."
         }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});
         url.Text=Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
-        panel.Children.Add(url);panel.Children.Add(start);panel.Children.Add(nativeStart);panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
+        TextBlock Step(string caption)=>new(){Text=caption,FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6),TextWrapping=TextWrapping.Wrap};
+        panel.Children.Add(Step("مرحله ۱ • شبکهٔ مطمئن و نشانی رایانه"));
+        panel.Children.Add(url);
+        panel.Children.Add(Step("مرحله ۲ • انتخاب روش اتصال"));
+        panel.Children.Add(nativeStart);panel.Children.Add(start);
+        panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
+        panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
             nativeStart.IsEnabled=false;start.IsEnabled=false;
             try{if(server!=null)await Stop();else await Launch(true);}
