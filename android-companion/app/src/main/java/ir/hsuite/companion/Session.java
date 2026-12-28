@@ -8,8 +8,9 @@ final class Session {
  final Pairing pairing;
  private volatile String cookie=null;private volatile HttpsURLConnection active;private volatile boolean closed;
  Session(Pairing p){pairing=p;}
- void close(){closed=true;cookie=null;HttpsURLConnection c=active;if(c!=null)c.disconnect();}
- private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length)throws Exception{
+ void close(){closed=true;cookie=null;HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
+ private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length)throws Exception{return request(path,body,upload,length,null);}
+ private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length,Runnable awaiting)throws Exception{
    if(closed)throw new IOException("Session closed");HttpsURLConnection c=pairing.connect(path);active=c;
    if(closed){c.disconnect();throw new IOException("Session closed");}
    try {
@@ -21,12 +22,14 @@ final class Session {
        c.setFixedLengthStreamingMode(n);
        try(OutputStream out=c.getOutputStream()){if(upload==null)out.write(body);else copy(upload,out,n,true);}
      }
-     if(c.getResponseCode()!=200)throw new IOException("Server refused request");
+     if(awaiting!=null)awaiting.run();
+     int response=c.getResponseCode();if(response!=200)throw new ConnectionFailure.Refused(response);
      return c;
    } catch(Exception e){c.disconnect();throw e;}
  }
- JSONObject pair()throws Exception{
-   HttpsURLConnection c=request("/pair",new byte[0],null,0);
+ JSONObject pair()throws Exception{return pair(null);}
+ JSONObject pair(Runnable awaiting)throws Exception{
+   HttpsURLConnection c=request("/pair",new byte[0],null,0,awaiting);
    try{
      JSONObject info=new JSONObject(text(c,65536));
      String mode=info.getString("mode");
