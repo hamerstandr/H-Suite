@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
  private File cached;
  private boolean light,helpOpen,compatibility;
  private int background,surface,raised,ink,muted,accent,onAccent,stroke;
- private static final int UPLOAD=11,SAVE=12;
+ private static final int UPLOAD=11,SAVE=12,QR_SCAN=13;
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
  @Override public void onCreate(Bundle b){
@@ -126,11 +126,17 @@ public final class MainActivity extends Activity {
  }
  private void buildHome(){
    epoch++;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
-   LinearLayout c=card(body,surface);text(c,"۱  ·  جفت‌سازی دستگاه",18,ink,true);gap(c,5);text(c,"QR رایانه را با دوربین گوشی بخوانید، سپس متن HSUITE1 را اینجا بچسبانید.",14,muted,false);gap(c,10);qr=input(c,"HSUITE1 | کد جفت‌سازی",3,true);
-   button(c,"▣  چسباندن کد از کلیپ‌بورد",false,()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData d=clipboard.getPrimaryClip();if(d==null||d.getItemCount()==0||d.getItemAt(0).getText()==null){state("کدی پیدا نشد","متن QR را ابتدا در دوربین کپی کنید.",true,false);return;}qr.setText(d.getItemAt(0).getText());state("کد آمادهٔ بررسی است","برای تأیید آدرس، دکمهٔ اتصال را بزنید.",false,false);});
-   button(c,"اتصال امن  ←",true,this::startPair);
-   Button guide=button(c,helpOpen?"راهنمای اتصال  ▴":"راهنمای اتصال  ▾",false,()->{helpOpen=!helpOpen;String code=qr.getText().toString();home();qr.setText(code);});guide.setContentDescription("نمایش یا پنهان‌کردن راهنمای اتصال");
-   if(helpOpen){gap(c,12);text(c,"۱. در H Center ابزار دلخواه را باز کنید و «جفت‌سازی امن اندروید» را بزنید.",14,muted,false);gap(c,7);text(c,"۲. QR را اسکن کنید؛ اگر دوربین متن آن را نمی‌خواند، کد زیر آن را دستی وارد کنید.",14,muted,false);gap(c,7);text(c,"۳. پس از تأیید آدرس گوشی، درخواست را روی رایانه تأیید کنید.",14,muted,false);}
+   LinearLayout c=card(body,surface);text(c,"جفت‌سازی امن",18,ink,true);gap(c,5);
+   text(c,"ابتدا جفت‌سازی اندروید را در H Center فعال کنید؛ سپس یکی از سه روش زیر را انتخاب کنید. هیچ دستگاهی بدون تأیید شما متصل نمی‌شود.",14,muted,false);
+   button(c,"۱. ورود دستی IP و پورت",false,()->manualPair(""));
+   button(c,"۲. اسکن QR با دوربین",true,()->startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN));
+   button(c,"۳. یافتن خودکار رایانه در شبکه",false,this::discover);
+   gap(c,12);text(c,"یا متن کامل QR را وارد کنید:",13,muted,false);
+   qr=input(c,"HSUITE1 | کد جفت‌سازی",3,true);
+   button(c,"چسباندن کد از کلیپ‌بورد",false,()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData d=clipboard.getPrimaryClip();if(d==null||d.getItemCount()==0||d.getItemAt(0).getText()==null){state("کدی وجود ندارد","متن QR را از رایانه کپی کنید.",true,false);return;}qr.setText(d.getItemAt(0).getText());state("کد وارد شد","فقط در صورت تطبیق با رایانهٔ خودتان اتصال را بزنید.",false,false);});
+   button(c,"اتصال با کد",true,this::startPair);
+   Button guide=button(c,helpOpen?"راهنمای اتصال ▲":"راهنمای اتصال ▼",false,()->{helpOpen=!helpOpen;String code=qr.getText().toString();home();qr.setText(code);});
+   if(helpOpen){gap(c,12);text(c,"۱. گوشی و رایانه را به یک شبکهٔ مطمئن وصل کنید. در H Center ابزار دلخواه و جفت‌سازی امن را باز کنید.",14,muted,false);gap(c,7);text(c,"۲. QR را اسکن کنید یا IP، پورت، اثرانگشت گواهی و کد یک‌بارمصرف نمایش‌داده‌شده در رایانه را وارد کنید.",14,muted,false);gap(c,7);text(c,"۳. یافتن خودکار فقط نشانی رایانه را پیدا می‌کند؛ برای اتصال، تأیید رمزنگاری‌شده و تأیید روی رایانه لازم است.",14,muted,false);}
    LinearLayout tools=card(body,surface);text(tools,"ابزارهای H Suite",18,ink,true);gap(tools,4);text(tools,"ابزار دلخواه را روی رایانه باز کنید و متصل شوید.",13,muted,false);gap(tools,8);
    String[] names={"وضعیت برنامه‌ها","انتقال فایل","نگارخانه","کلیپ‌بورد","کنترل رسانه و دانلود"};
    String[] desc={"مشاهدهٔ برنامه‌های متصل","ارسال و دریافت فایل منتخب","تصاویر انتخاب‌شدهٔ رایانه","ارسال و دریافت متن با تأیید","پخش موسیقی و صف دانلود"};
@@ -143,6 +149,34 @@ public final class MainActivity extends Activity {
  }
  private View modulePreview(LinearLayout host,String mark,String title,String description){LinearLayout r=row();r.setPadding(0,dp(5),0,dp(5));host.addView(r,new LinearLayout.LayoutParams(-1,-2));TextView icon=label(mark,20,accent,true);icon.setGravity(Gravity.CENTER);if(compatibility)icon.setBackgroundColor(raised);else icon.setBackground(rounded(raised,12,stroke));r.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;}
  private void search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});}
+ private void manualPair(String discovered){
+   LinearLayout form=vertical();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+   text(form,"نشانی و دو مقدار امنیتی را دقیقاً از صفحهٔ جفت‌سازی رایانه وارد کنید. IP به‌تنهایی اجازهٔ اتصال نمی‌دهد.",14,muted,false);
+   EditText ip=input(form,"IP رایانه (مثلاً 192.168.1.2)",1,true);ip.setSingleLine(true);ip.setText(discovered);
+   EditText port=input(form,"پورت HTTPS",1,true);port.setSingleLine(true);port.setInputType(InputType.TYPE_CLASS_NUMBER);port.setText("17484");
+   EditText pin=input(form,"اثرانگشت SHA-256 (۶۴ نویسه)",2,true);pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+   EditText code=input(form,"کد یک‌بارمصرف (۴۸ نویسه)",2,true);code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
+   ScrollView scroll=new ScrollView(this);scroll.addView(form);
+   AlertDialog d=dialog().setTitle("ورود دستی امن").setView(scroll).setNegativeButton("لغو",null).setPositiveButton("ادامه",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+     try{String payload=Pairing.manualPayload(ip.getText().toString(),port.getText().toString(),pin.getText().toString(),code.getText().toString());qr.setText(payload);pin.setText("");code.setText("");d.dismiss();startPair();}
+     catch(IllegalArgumentException ex){code.setError("IP خصوصی، پورت 17484 و مقادیر امنیتی معتبر لازم‌اند.");}
+   }));d.show();
+ }
+ private void discover(){
+   final int id=epoch;
+   run("در حال یافتن H Suite","فقط شبکهٔ محلی؛ اطلاعات حساب یا فایل منتقل نمی‌شود.",false,()->{
+     java.util.List<String> hosts=LanDiscovery.find();
+     ui(()->{if(epoch!=id)return;
+       if(hosts.isEmpty()){state("رایانه پیدا نشد","جفت‌سازی را در H Center فعال کنید. در صورت محدودیت شبکه، از QR یا ورود دستی استفاده کنید.",true,false);return;}
+       state("رایانه پیدا شد","برای تأیید هویت، رایانه را انتخاب کنید.",false,false);
+       String[] labels=hosts.toArray(new String[0]);dialog().setTitle("رایانه‌های آمادهٔ جفت‌سازی").setItems(labels,(d,which)->{
+         String selected=labels[which];
+         dialog().setTitle("تأیید هویت رایانه "+selected).setMessage("رایانه پیدا شد ولی هنوز قابل اعتماد نیست. QR همین رایانه را اسکن کنید یا مقادیر امنیتی آن را وارد کنید.").setNegativeButton("لغو",null).setNeutralButton("ورود دستی",(x,y)->manualPair(selected)).setPositiveButton("اسکن QR",(x,y)->startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN)).show();
+       }).setNegativeButton("لغو",null).show();
+     });
+   });
+ }
  private void startPair(){
    final Pairing p;try{p=Pairing.parse(qr.getText().toString());}catch(Exception e){state("کد جفت‌سازی نامعتبر است","کد کامل HSUITE1 را از QR رایانه وارد کنید.",true,false);return;}
    dialog().setTitle("این رایانه را تأیید می‌کنید؟").setMessage("اتصال فقط به آدرس "+p.ip+" برقرار می‌شود و گواهی همان QR بررسی خواهد شد. در رایانه نیز تأیید لازم است.").setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->{
@@ -177,7 +211,7 @@ public final class MainActivity extends Activity {
      });
    });
  }
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();return;}if(session==null)return;Uri uri=data.getData();final Session current=session;
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==QR_SCAN){if(result==RESULT_OK&&data!=null){String raw=data.getStringExtra(QrScanActivity.EXTRA_RESULT);try{Pairing.parse(raw);qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();return;}if(session==null)return;Uri uri=data.getData();final Session current=session;
    if(request==UPLOAD){dialog().setTitle("ارسال فایل منتخب؟").setMessage("فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل","منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){if(q!=null&&q.moveToFirst()&&!q.isNull(0))size=q.getLong(0);}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size);}})).show();
    }else if(request==SAVE&&cached!=null){File f=cached;run("ذخیره فایل","در حال نوشتن در محل انتخاب‌شده…",false,()->{try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();Session.copy(in,out,f.length(),true);}finally{ui(this::discard);}});}}
  private void discard(){if(cached!=null){cached.delete();cached=null;}}

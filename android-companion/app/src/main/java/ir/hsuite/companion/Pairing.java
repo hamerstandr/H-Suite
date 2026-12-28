@@ -13,6 +13,10 @@ final class Pairing {
       !privateIp(p[1]) || !p[3].matches("[0-9A-Fa-f]{64}") || !p[4].matches("[0-9A-Fa-f]{48}")) throw new IllegalArgumentException("Invalid QR");
    return new Pairing(p[1],p[3].toUpperCase(Locale.ROOT),p[4]);
  }
+ static String manualPayload(String ip,String port,String pin,String code){
+   String result="HSUITE1|"+ip.trim()+"|"+port.trim()+"|"+pin.trim().replace(":","")+"|"+code.trim();
+   parse(result);return result;
+ }
  static boolean privateIp(String ip){
    String[] p=ip.split("\\.",-1);if(p.length!=4)return false;
    int[] b=new int[4];
