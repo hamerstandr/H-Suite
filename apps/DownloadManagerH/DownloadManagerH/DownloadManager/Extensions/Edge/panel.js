@@ -17,7 +17,7 @@ async function render(){
   $('use-candidate').disabled=busy||!!candidate.uncertain;
   $('dismiss').textContent=candidate.uncertain?'پس از بررسی صف، پیشنهاد را کنار بگذار':'نادیده گرفتن';
  }
- const state=await api.storage.local.get(['watchDownloads','autoOpen','bridgeMode']);
+ const state=await api.storage.local.get(['watchDownloads','autoOpen','bridgeMode','confirmedHandoff']);
  const nativeGranted=await api.permissions.contains({permissions:['nativeMessaging']});
  const mode=state.bridgeMode==='legacy'?'legacy':'native';
  $('connection-mode').textContent=mode==='legacy'?'روش انتخاب‌شده: اتصال محلی جایگزین':nativeGranted?'روش انتخاب‌شده: اتصال استاندارد بومی (مجوز داده شده)':'روش انتخاب‌شده: اتصال استاندارد بومی (نیازمند مجوز)';
@@ -25,6 +25,8 @@ async function render(){
  $('watch').checked=state.watchDownloads===true&&await api.permissions.contains({permissions:['downloads']});
  $('auto-open').checked=state.autoOpen===true&&$('watch').checked&&nativeGranted&&mode==='native';
  $('auto-open').disabled=!$('watch').checked||!nativeGranted||mode!=='native';
+ $('confirmed-handoff').checked=state.confirmedHandoff===true&&$('auto-open').checked;
+ $('confirmed-handoff').disabled=!$('auto-open').checked;
  $('selection').checked=await api.permissions.contains({permissions:['activeTab','scripting']});
 }
 async function checkConnection(){
@@ -36,15 +38,15 @@ async function checkConnection(){
 $('connect-native').onclick=()=>run(async()=>{
  const granted=await api.permissions.contains({permissions:['nativeMessaging']})||await api.permissions.request({permissions:['nativeMessaging']});
  await api.storage.local.set({bridgeMode:'native'});
- if(!granted){await api.storage.local.set({autoOpen:false});throw new Error('مجوز اتصال استاندارد داده نشد. هیچ پیوندی ارسال نشده است.');}
+ if(!granted){await api.storage.local.set({autoOpen:false,confirmedHandoff:false});throw new Error('مجوز اتصال استاندارد داده نشد. هیچ پیوندی ارسال نشده است.');}
  await checkConnection();
 });
 $('disconnect-native').onclick=()=>run(async()=>{
  await api.permissions.remove({permissions:['nativeMessaging']});
- await api.storage.local.set({bridgeMode:'native',autoOpen:false});show('مجوز اتصال بومی برداشته شد.');
+ await api.storage.local.set({bridgeMode:'native',autoOpen:false,confirmedHandoff:false});show('مجوز اتصال بومی برداشته شد.');
 });
 $('use-legacy').onclick=()=>run(async()=>{
- await api.storage.local.set({bridgeMode:'legacy',autoOpen:false});
+ await api.storage.local.set({bridgeMode:'legacy',autoOpen:false,confirmedHandoff:false});
  show('اتصال جایگزین فقط برای بررسی دستی انتخاب شد؛ کلید اتصال را وارد و اتصال را آزمون کنید.');
 });
 $('save').onclick=()=>run(async()=>{const token=$('token').value.trim();if(!token)throw new Error('کلید خالی است');await api.storage.local.set({token});$('token').value='';show('کلید فقط در حافظهٔ افزونه ذخیره شد؛ برای استفاده، اتصال جایگزین را انتخاب کنید.');});
@@ -64,7 +66,7 @@ $('watch').onchange=async()=>{
  const enable=$('watch').checked;
  try{const granted=enable?await api.permissions.request({permissions:['downloads']}):false;
   if(!enable)await api.permissions.remove({permissions:['downloads']});
-  await api.storage.local.set(granted?{watchDownloads:true}:{watchDownloads:false,autoOpen:false});
+  await api.storage.local.set(granted?{watchDownloads:true}:{watchDownloads:false,autoOpen:false,confirmedHandoff:false});
   await api.runtime.sendMessage({type:'watch'});
   if(!granted&&!candidate?.uncertain&&candidate?.source==='download')await api.runtime.sendMessage({type:'clear'});
   show(granted?'پیشنهاد دانلود فعال شد. دانلود مرورگر همچنان توسط خود مرورگر مدیریت می‌شود.':'پیشنهاد دانلود غیرفعال است.');
@@ -73,8 +75,14 @@ $('watch').onchange=async()=>{
 $('auto-open').onchange=async()=>{
  const state=await api.storage.local.get('bridgeMode');
  const enable=$('auto-open').checked&&state.bridgeMode!=='legacy'&&await api.permissions.contains({permissions:['downloads','nativeMessaging']});
- await api.storage.local.set({autoOpen:enable});
+ await api.storage.local.set(enable?{autoOpen:true}:{autoOpen:false,confirmedHandoff:false});
  show(enable?'پنجرهٔ بررسی بومی برای دانلودهای عمومی و امن باز می‌شود؛ دانلود مرورگر لغو نمی‌شود.':'باز شدن خودکار غیرفعال است.');await render();
+};
+$('confirmed-handoff').onchange=async()=>{
+ const state=await api.storage.local.get(['bridgeMode','watchDownloads','autoOpen']);
+ const enable=$('confirmed-handoff').checked&&state.bridgeMode!=='legacy'&&state.watchDownloads===true&&state.autoOpen===true&&await api.permissions.contains({permissions:['downloads','nativeMessaging']});
+ await api.storage.local.set({confirmedHandoff:enable});
+ show(enable?'انتقال تأییدشده فعال شد؛ فقط پس از پذیرش یک دانلود توسط برنامه، همان دانلود فعال مرورگر متوقف می‌شود.':'انتقال تأییدشده غیرفعال شد؛ دانلودهای مرورگر ادامه دارند.');await render();
 };
 $('selection').onchange=async()=>{
  try{const enable=$('selection').checked;const granted=enable?await api.permissions.request({permissions:['activeTab','scripting']}):false;

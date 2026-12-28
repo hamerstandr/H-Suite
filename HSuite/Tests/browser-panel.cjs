@@ -19,9 +19,9 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   openOk=false;els.urls.value='https://example.com/a\nhttps://example.com/a';await els.send.onclick();assert.equal(els['use-candidate'].disabled,true);assert.equal(messages.at(-2)?.type,'open');assert.deepEqual(Array.from(candidate.urls),['https://example.com/a']);
   await els.dismiss.onclick();assert(candidate);confirmDecision=true;await els.dismiss.onclick();assert.equal(candidate,null);
   openOk=true;els.urls.value='https://example.com/a\nhttps://example.com/b';await els.send.onclick();assert.equal(els.urls.value,'');assert(els.status.textContent.includes('۲')||els.status.textContent.includes('2'));
-  await els['connect-native'].onclick();assert.equal(local.bridgeMode,'native');els.watch.checked=true;await els.watch.onchange();assert(granted.has('downloads'));els['auto-open'].checked=true;await els['auto-open'].onchange();assert.equal(local.autoOpen,true);
+  await els['connect-native'].onclick();assert.equal(local.bridgeMode,'native');els.watch.checked=true;await els.watch.onchange();assert(granted.has('downloads'));els['auto-open'].checked=true;await els['auto-open'].onchange();assert.equal(local.autoOpen,true);assert.equal(els['confirmed-handoff'].checked,false);assert.equal(els['confirmed-handoff'].disabled,false);els['confirmed-handoff'].checked=true;await els['confirmed-handoff'].onchange();assert.equal(local.confirmedHandoff,true);
   els.selection.checked=true;await els.selection.onchange();await els.collect.onclick();const collected=messages.filter(x=>x.type==='open').at(-1);assert.deepEqual(collected.urls,['https://example.com/a','https://example.com/b']);
-  await els['disconnect-native'].onclick();assert(!granted.has('nativeMessaging'));assert.equal(local.autoOpen,false);
+  await els['disconnect-native'].onclick();assert(!granted.has('nativeMessaging'));assert.equal(local.autoOpen,false);assert.equal(local.confirmedHandoff,false);assert.equal(els['confirmed-handoff'].checked,false);assert.equal(els['confirmed-handoff'].disabled,true);
   console.log('PASS',b,'panel consent, native/legacy choice, status/error, uncertain dismiss, selection and revocation');
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

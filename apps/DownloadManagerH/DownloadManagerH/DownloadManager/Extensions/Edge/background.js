@@ -102,14 +102,29 @@ function autoReviewUrl(value){
  if(u.search.length>512||[...u.searchParams].some(([k,v])=>!publicKeys.has(k.toLowerCase())||v.length>128))return null;
  return candidate;
 }
+// The handoff is tied to a single freshly-created, unchanged browser transfer.
+async function completeConfirmedHandoff(item,response){
+ if(response?.ok!==true||response.mode!=='native'||response.cancelled||response.addedCount!==1)return;
+ if(!Number.isInteger(item.id)||!item.url||item.paused||item.state!=='in_progress'||!autoReviewUrl(item.url))return;
+ try{
+  const {watchDownloads,autoOpen,confirmedHandoff}=await api.storage.local.get(['watchDownloads','autoOpen','confirmedHandoff']);
+  if(watchDownloads!==true||autoOpen!==true||confirmedHandoff!==true||await connectionMode()!=='native'||!await api.permissions.contains({permissions:['downloads','nativeMessaging']}))return;
+  const rows=await api.downloads.search({id:item.id});
+  const current=rows.length===1?rows[0]:null;
+  if(!current||current.id!==item.id||current.url!==item.url||!autoReviewUrl(current.url)||current.incognito||current.paused!==false||current.state!=='in_progress'||(current.danger&&current.danger!=='safe')||current.endTime||current.error)return;
+  // No erase, removeFile or pause: retain browser history and never interrupt an unaccepted transfer.
+  await api.downloads.cancel(item.id);
+ }catch{} // Browser transfer is left alone if inspection or cancellation fails.
+}
 async function onDownload(item){
- const {watchDownloads,autoOpen}=await api.storage.local.get(['watchDownloads','autoOpen']);
+ const {watchDownloads,autoOpen,confirmedHandoff}=await api.storage.local.get(['watchDownloads','autoOpen','confirmedHandoff']);
  if(watchDownloads!==true||item.incognito||item.byExtensionId===api.runtime.id)return;
  if(!(await api.permissions.contains({permissions:['downloads']})))return;
  const candidate=await setPending(item.url,'download');
  if(!candidate||candidate.uncertain||!autoOpen||!autoReviewUrl(item.url)||(item.danger&&item.danger!=='safe'))return;
  if(await connectionMode()!=='native'||!await api.permissions.contains({permissions:['nativeMessaging']}))return;
- await openNativeReview(candidate);
+ const response=await openNativeReview(candidate);
+ if(confirmedHandoff===true&&candidate.urls.length===1&&candidate.urls[0]===item.url)await completeConfirmedHandoff(item,response);
 }
 function observeDownloads(enable){
  if(!api.downloads?.onCreated)return;
@@ -122,8 +137,8 @@ async function loadWatch(){
  observeDownloads(watchDownloads===true&&await api.permissions.contains({permissions:['downloads']}));
 }
 api.permissions.onRemoved.addListener(async p=>{
- if(p.permissions?.includes('downloads')){observeDownloads(false);await api.storage.local.set({watchDownloads:false,autoOpen:false});const c=await getPending();if(c?.source==='download'&&!c.uncertain)await clearPending();}
- if(p.permissions?.includes('nativeMessaging'))await api.storage.local.set({autoOpen:false});
+ if(p.permissions?.includes('downloads')){observeDownloads(false);await api.storage.local.set({watchDownloads:false,autoOpen:false,confirmedHandoff:false});const c=await getPending();if(c?.source==='download'&&!c.uncertain)await clearPending();}
+ if(p.permissions?.includes('nativeMessaging'))await api.storage.local.set({autoOpen:false,confirmedHandoff:false});
 });
 if(api.downloads?.onCreated)api.downloads.onCreated.addListener(onDownload);
 loadWatch().catch(()=>{});
