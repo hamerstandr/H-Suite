@@ -46,16 +46,23 @@ namespace MusicPlayerH
         internal void ApplyResponsiveLayout(double width)
         {
             var narrow = width < 690;
+            var compact = width < 560;
+            StudioCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            AddFilesCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            AddFolderCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            ClearCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            NowPlayingCard.Padding = compact ? new Thickness(7) : new Thickness(12);
+            PlaylistCard.Padding = compact ? new Thickness(7) : new Thickness(12);
             NowColumn.Width = new GridLength(narrow ? 1 : 2, GridUnitType.Star);
             ListColumn.Width = narrow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
-            NowRow.Height = narrow ? new GridLength(112) : new GridLength(1, GridUnitType.Star);
+            NowRow.Height = narrow ? new GridLength(compact ? 90 : 112) : new GridLength(1, GridUnitType.Star);
             ListRow.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             System.Windows.Controls.Grid.SetRow(PlaylistCard, narrow ? 1 : 0);
             System.Windows.Controls.Grid.SetColumn(PlaylistCard, narrow ? 0 : 1);
             NowPlayingCard.Margin = narrow ? new Thickness(0,0,0,6) : new Thickness(0,0,7,0);
             CoverRow.Height = new GridLength(1, GridUnitType.Star);
             TrackRow.Height = narrow ? new GridLength(0) : GridLength.Auto;
-            CoverColumn.Width = narrow ? new GridLength(138) : new GridLength(1, GridUnitType.Star);
+            CoverColumn.Width = narrow ? new GridLength(compact ? 90 : 138) : new GridLength(1, GridUnitType.Star);
             TrackColumn.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             System.Windows.Controls.Grid.SetRow(TrackInfo, narrow ? 0 : 1);
             System.Windows.Controls.Grid.SetColumn(TrackInfo, narrow ? 1 : 0);

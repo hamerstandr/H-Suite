@@ -137,14 +137,14 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <TextBlock Text="{DynamicResource PlaylistTitle}" Foreground="{StaticResource UiText}" FontSize="16" FontWeight="SemiBold"/>
                     <WrapPanel x:Name="PlaylistToolbar" Grid.Row="1" Margin="0,6,0,5">
-                        <Button Style="{StaticResource LiquidButton}" Command="{Binding AddFilesCommand}" Margin="0,0,4,4" AutomationProperties.Name="{DynamicResource AddFilesButton}">
-                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource AddIcon}"/><TextBlock Text="{DynamicResource AddFilesButton}" Margin="5,0,0,0"/></StackPanel>
+                        <Button Style="{StaticResource LiquidButton}" Command="{Binding AddFilesCommand}" Margin="0,0,4,4" AutomationProperties.Name="{DynamicResource AddFilesButton}" ToolTip="{DynamicResource AddFilesButton}">
+                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource AddIcon}"/><TextBlock x:Name="AddFilesCaption" Text="{DynamicResource AddFilesButton}" Margin="5,0,0,0"/></StackPanel>
                         </Button>
-                        <Button Style="{StaticResource LiquidButton}" Command="{Binding AddFolderCommand}" Margin="0,0,4,4" AutomationProperties.Name="{DynamicResource AddFolderButton}">
-                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource FolderIcon}"/><TextBlock Text="{DynamicResource AddFolderButton}" Margin="5,0,0,0"/></StackPanel>
+                        <Button Style="{StaticResource LiquidButton}" Command="{Binding AddFolderCommand}" Margin="0,0,4,4" AutomationProperties.Name="{DynamicResource AddFolderButton}" ToolTip="{DynamicResource AddFolderButton}">
+                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource FolderIcon}"/><TextBlock x:Name="AddFolderCaption" Text="{DynamicResource AddFolderButton}" Margin="5,0,0,0"/></StackPanel>
                         </Button>
-                        <Button Style="{StaticResource LiquidButton}" Background="#605A354D" BorderBrush="#ADC8778D" Command="{Binding ClearPlaylistCommand}" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource ClearAllButton}">
-                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource ClearIcon}"/><TextBlock Text="{DynamicResource ClearAllButton}" Margin="5,0,0,0"/></StackPanel>
+                        <Button Style="{StaticResource LiquidButton}" Background="#605A354D" BorderBrush="#ADC8778D" Command="{Binding ClearPlaylistCommand}" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource ClearAllButton}" ToolTip="{DynamicResource ClearAllButton}">
+                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource ClearIcon}"/><TextBlock x:Name="ClearCaption" Text="{DynamicResource ClearAllButton}" Margin="5,0,0,0"/></StackPanel>
                         </Button>
                     </WrapPanel>
                     <ListBox x:Name="PlaylistList" Grid.Row="2" ItemsSource="{Binding Playlist}" SelectedItem="{Binding CurrentTrack, Mode=OneWay}" MouseDoubleClick="PlaySelected"
@@ -197,8 +197,8 @@
                         </Button>
                         <Slider Width="68" Minimum="0" Maximum="100" Value="{Binding Volume}" VerticalAlignment="Center" Margin="4,0" Foreground="{DynamicResource PrimaryBrush}" AutomationProperties.Name="{DynamicResource VolumeLabel}" ToolTip="{DynamicResource VolumeLabel}"/>
                     </StackPanel>
-                    <Button x:Name="StudioButton" Style="{StaticResource LiquidButton}" Click="OpenStudio" Margin="0,2" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource StudioButton}">
-                        <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource StudioIcon}"/><TextBlock Text="{DynamicResource StudioButton}" Margin="5,0,0,0"/></StackPanel>
+                    <Button x:Name="StudioButton" Style="{StaticResource LiquidButton}" Click="OpenStudio" Margin="0,2" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource StudioButton}" ToolTip="{DynamicResource StudioButton}">
+                        <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource StudioIcon}"/><TextBlock x:Name="StudioCaption" Text="{DynamicResource StudioButton}" Margin="5,0,0,0"/></StackPanel>
                     </Button>
                 </WrapPanel>
             </Grid>
