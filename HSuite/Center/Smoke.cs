@@ -11,6 +11,32 @@ namespace H.Center;
 internal static class Smoke
 {
  internal static async Task Run(){
+    // Pure discovery checks: no LAN listener, no real device traffic, no firewall changes.
+    var scope=new LanDiscovery.Scope(IPAddress.Parse("192.168.31.10"),24,7);
+    byte[] query=System.Text.Encoding.ASCII.GetBytes(LanDiscovery.Query);
+    byte[]? Reply(string source,string destination,int index,byte[]? raw=null)
+        =>LanDiscovery.Reply(scope,IPAddress.Parse(source),IPAddress.Parse(destination),index,raw??query);
+    void Accepted(string destination){
+        var response=Reply("192.168.31.14",destination,7);
+        if(response==null||System.Text.Encoding.ASCII.GetString(response)!="HSUITE_FOUND_1|192.168.31.10|17484")
+            throw new Exception("Discovery exact response");
+    }
+    Accepted("192.168.31.10");Accepted("192.168.31.255");Accepted("255.255.255.255");
+    foreach(var source in new[]{"192.168.31.0","192.168.31.255","192.168.31.10","192.168.32.11","8.8.8.8","127.0.0.1","::1"})
+        if(Reply(source,"192.168.31.10",7)!=null)throw new Exception("Discovery rejected source");
+    if(Reply("192.168.31.14","192.168.31.10",8)!=null ||
+       Reply("192.168.31.14","192.168.31.11",7)!=null ||
+       Reply("192.168.31.14","192.168.31.10",7,Array.Empty<byte>())!=null ||
+       Reply("192.168.31.14","192.168.31.10",7,query.Concat(new byte[]{0}).ToArray())!=null)
+        throw new Exception("Discovery scope or request");
+    var narrow=new LanDiscovery.Scope(IPAddress.Parse("10.13.42.50"),27,3);
+    if(!narrow.Accepts(IPAddress.Parse("10.13.42.55"),IPAddress.Parse("10.13.42.63"),3) ||
+       narrow.Accepts(IPAddress.Parse("10.13.42.65"),IPAddress.Parse("10.13.42.63"),3))
+        throw new Exception("Discovery non /24 subnet");
+    var rate=new LanDiscovery.Rate();
+    var one=IPAddress.Parse("192.168.31.14");var two=IPAddress.Parse("192.168.31.15");
+    if(!rate.Allow(one,0)||rate.Allow(two,1)||rate.Allow(one,150)||!rate.Allow(two,150)||rate.Allow(one,740)||!rate.Allow(one,750))
+        throw new Exception("Discovery rate limit");
     var folder=Directory.CreateTempSubdirectory();
     try{
         string file=Path.Combine(folder.FullName,"one.txt");

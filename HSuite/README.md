@@ -67,3 +67,7 @@ QR تنها برای جفت‌سازی یک مرورگر و یک ابزار مع
 ```
 
 برای آزمون دوباره بدون نصب، Test-Laptop.ps1 گزارش باز شدن پنجره‌های مرکز را در پوشهٔ موقت ویندوز ذخیره می‌کند. آزمون درایور شبکه و اتصال واقعی گوشی جداگانه است.
+
+### Local discovery for Android
+
+When the user explicitly starts the secure Android pairing window, H.Center offers three entry routes: manually enter the displayed private IP/port and certificate fingerprint/one-time code, scan the displayed QR, or find the private address using Android's automatic scan. Discovery uses only UDP 17485: ASCII `HSUITE_DISCOVER_1` and a unicast ASCII response `HSUITE_FOUND_1|IPv4|17484`. It never exposes a device name, certificate fingerprint, code, session token, file, or other data. The receiver checks the selected network interface, on-subnet private source, destination, exact request, and bounded rate. Discovery stops on the first valid pairing request, expiration or window close. It is not authentication: the normal pinned HTTPS, one-time code and explicit desktop approval remain mandatory. No firewall rules or network profiles are changed. Networks that block UDP broadcasts or incoming traffic may need QR/manual entry (or an explicitly configured trusted network). Never allow arbitrary incoming connections or ignore certificate mismatches.
