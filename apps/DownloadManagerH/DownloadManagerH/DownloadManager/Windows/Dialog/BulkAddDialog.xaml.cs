@@ -9,7 +9,7 @@ namespace DownloadManagerH.Windows.Dialog
     {
         public ObservableCollection<BulkLinkItem> Links { get; set; }
         public string SelectedGroup => cmbGroup.SelectedItem?.ToString() ?? "پیش‌فرض";
-        public string SavePath => txtSavePath.Text; public bool ShouldStartDownloads => (FindName("startImmediately") as System.Windows.Controls.CheckBox)?.IsChecked==true;
+        public string SavePath => txtSavePath.Text; public bool ShouldStartDownloads => startImmediately.IsChecked==true;
         public BulkAddDialog(System.Collections.Generic.IEnumerable<string> urls, System.Collections.Generic.IEnumerable<string> groups, string defaultPath)
         {
             InitializeComponent();

@@ -86,7 +86,7 @@ namespace DownloadManagerH.Windows
             var ts = TimeSpan.FromSeconds(remain);
             return ts.TotalSeconds > 0 ? ts.ToString("hh\\:mm\\:ss") : "-";
         }
-        private void BtnOpenFile_Click(object sender, RoutedEventArgs e)
+        private void BtnClose_Click(object sender,RoutedEventArgs e) => Close(); private void BtnOpenFile_Click(object sender, RoutedEventArgs e)
         {
             if (!string.IsNullOrWhiteSpace(_item.SavePath) && !string.IsNullOrWhiteSpace(_item.FileName))
             {

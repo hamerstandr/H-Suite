@@ -813,7 +813,7 @@ namespace DownloadManagerH.Windows
                                 Speed = "-",
                                 ParallelParts=Settings.ParallelParts
                             };
-                            AddDownloadWithGroupSync(item);
+                            AddDownloadWithGroupSync(item); if(dialog.ShouldStartDownloads) _ = manager.StartDownloadAsync(item);
                         }
                         CustomMessageBox.Show($"{selected.Count} دانلود جدید از کلیپ‌بورد اضافه شد!", "افزودن گروهی", CustomMessageBoxType.Success);
                     }

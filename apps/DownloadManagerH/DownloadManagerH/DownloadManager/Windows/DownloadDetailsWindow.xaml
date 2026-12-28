@@ -121,7 +121,7 @@
                         <Button Content="باز کردن" ToolTip="اجرا/بازکردن" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenFile_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmActionButton}"/>
                         <Button Content="باز کردن با…" ToolTip="باز کردن با..." MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmSecondaryButton}"/>
                         <Button Content="پوشه" ToolTip="باز کردن پوشه" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Click="BtnOpenFolder_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}" Style="{StaticResource DmSecondaryButton}"/>
-                        <Button Content="بستن" ToolTip="بستن" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Style="{StaticResource DmSecondaryButton}"/>
+                        <Button Content="بستن" ToolTip="بستن" MinWidth="80" MinHeight="38" Padding="8,5" Margin="5,0,0,0" Style="{StaticResource DmSecondaryButton}" Click="BtnClose_Click"/>
                     </WrapPanel>
                     <CheckBox Content="نمایش مجدد این پنجره" Margin="0,20,0,0"/>
                 </StackPanel>
