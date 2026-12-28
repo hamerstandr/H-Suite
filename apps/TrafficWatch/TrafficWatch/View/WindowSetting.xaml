@@ -349,7 +349,7 @@
 <Button Content="Resume downloads" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="6"/>
  </WrapPanel>
  <CheckBox x:Name="Violet" Content="Violet glass • all apps" Click="PickGlass" Foreground="{DynamicResource WindowForeground}"/>
- <TextBlock x:Name="ResultLabel" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}" Text="Enable Local companion status in Dashboard Server to send commands."/>
+ <TextBlock x:Name="ResultLabel" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}" Text="Start the central server in H Suite to send commands."/>
  <TextBlock Margin="0,6" Foreground="{DynamicResource WindowForeground}" Text="Attributed IPv4 traffic this session • bytes"/>
  </StackPanel>
  <DataGrid x:Name="UsageTable" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"/>
@@ -383,7 +383,7 @@
                         <!-- فعال/غیرفعال کردن سرور -->
                         <Border Background="#2361CFC8" CornerRadius="14" Padding="14" BorderBrush="#66FFFFFF" BorderThickness="1" Margin="0,0,0,12">
                             <StackPanel>
-                                <CheckBox x:Name="ShareCompanionStatus" Content="Local companion status" Click="ToggleCompanionStatus" Foreground="{DynamicResource WindowForeground}"/>
+                                <CheckBox x:Name="ShareCompanionStatus" Content="Managed by H Suite" IsEnabled="False" Foreground="{DynamicResource WindowForeground}"/>
                                 <TextBlock Text="Music Player H · progress %   /   DownloadManagerH · list size   /   ToDoHWork2 · notebook count"
                                            TextWrapping="Wrap" Margin="0,6" Foreground="{DynamicResource WindowForeground}"/>
                                 <TextBlock x:Name="LiveCompanions" FontWeight="SemiBold" Foreground="{DynamicResource WindowForeground}"/>

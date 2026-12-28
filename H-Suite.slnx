@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="HSuite/H.Core/H.Core.csproj" />
+  <Project Path="HSuite/H.UI/H.UI.csproj" />
+  <Project Path="HSuite/Tests/Tests.csproj" />
+  <Project Path="apps/TrafficWatch/TrafficWatch/TrafficWatch.csproj" />
+  <Project Path="HSuite/Center/H.Center.csproj" />
+  <Project Path="apps/music-player-H/MusicPlayerH/MusicPlayerH.csproj" />
+  <Project Path="apps/DownloadManagerH/DownloadManagerH/DownloadManager/DownloadManager.csproj" />
+  <Project Path="apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj" />
+</Solution>

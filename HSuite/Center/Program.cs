@@ -18,6 +18,8 @@ public static class Program
         var app=new Application();
         H.UI.Glass.Install(true);
         var mode=args.Length==0?"home":args[0];
+        using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
+        H.Core.SuiteServer? hub=null;
         if(mode=="storage"){app.Run(new Storage());return;}
         if(mode is "drop" or "clipboard" or "gallery" or "remote"){app.Run(new LinkWindow(mode));return;}
         var panel=new StackPanel{Margin=new Thickness(25)};
@@ -94,6 +96,51 @@ public static class Program
             win.Closing+=(_,e)=>{try{Save();}catch(Exception x){e.Cancel=true;MessageBox.Show(x.Message);}};
         } else {
             Text("H Suite   /   مرکز برنامه‌ها",24);
+            var connection=Text("سرور محلی • خاموش",15);
+            var toggle=Add("راه‌اندازی سرور H Suite",()=>{});
+            var online=Text("",14);
+            async System.Threading.Tasks.Task Disconnect()
+            {
+                if(hub==null)return;
+                var old=hub;hub=null;
+                H.Core.Bus.SetEnabled(false);
+                await old.DisposeAsync();
+                connection.Text="سرور خاموش است";
+                toggle.Content="راه‌اندازی سرور H Suite";
+                online.Text="";
+            }
+            void Connect()
+            {
+                var next=new H.Core.SuiteServer();
+                next.Start();
+                hub=next;
+                H.Core.Bus.SetEnabled(true);
+                connection.Text="سرور فعال است • همین حساب ویندوز";
+                toggle.Content="توقف سرور و ارتباط برنامه‌ها";
+            }
+            toggle.Click+=async(_,_)=>{
+                toggle.IsEnabled=false;
+                try{if(hub==null)Connect();else await Disconnect();}
+                catch(Exception ex){connection.Text=ex.Message;}
+                finally{toggle.IsEnabled=true;}
+            };
+            var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
+            timer.Tick+=(_,_)=>{if(hub!=null)online.Text=hub.Summary();};
+            timer.Start();
+            win.Closed+=(_,_)=>{timer.Stop();if(hub!=null)Disconnect().GetAwaiter().GetResult();};
+            Text("با روشن کردن سرور، برنامه‌های همین حساب ویندوز می‌توانند وضعیت بفرستند و پخش یا صف دانلود را کنترل کنند.",13);
+            var controls=new WrapPanel();
+            panel.Children.Add(controls);
+            foreach(var code in Enum.GetValues<H.Core.ActionCode>()){
+                var action=new Button{Content=code.ToString(),Padding=new Thickness(9,5,9,5),Margin=new Thickness(3)};
+                action.Click+=async(_,_)=>{
+                    action.IsEnabled=false;
+                    try{connection.Text=await H.Core.Bus.Send(code)?"فرمان پذیرفته شد":"سرور یا برنامهٔ مقصد آماده نیست";}
+                    catch(Exception ex){connection.Text=ex.Message;}
+                    finally{action.IsEnabled=true;}
+                };
+                controls.Children.Add(action);
+            }
             Add("TrafficWatch   •   شبکه و کنترل",()=>Launch(@"Traffic\TrafficWatch.exe"));
             Add("Music Player H   •   موسیقی",()=>Launch(@"Player\MusicPlayerH.exe"));
             Add("DownloadManagerH   •   دانلود",()=>Launch(@"Downloads\DownloadManagerH.exe"));
@@ -112,7 +159,7 @@ public static class Program
                 try{
                     using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};
                     client.DefaultRequestHeaders.UserAgent.ParseAdd("HSuite/1.0");
-                    using var response=JsonDocument.Parse(await client.GetStringAsync("https://api.github.com/repos/hamerstandr/TrafficWatch/actions/workflows/h-suite.yml/runs?branch=master&event=push&status=success&per_page=1"));
+                    using var response=JsonDocument.Parse(await client.GetStringAsync("https://api.github.com/repos/hamerstandr/H-Suite/actions/workflows/h-suite.yml/runs?branch=main&event=push&status=success&per_page=1"));
                     long run=response.RootElement.GetProperty("workflow_runs")[0].GetProperty("id").GetInt64();
                     if(run<=long.Parse(File.ReadAllText(Path.Combine(root,"build.txt")))){status.Text="نسخه به‌روز است";return;}
                     if(MessageBox.Show("دریافت بسته از گیت‌هاب و نصب خودکار پس از بررسی امضا؟ ابتدا برنامه‌های مجموعه را ببندید.","H Suite",MessageBoxButton.YesNo)==MessageBoxResult.Yes){

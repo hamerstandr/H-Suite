@@ -27,10 +27,10 @@ namespace TrafficWatch
             H.UI.Glass.Attach(this,true);
             Violet.IsChecked=H.Core.Bus.Violet;
             UsageTable.ItemsSource=(System.Collections.IEnumerable)Usage.Snapshot();
-            ShareCompanionStatus.IsChecked = Services.PluginSystem.NamedPipePluginServer.Enabled;
+            ShareCompanionStatus.IsChecked = H.Core.Bus.Enabled;
             var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             refresh.Tick += (_,_)=> { if (UsageTable.IsVisible) UsageTable.ItemsSource=(System.Collections.IEnumerable)Usage.Snapshot(); };
-            refresh.Tick += (_, _) => LiveCompanions.Text = ((App)Application.Current).CompanionSummary;
+            refresh.Tick += (_, _) => { ShareCompanionStatus.IsChecked=H.Core.Bus.Enabled; LiveCompanions.Text = ((App)Application.Current).CompanionSummary; };
             Loaded += (_, _) => refresh.Start();
             Unloaded += (_, _) => refresh.Stop();
             _addonService = DashboardAddonService.Instance;
@@ -64,20 +64,6 @@ namespace TrafficWatch
             } catch(Exception ex) { ResultLabel.Text=ex.Message; }
             finally { button.IsEnabled=true; }
         }
-        private void ToggleCompanionStatus(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\TrafficWatch",
-                    "CompanionStatus", ShareCompanionStatus.IsChecked == true ? 1 : 0);
-            }
-            catch (Exception ex)
-            {
-                ShareCompanionStatus.IsChecked = Services.PluginSystem.NamedPipePluginServer.Enabled;
-                MessageBox.Show(ex.Message);
-            }
-        }
-
         private bool loadingSettings = true;
         private void LoadDashboardSettings()
         {

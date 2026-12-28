@@ -1,7 +1,7 @@
 [Setup]
 AppId=hamerstandr.HSuite
 AppName=H Suite
-AppVersion=1.1.{#Build}
+AppVersion=1.2.{#Build}
 DefaultDirName={localappdata}\Programs\H Suite
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

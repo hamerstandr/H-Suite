@@ -8,13 +8,18 @@ foreach(var dark in new[]{true,false})
   if(!H.UI.Glass.Surface(dark,violet).IsFrozen) throw new Exception("Brush not frozen");
 Console.WriteLine("512 command checks and four theme checks passed");
 if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted") {
-    using var registry=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\TrafficWatch");
-    var previous=registry.GetValue("CompanionStatus");
+    using var registry=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\HSuite");
+    var previous=registry.GetValue("Connect");
     try {
-        registry.SetValue("CompanionStatus",0);
+        registry.SetValue("Connect",0);
         if(await Bus.Send(ActionCode.Toggle)) throw new Exception("Opt-out failed");
-        registry.SetValue("CompanionStatus",1);
+        registry.SetValue("Connect",1);
         using var stop=new CancellationTokenSource(15000);
+        await using var hub=new SuiteServer();
+        hub.Start();
+        foreach(var name in new[]{"traffic","music-player","download-manager","todo","center","drop","focus","gallery","remote","clipboard","notes","storage"})
+            if(!await Bus.Report(name,1)||!hub.Summary().Contains(name))throw new Exception("Missing "+name);
+        if(await Bus.Report("music-player",101)||await Bus.Report("unknown",1))throw new Exception("Unexpected registration");
         var media=Bus.Listen(true,c=>c==ActionCode.Toggle,stop.Token);
         var queue=Bus.Listen(false,c=>c==ActionCode.ResumeQueue,stop.Token);
         if(!await Bus.Send(ActionCode.Toggle) || !await Bus.Send(ActionCode.ResumeQueue)) throw new Exception("Pipe round trip failed");
@@ -22,7 +27,7 @@ if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Environment.G
         await Task.WhenAll(media,queue);
         Console.WriteLine("Current-user command pipes and opt-out passed");
     }finally{
-        if(previous==null)registry.DeleteValue("CompanionStatus",false);
-        else registry.SetValue("CompanionStatus",previous);
+        if(previous==null)registry.DeleteValue("Connect",false);
+        else registry.SetValue("Connect",previous);
     }
 }

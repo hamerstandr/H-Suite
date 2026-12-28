@@ -8,7 +8,7 @@ using System.Windows.Threading;
 namespace CompanionStatus
 {
     // One bounded, acknowledged exchange per sample. Never queue stale work.
-    internal sealed class Publisher : IDisposable
+    public sealed class Publisher : IDisposable
     {
         private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         private readonly CancellationTokenSource stop = new CancellationTokenSource();
@@ -16,16 +16,9 @@ namespace CompanionStatus
         private readonly Action<bool>? changed;
         private readonly string id;
         private bool disposed;
-        internal static bool Enabled
-        {
-            get
-            {
-                try { return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\TrafficWatch", "CompanionStatus", 0) is int v && v == 1; }
-                catch { return false; }
-            }
-        }
+        public static bool Enabled => H.Core.Bus.Enabled;
 
-        internal Publisher(string id, Func<int> sample, Action<bool>? changed = null)
+        public Publisher(string id, Func<int> sample, Action<bool>? changed = null)
         {
             this.id = id;
             this.sample = sample;
@@ -49,27 +42,7 @@ namespace CompanionStatus
             try
             {
                 int value = sample();
-                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-                deadline.CancelAfter(1500);
-                var token = deadline.Token;
-                using var pipe = new NamedPipeClientStream(".", "TrafficWatchPluginPipe",
-                    PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
-                    System.Security.Principal.TokenImpersonationLevel.Identification);
-                await pipe.ConnectAsync(900, token);
-                var line = System.Text.Json.JsonSerializer.Serialize(new { method = "status", parameters = new { id, value } });
-                await pipe.WriteAsync(Encoding.UTF8.GetBytes(line + "\n").AsMemory(), token);
-                var reply = new byte[512];
-                int used = 0;
-                while (used < reply.Length)
-                {
-                    int n = await pipe.ReadAsync(reply.AsMemory(used), token);
-                    if (n == 0) break;
-                    used += n;
-                    if (reply[used - 1] != 10) continue;
-                    using var json = System.Text.Json.JsonDocument.Parse(reply.AsMemory(0, used));
-                    accepted = json.RootElement.GetProperty("success").GetBoolean();
-                    break;
-                }
+                accepted=await H.Core.Bus.Report(id,value,stop.Token);
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.GetType().Name); }
             if (disposed) return;

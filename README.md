@@ -1,2 +1,44 @@
-# H-Suite
-H Suite • Windows desktop apps, a central companion server and private mobile tools
+# H Suite
+
+مجموعهٔ نرم‌افزارهای ویندوز با یک مرکز مدیریت، سرور محلی و ابزارهای همراه موبایل.
+
+[دریافت نصب‌کننده از اجرای موفق ویندوز](https://github.com/hamerstandr/H-Suite/actions/workflows/h-suite.yml) · [نصب، امضا و راه‌اندازی HTTPS](HSuite/README.md)
+
+## شروع کار
+
+۱. از Start، برنامهٔ **H Suite** را باز و «راه‌اندازی سرور H Suite» را انتخاب کنید. سرور تنها برای حساب جاری ویندوز فعال است. این کار یک درگاه عمومی اینترنت باز نمی‌کند.
+
+۲. پخش‌کننده، دانلود منجر، دفتر کارها یا TrafficWatch را اجرا کنید. برنامه‌ها هر چند ثانیه وضعیت خود را ثبت می‌کنند. با گذشت ۱۶ ثانیه از آخرین گزارش، نام برنامه از فهرست فعال‌ها حذف می‌شود.
+
+۳. با دکمه‌های مرکز، پخش و صف دانلودهای قابل‌ادامه را کنترل کنید. **TrafficWatch نیز یک کلاینت است** و نیازی نیست برای ارتباط دیگر برنامه‌ها باز باشد. توقف سرور یا خروج از مرکز مسیر کنترل را می‌بندد. کار مستقل برنامه‌ها ادامه دارد.
+
+## پروژه‌های مرتبط
+
+| مخزن اصلی | کد داخل مجموعه | نقش |
+| --- | --- | --- |
+| [TrafficWatch](https://github.com/hamerstandr/TrafficWatch) | [سورس](apps/TrafficWatch/) | نمایش مصرف و ارسال فرمان از پنجرهٔ مانیتورینگ |
+| [music-player-H](https://github.com/hamerstandr/music-player-H) | [سورس](apps/music-player-H/) | پخش، گزارش درصد زمان و دریافت فرمان |
+| [DownloadManagerH](https://github.com/hamerstandr/DownloadManagerH) | [سورس](apps/DownloadManagerH/) | گزارش تعداد موارد و کنترل صف |
+| [ToDoHWork2](https://github.com/hamerstandr/ToDoHWork2) | [سورس](apps/ToDoHWork2/) | دفترها و گزارش تعداد دفترهای باز |
+
+پنجره‌های H.Focus، H.Notes، H.Storage، H.Drop، H.Clipboard، H.Gallery و H.Remote در [H.Center](HSuite/Center/) قرار دارند و باز بودن خود را به سرور اعلام می‌کنند. [H.Core](HSuite/H.Core/) مسئول ارتباط و [H.UI](HSuite/H.UI/) مسئول تم و گزارش وضعیت است.
+
+## مرزهای دسترسی
+
+سرور از Named Pipe محدود به حساب ویندوز استفاده می‌کند. فرایندهای دیگر با همان حساب می‌توانند پیام بفرستند. دادهٔ وضعیت فقط شناسه و یک عدد است. سرور مرکزی اجازهٔ اجرای دستور دلخواه یا دسترسی به فایل‌های رایانه نمی‌دهد.
+
+پخش فایل و ابزارهای جفت‌شده از سرویس‌های HTTPS جداگانه با مجوز و زمان انقضای خود استفاده می‌کنند. برای قطع انتقال فایل یا صدا پنجرهٔ اشتراک مربوطه را ببندید. H.Remote فرمان‌های خود را از سرور مرکزی عبور می‌دهد.
+
+## ساخت از یک مخزن
+
+```powershell
+git clone https://github.com/hamerstandr/H-Suite.git
+cd H-Suite
+dotnet build H-Suite.slnx -c Release
+./HSuite/Test.ps1
+dotnet run --project HSuite/Center -c Release
+```
+
+نیازمند ویندوز و .NET 10 SDK. برای دسترسی به میانبرها و اجرای همهٔ برنامه‌ها از مرکز، بستهٔ نصب‌شده را استفاده کنید. در اجرای مستقیم از سورس، برنامه‌های جدا را از پروژه‌های خودشان اجرا کنید. [گردش کار ویندوز](.github/workflows/h-suite.yml) فقط همین مخزن را دریافت می‌کند.
+
+[نسخهٔ اولیهٔ هر چهار درخت فایل](https://github.com/hamerstandr/H-Suite/tree/3c6a67069ac41dc6af26922e72c7b8ba4dd12dda/apps) پیش از ادغام کتابخانه‌ها در تاریخچه نگهداری شده است. این مخزن مستقل است و تغییرات دیگر مخزن‌ها به‌صورت خودکار وارد آن نمی‌شوند.

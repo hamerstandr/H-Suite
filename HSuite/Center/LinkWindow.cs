@@ -35,7 +35,7 @@ public sealed class LinkWindow:Window
         panel.Children.Add(new TextBlock{Text=Title,FontSize=30});
         panel.Children.Add(new TextBlock{Text="Private HTTPS address • 15 minutes\n"+(name switch{
             "drop"=>"Only selected files. Approve incoming files on this computer.",
-            "remote"=>"Enable Local companion status in TrafficWatch. The paired phone can control playback and resumable downloads.",
+            "remote"=>"Start the H Suite central server. The paired phone can control playback and resumable downloads.",
             "clipboard"=>"Confirm each text exchange on this computer.",
             _=>"Only selected photos. Recipients can save copies."
         }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});

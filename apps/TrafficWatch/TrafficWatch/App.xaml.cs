@@ -44,8 +44,8 @@ namespace TrafficWatch
         public static History _History ;
         private readonly System.Timers.Timer timer;
         private View.WelcomeWindow welcomeWindow;
-        private NamedPipePluginServer _pluginServer;
-        internal string CompanionSummary => _pluginServer?.Summary() ?? "TrafficWatch";
+        private CompanionStatus.Publisher? publisher;
+        internal string CompanionSummary {get;private set;} = "H Suite • offline";
         
         private void Application_Startup(object sender, StartupEventArgs e)
         {
@@ -68,9 +68,9 @@ namespace TrafficWatch
             // Initialize Dashboard Addon Service
             DashboardAddonService.Instance.Initialize();
             
-            // Start Named Pipe Plugin Server for Windows Service communication
-            _pluginServer = new NamedPipePluginServer();
-            _pluginServer.Start();
+            publisher = new CompanionStatus.Publisher("traffic",()=>1,
+                online=>CompanionSummary=online?"H Suite • online":"H Suite • offline");
+            Exit+=(_,_)=>publisher.Dispose();
             
             _Server = new Server();
             if (TrafficWatch.Properties.Settings.Default.WebServerEnabled)
@@ -141,7 +141,7 @@ namespace TrafficWatch
             await Dispatcher.InvokeAsync(new Action(() =>
             {
                 mainWindow.NewData(statistics);
-                mainWindow.ToolTip = _pluginServer?.Summary();
+                mainWindow.ToolTip = CompanionSummary;
                 
                 _History.Add(statistics, DateTime.Now);
                 if (index == 300)//5 minet
@@ -204,7 +204,7 @@ namespace TrafficWatch
             PopWindow.Me.RegisterAppBar(false);
             portProcessMap.UnRegisterCustomer(this);
             timer.Stop();
-            _pluginServer?.Stop();
+            
             _Server?.Abort();
             PopWindow.Me.Disposenotification();
             FreeMutex();

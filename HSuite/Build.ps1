@@ -1,17 +1,10 @@
 $ErrorActionPreference='Stop'
 $targets = [ordered]@{
-  Traffic='TrafficWatch/TrafficWatch.csproj'
+  Traffic='apps/TrafficWatch/TrafficWatch/TrafficWatch.csproj'
   Center='HSuite/Center/H.Center.csproj'
-  Player='companions/player/MusicPlayerH/MusicPlayerH.csproj'
-  Downloads='companions/downloads/DownloadManagerH/DownloadManager/DownloadManager.csproj'
-  Tasks='companions/tasks/ToDoHWork2/ToDoHWork2.csproj'
-}
-foreach ($repo in 'player','downloads','tasks') {
-  foreach ($file in 'H.Core/Bus.cs','H.UI/Glass.cs','H.Core/H.Core.csproj','H.UI/H.UI.csproj') {
-    $expected=(Get-Content "HSuite/$file" -Raw).Replace("`r","")
-    $actual=(Get-Content "companions/$repo/HSuite/$file" -Raw).Replace("`r","")
-    if ($expected -cne $actual) { throw "Different shared library in $repo ($file)" }
-  }
+  Player='apps/music-player-H/MusicPlayerH/MusicPlayerH.csproj'
+  Downloads='apps/DownloadManagerH/DownloadManagerH/DownloadManager/DownloadManager.csproj'
+  Tasks='apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj'
 }
 foreach ($entry in $targets.GetEnumerator()) {
   dotnet publish $entry.Value -c Release -r win-x64 --self-contained true -o "bundle/$($entry.Key)" -p:DebugType=None

@@ -14,7 +14,7 @@ internal static class Updater
 {
     internal static async Task Apply(HttpClient client,long run)
     {
-        const string repo="hamerstandr/TrafficWatch";
+        const string repo="hamerstandr/H-Suite";
         using var list=JsonDocument.Parse(await client.GetStringAsync($"https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts"));
         var entry=list.RootElement.GetProperty("artifacts").EnumerateArray().Single(x=>
             x.GetProperty("name").GetString()=="H-Suite-Windows-x64" && !x.GetProperty("expired").GetBoolean());
