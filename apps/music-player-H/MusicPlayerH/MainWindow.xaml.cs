@@ -10,6 +10,20 @@ namespace MusicPlayerH
         private VideoView? _videoView;
 
         public MainWindow() : this(false) { }
+        private bool offering;
+        internal async void OfferMedia(string path)
+        {
+            if(offering || !MediaHandoff.TryLocal(path,out var local)) return;
+            offering=true;
+            try
+            {
+                if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+                Activate();
+                if(MessageBox.Show(this, "فایل زیر به صف پخش افزوده شود؟\n"+local,"افزودن فایل محلی",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)
+                    await _viewModel.Import(new[]{local},false);
+            }
+            finally{offering=false;}
+        }
 
         // Layout-only instance avoids LibVLC, media playback, Bus listeners and user state.
         internal MainWindow(bool layoutOnly, bool isolated = false)
@@ -33,7 +47,7 @@ namespace MusicPlayerH
             H.UI.Glass.Attach(this,true);
             var life=new System.Threading.CancellationTokenSource();
             Closed+=(_,_)=>life.Cancel();
-            _ = Meter(life.Token);
+            if(!isolated) _ = Meter(life.Token);
             if (!isolated) _=H.Core.Bus.Listen(true,code=>{
                 if(_viewModel.Playlist.Count==0) return false;
                 switch(code){
@@ -99,7 +113,7 @@ namespace MusicPlayerH
                     await System.Threading.Tasks.Task.Delay(110,token);
                     var path=_viewModel.CurrentTrack?.FilePath;
                     var time=_viewModel.MediaPlayer.Time;
-                    if(!_viewModel.IsPlaying || path==null || time<0){
+                    if(!_viewModel.IsPlaying || path==null || time<0 || !new[]{".wav",".mp3"}.Contains(System.IO.Path.GetExtension(path),StringComparer.OrdinalIgnoreCase)){
                         Signal.Value=0;
                         if(reader!=null){reader.Dispose();reader=null;last=null;}
                         continue;

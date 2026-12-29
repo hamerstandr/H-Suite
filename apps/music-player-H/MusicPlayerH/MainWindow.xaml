@@ -127,7 +127,7 @@
                     <StackPanel x:Name="TrackInfo" Grid.Row="1" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource NowPlayingTitle}" FontSize="12" Foreground="{StaticResource UiMuted}" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding NowPlayingText,FallbackValue=هیچ آهنگی انتخاب نشده است}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource UiText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding NowPlayingText}" Margin="0,3"/>
-                        <TextBlock Text="{Binding CurrentTrack.Album,FallbackValue=—,TargetNullValue=—}" FontSize="11" Foreground="{StaticResource UiMuted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentTrack.Album}" />
+                        <TextBlock Text="{Binding PlaybackStatus,FallbackValue=—,TargetNullValue=—}" FontSize="11" Foreground="{StaticResource UiMuted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PlaybackStatus}" />
                         <ProgressBar Height="4" Minimum="0" Maximum="1" x:Name="Signal" Foreground="#60EADA" Background="#526D8A" BorderThickness="0" Margin="0,7,0,0" ToolTip="{DynamicResource SignalLabel}" AutomationProperties.Name="{DynamicResource SignalLabel}"/>
                     </StackPanel>
                 </Grid>
@@ -135,7 +135,7 @@
             <Border x:Name="PlaylistCard" Grid.Column="1" Style="{StaticResource LiquidCard}">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <DockPanel><Path Data="M2 4 H18 V7 H2 Z M2 11 H18 V14 H2 Z M2 18 H13 V21 H2 Z M19 15 L24 19 L19 23 Z" Fill="{DynamicResource PrimaryBrush}" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0" FlowDirection="LeftToRight"/><TextBlock Text="{DynamicResource PlaylistTitle}" Foreground="{StaticResource UiText}" FontSize="17" FontWeight="SemiBold"/></DockPanel>
+                    <DockPanel><Path Data="M2 4 H18 V7 H2 Z M2 11 H18 V14 H2 Z M2 18 H13 V21 H2 Z M19 15 L24 19 L19 23 Z" Fill="{DynamicResource PrimaryBrush}" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0" FlowDirection="LeftToRight"/><Button DockPanel.Dock="Right" Style="{StaticResource LiquidButton}" Command="{Binding CycleRepeatCommand}" Content="{Binding RepeatModeText,FallbackValue=Repeat}" AutomationProperties.Name="{Binding RepeatModeText}" Padding="4,2" MinHeight="24"/><TextBlock Text="{DynamicResource PlaylistTitle}" Foreground="{StaticResource UiText}" FontSize="17" FontWeight="SemiBold"/></DockPanel>
                     <WrapPanel x:Name="PlaylistToolbar" Grid.Row="1" Margin="0,6,0,5">
                         <Button Style="{StaticResource LiquidButton}" Command="{Binding AddFilesCommand}" Margin="0,0,4,4" AutomationProperties.Name="{DynamicResource AddFilesButton}" ToolTip="{DynamicResource AddFilesButton}">
                             <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource AddIcon}"/><TextBlock x:Name="AddFilesCaption" Text="{DynamicResource AddFilesButton}" Margin="5,0,0,0"/></StackPanel>

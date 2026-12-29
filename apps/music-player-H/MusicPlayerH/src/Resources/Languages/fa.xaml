@@ -61,4 +61,8 @@
     <sys:String x:Key="MediaFilter">فایل‌های رسانه‌ای</sys:String>
     <sys:String x:Key="AllFilesFilter">همهٔ فایل‌ها</sys:String>
     <sys:String x:Key="FolderAccessError">دسترسی به پوشه ممکن نیست. پوشهٔ دیگری انتخاب کنید.</sys:String>
+<sys:String x:Key="RepeatOff">بدون تکرار</sys:String>
+<sys:String x:Key="RepeatList">تکرار فهرست</sys:String>
+<sys:String x:Key="RepeatOne">تکرار آهنگ</sys:String>
+<sys:String x:Key="CannotPlay">فایل در دسترس نیست یا پخش آن ممکن نیست.</sys:String>
 </ResourceDictionary>
