@@ -108,16 +108,29 @@ internal static class Smoke
                 throw new Exception("Native certificate contract");
             bool yes=false;
             int confirmCount=0;
-            async Task NativePair(bool approved){
+            async Task NativePair(bool approved,bool nearby=false){
                 yes=approved;
                 var key=new string('A',48);
-                await using var nativeApp=LinkWindow.Create("dashboard",Array.Empty<string>(),key,IPAddress.Loopback,native,(_,_)=>Task.FromResult<string?>(null),()=>"synthetic",()=>{confirmCount++;return Task.FromResult(yes);});
+                await using var nativeApp=LinkWindow.Create("dashboard",Array.Empty<string>(),key,IPAddress.Loopback,native,(_,_)=>Task.FromResult<string?>(null),()=>"synthetic",()=>{confirmCount++;return Task.FromResult(yes);},
+                    confirmNearby:mark=>{
+                        var input=native.GetCertHashString(HashAlgorithmName.SHA256)+new string('B',48);
+                        var expected=Convert.ToHexString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(input)))[..12];
+                        if(mark.Replace("-","")!=expected)throw new Exception("Nearby mark");
+                        confirmCount++;
+                        return Task.FromResult(yes);
+                    });
                 await nativeApp.StartAsync();
                 try{
                     using var handler=new HttpClientHandler{UseCookies=true,CookieContainer=new CookieContainer(),AllowAutoRedirect=false,ServerCertificateCustomValidationCallback=(_,cert,_,errors)=>cert!=null && cert.GetCertHashString(HashAlgorithmName.SHA256)==native.GetCertHashString(HashAlgorithmName.SHA256) && (errors & ~(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors))==0};
                     using var http=new HttpClient(handler){BaseAddress=new Uri("https://127.0.0.1:17484")};
                     http.DefaultRequestHeaders.Add("X-HSuite","1");
-                    http.DefaultRequestHeaders.Add("X-Code",key);
+                    if(nearby){
+                        http.DefaultRequestHeaders.Add("X-HSuite-Nearby","invalid");
+                        using var invalid=await http.PostAsync("/pair",null);
+                        if((int)invalid.StatusCode!=401)throw new Exception("Invalid nearby request");
+                        http.DefaultRequestHeaders.Remove("X-HSuite-Nearby");
+                        http.DefaultRequestHeaders.Add("X-HSuite-Nearby",new string('B',48));
+                    }else http.DefaultRequestHeaders.Add("X-Code",key);
                     using var pair=await http.PostAsync("/pair",null);
                     if((int)pair.StatusCode!=(approved?200:403))throw new Exception("Desktop approval");
                     using var replay=await http.PostAsync("/pair",null);
@@ -130,7 +143,8 @@ internal static class Smoke
                 }finally{await nativeApp.StopAsync();}
             }
             await NativePair(false);await NativePair(true);
-            if(confirmCount!=2)throw new Exception("Native confirm count");
+            await NativePair(false,true);await NativePair(true,true);
+            if(confirmCount!=4)throw new Exception("Native confirm count");
             string? java=Environment.GetEnvironmentVariable("HSUITE_NATIVE_INTEROP_JAVA"), cp=Environment.GetEnvironmentVariable("HSUITE_NATIVE_INTEROP_CP");
             if(!string.IsNullOrEmpty(java) && !string.IsNullOrEmpty(cp)){
                 string synthetic=new string('A',48);

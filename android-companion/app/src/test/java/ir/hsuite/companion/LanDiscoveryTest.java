@@ -3,6 +3,15 @@ import org.junit.Test;
 import java.net.InetAddress;
 import static org.junit.Assert.*;
 public class LanDiscoveryTest {
+ @Test public void nearbyRequiresSourceAndCertificate() throws Exception{
+   InetAddress source=InetAddress.getByName("192.168.1.2");
+   String pin="A".repeat(64);
+   String reply="HSUITE_FOUND_2|192.168.1.2|17484|"+pin;
+   assertEquals(pin,LanDiscovery.parseHost(reply,source).pin);
+   assertNull(LanDiscovery.parseHost(reply+"0",source));
+   assertNull(LanDiscovery.parseHost(reply,InetAddress.getByName("192.168.1.3")));
+   assertEquals("9503-872A-559B",Pairing.comparison(pin,"B".repeat(48)));
+ }
  @Test public void manualAndQrShareValidation(){
    String pin="A".repeat(64),code="F".repeat(48);
    Pairing p=Pairing.parse(Pairing.manualPayload(" 192.168.1.2 ","17484",pin,code));

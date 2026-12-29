@@ -6,6 +6,14 @@ import org.json.*;
 final class Session {
  static final int LIMIT=268435456;
  final Pairing pairing;
+ private String nearbyNonce;
+ String comparison() throws java.security.GeneralSecurityException {
+   if(pairing.code!=null)return null;
+   byte[] bytes=new byte[24];
+   new java.security.SecureRandom().nextBytes(bytes);
+   nearbyNonce=Pairing.hex(bytes);
+   return Pairing.comparison(pairing.pin,nearbyNonce);
+ }
  private final java.util.function.LongSupplier elapsedNanos;
  private final long createdNanos;
  long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,elapsedNanos.getAsLong());}
@@ -22,7 +30,11 @@ final class Session {
    if(closed){c.disconnect();throw new IOException("Session closed");}
    try {
      if(cookie!=null)c.setRequestProperty("Cookie",cookie);
-     if(path.equals("/pair"))c.setRequestProperty("X-Code",pairing.code);
+     if(path.equals("/pair")){
+       if(pairing.code!=null)c.setRequestProperty("X-Code",pairing.code);
+       else if(nearbyNonce!=null)c.setRequestProperty("X-HSuite-Nearby",nearbyNonce);
+       else throw new IOException("Missing nearby confirmation");
+     }
      if(body!=null||upload!=null){
        c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("X-HSuite","1");
        long n=upload==null?body.length:length;if(n<0||n>LIMIT)throw new IOException("Invalid length");

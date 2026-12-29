@@ -11,12 +11,13 @@ using System.Threading.Tasks;
 
 namespace H.Center;
 
-/// <summary>Unauthenticated, opt-in discovery of an address only. HTTPS pairing remains mandatory.</summary>
+/// <summary>Opt-in discovery. Only the public certificate fingerprint is sent for nearby pairing.</summary>
 internal sealed class LanDiscovery : IAsyncDisposable
 {
     internal const int Port = 17485;
     internal const string Query = "HSUITE_DISCOVER_1";
     private static readonly byte[] QueryBytes = Encoding.ASCII.GetBytes(Query);
+    private static readonly byte[] NearbyQuery = Encoding.ASCII.GetBytes("HSUITE_DISCOVER_2");
     private readonly Socket socket;
     private readonly CancellationTokenSource life;
     private readonly Task worker;
@@ -60,11 +61,17 @@ internal sealed class LanDiscovery : IAsyncDisposable
         return scopes.Length == 1 ? scopes[0] : null;
     }
 
-    internal static byte[]? Reply(Scope scope, IPAddress from, IPAddress destination, int receivingInterface, ReadOnlySpan<byte> request)
-        => request.SequenceEqual(QueryBytes) && scope.Accepts(from, destination, receivingInterface)
-            ? Encoding.ASCII.GetBytes("HSUITE_FOUND_1|" + scope.Address + "|17484") : null;
+    internal static byte[]? Reply(Scope scope, IPAddress from, IPAddress destination, int receivingInterface, ReadOnlySpan<byte> request, string? fingerprint=null)
+    {
+        if (!scope.Accepts(from, destination, receivingInterface)) return null;
+        if (request.SequenceEqual(QueryBytes))
+            return Encoding.ASCII.GetBytes("HSUITE_FOUND_1|" + scope.Address + "|17484");
+        if (request.SequenceEqual(NearbyQuery) && fingerprint is {Length:64})
+            return Encoding.ASCII.GetBytes($"HSUITE_FOUND_2|{scope.Address}|17484|{fingerprint}");
+        return null;
+    }
 
-    // One small address-only response per sender per 750 ms, <= 8 per second globally.
+    // One response per sender per 750 ms, <= 8 per second globally.
     // Bounded peer cache prevents unbounded memory use if a malicious LAN peer floods.
     internal sealed class Rate
     {
@@ -85,7 +92,7 @@ internal sealed class LanDiscovery : IAsyncDisposable
         }
     }
 
-    internal static LanDiscovery? Start(IPAddress address, CancellationToken lifetime)
+    internal static LanDiscovery? Start(IPAddress address, CancellationToken lifetime, string fingerprint)
     {
         Scope? scope;
         try { scope = Find(address); }
@@ -103,20 +110,20 @@ internal sealed class LanDiscovery : IAsyncDisposable
             // Find rejects multi-IPv4 adapters to make this interface select only the advertised IP.
             listener.SetSocketOption(SocketOptionLevel.IP, (SocketOptionName)31, IPAddress.HostToNetworkOrder(scope.InterfaceIndex));
             listener.Bind(new IPEndPoint(IPAddress.Any, Port));
-            return new LanDiscovery(listener, scope, lifetime);
+            return new LanDiscovery(listener, scope, lifetime, fingerprint);
         }
         catch (SocketException) { listener?.Dispose(); return null; }
         catch (NotSupportedException) { listener?.Dispose(); return null; }
     }
 
-    private LanDiscovery(Socket listener, Scope scope, CancellationToken lifetime)
+    private LanDiscovery(Socket listener, Scope scope, CancellationToken lifetime, string fingerprint)
     {
         socket = listener;
         life = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-        worker = Listen(scope, life.Token);
+        worker = Listen(scope, life.Token, fingerprint);
     }
 
-    private async Task Listen(Scope scope, CancellationToken token)
+    private async Task Listen(Scope scope, CancellationToken token, string fingerprint)
     {
         byte[] buffer = new byte[128];
         var rate = new Rate();
@@ -136,7 +143,7 @@ internal sealed class LanDiscovery : IAsyncDisposable
                     packet.RemoteEndPoint is not IPEndPoint remote || remote.Port == 0)
                     continue;
                 var reply = Reply(scope, remote.Address, packet.PacketInformation.Address,
-                    packet.PacketInformation.Interface, buffer.AsSpan(0, packet.ReceivedBytes));
+                    packet.PacketInformation.Interface, buffer.AsSpan(0, packet.ReceivedBytes), fingerprint);
                 if (reply == null || !rate.Allow(remote.Address, clock.ElapsedMilliseconds))
                     continue;
                 try { await socket.SendToAsync(reply.AsMemory(), SocketFlags.None, remote, token).ConfigureAwait(false); }

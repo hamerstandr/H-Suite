@@ -210,7 +210,7 @@ public final class MainActivity extends Activity {
    LinearLayout c=card(body,surface);
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
-   iconButton(c,"یافتن خودکار رایانه","wifi",true,this::discover);
+   iconButton(c,"یافتن رایانه‌های نزدیک","wifi",true,this::discover);
 
    LinearLayout extra=vertical();c.addView(extra,new LinearLayout.LayoutParams(-1,-2));
    Button show=button(extra,codeOpen?"بستن گزینه‌های پیشرفته ▲":"گزینه‌های پیشرفتهٔ اتصال ▼",false,()->{});
@@ -230,8 +230,8 @@ public final class MainActivity extends Activity {
    Button guideBtn=button(guide,helpOpen?"بستن راهنمای اتصال ▲":"راهنمای اتصال ▼",false,()->{});
    LinearLayout instructions=vertical();guide.addView(instructions,new LinearLayout.LayoutParams(-1,-2));
    text(instructions,"۱. گوشی و رایانه روی یک Wi-Fi مورد اعتماد باشند.",13,muted,false);gap(instructions,5);
-   text(instructions,"۲. در H Center ابزار دلخواه و جفت‌سازی امن را باز کن. سپس QR را اسکن یا نشانی و کدهای امنیتی را وارد کن.",13,muted,false);gap(instructions,5);
-   text(instructions,"۳. هویت رایانه را روی گوشی و درخواست اتصال را روی رایانه تأیید کن. اتصال فقط برای همین نشست است.",13,muted,false);
+   text(instructions,"۲. در H Center ابزار دلخواه و جفت‌سازی امن را باز کن. سپس در گوشی رایانهٔ نزدیک را انتخاب کن.",13,muted,false);gap(instructions,5);
+   text(instructions,"۳. فقط اگر نشان روی گوشی و رایانه یکی است، اتصال را در رایانه تأیید کن. اتصال فقط برای همین نشست است.",13,muted,false);
    instructions.setVisibility(helpOpen?View.VISIBLE:View.GONE);
    guideBtn.setOnClickListener(v->{if(busy)return;helpOpen=!helpOpen;instructions.setVisibility(helpOpen?View.VISIBLE:View.GONE);guideBtn.setText(helpOpen?"بستن راهنمای اتصال ▲":"راهنمای اتصال ▼");});
    LinearLayout tools=card(body,surface);
@@ -275,23 +275,70 @@ public final class MainActivity extends Activity {
  private void discover(){
    final int id=epoch;
    run("در حال یافتن H Suite","فقط شبکهٔ محلی؛ اطلاعات حساب یا فایل منتقل نمی‌شود.",false,()->{
-     java.util.List<String> hosts=LanDiscovery.find();
+     java.util.List<LanDiscovery.Host> hosts=LanDiscovery.find();
      ui(()->{if(epoch!=id)return;
        if(hosts.isEmpty()){state("رایانه پیدا نشد","جفت‌سازی را در H Center فعال کنید. در صورت محدودیت شبکه، از QR یا ورود دستی استفاده کنید.",true,false);return;}
-       state("رایانه پیدا شد","رایانه را انتخاب کن و QR همان رایانه را اسکن کن.",false,false);
-       String[] labels=hosts.toArray(new String[0]);
-       dialog().setTitle("رایانهٔ موردنظر برای اسکن QR")
-           .setItems(labels,(d,which)->scan(labels[which]))
-           .setNegativeButton("لغو",null).show();
+       state("رایانه پیدا شد","روی رایانهٔ موردنظر بزن و نشان اتصال را تطبیق بده.",false,false);
+       LinearLayout list=vertical();
+       list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+       list.setPadding(dp(16),dp(8),dp(16),dp(8));
+       ScrollView scroll=new ScrollView(this);
+       scroll.addView(list);
+       AlertDialog devices=dialog().setTitle("رایانه‌های نزدیک").setView(scroll)
+           .setNegativeButton("لغو",null).create();
+       for(LanDiscovery.Host host:hosts){
+         String action=host.pin==null?"اسکن QR":"اتصال";
+         Button device=compact(action+"  •  "+host.ip,false);
+         icon(device,"desktop",false);
+         list.addView(device,new LinearLayout.LayoutParams(-1,-2));
+         gap(list,8);
+         device.setOnClickListener(v->{
+           if(busy||epoch!=id)return;
+           devices.dismiss();
+           if(host.pin==null)scan(host.ip);
+           else connect(Pairing.nearby(host.ip,host.pin));
+         });
+       }
+       devices.show();
+
      });
    });
  }
  private void startPair(){
    final Pairing p;try{p=Pairing.parse(qr.getText().toString());}catch(Exception e){state("کد جفت‌سازی نامعتبر است","کد کامل HSUITE1 را از QR رایانه وارد کنید.",true,false);return;}
-   dialog().setTitle("گام ۲ از ۳ | تأیید رایانه").setMessage("نشانی رایانه: "+p.ip+" . فقط در صورت مطابقت با H Center ادامه بده. سپس درخواست را روی رایانه نیز تأیید کن.").setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->{
-     wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);qr.setText("");Session next=new Session(p,android.os.SystemClock::elapsedRealtimeNanos);pendingSession=next;final int id=epoch;
-     run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{JSONObject info=next.pair(()->ui(()->{if(epoch==id)state("منتظر تأیید رایانه","در صورت نمایش درخواست، آن را در رایانه تأیید کنید.",false,true);}));ui(()->{if(epoch==id){session=next;pendingSession=null;try{tools(info);}catch(RuntimeException e){reportStartup(e);compatibility=true;home();state("اتصال پایان یافت","رابط سازگار فعال شد. برای اتصال مجدد QR تازه بسازید.",true,false);}}});});
-   }).show();
+   dialog().setTitle("گام ۲ از ۳ | تأیید رایانه")
+       .setMessage("نشانی رایانه: "+p.ip+" . فقط در صورت مطابقت با H Center ادامه بده.")
+       .setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->connect(p)).show();
+ }
+ private void connect(Pairing p){
+   if(busy)return;
+   wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");
+   ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);
+   qr.setText("");
+   Session next=new Session(p,android.os.SystemClock::elapsedRealtimeNanos);
+   pendingSession=next;
+   final int id=epoch;
+   pendingScroll.fullScroll(View.FOCUS_UP);
+   run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{
+     String mark=next.comparison();
+     JSONObject info=next.pair(()->ui(()->{
+       if(epoch!=id)return;
+       if(mark==null)state("منتظر تأیید رایانه","درخواست را در رایانه تأیید کن.",false,true);
+       else state("\u200e"+mark,"فقط اگر همین نشان روی رایانه است، آنجا اتصال را تأیید کن.",false,true);
+     }));
+     ui(()->{
+       if(epoch!=id)return;
+       session=next;
+       pendingSession=null;
+       try{tools(info);}
+       catch(RuntimeException e){
+         reportStartup(e);
+         compatibility=true;
+         home();
+         state("اتصال پایان یافت","رابط سازگار فعال شد. نشست تازه‌ای در رایانه بساز.",true,false);
+       }
+     });
+   });
  }
  private void tools(JSONObject info){
    connectedInfo=info;

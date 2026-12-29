@@ -216,7 +216,7 @@ public sealed class LinkWindow:Window
         var key=Token();
         var generation=++transferGeneration;
         var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,sharedAudio,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,
-            dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
+            confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
@@ -225,7 +225,7 @@ public sealed class LinkWindow:Window
             nativeCode.Text=qrPayload;nativeCode.Visibility=Visibility.Visible;
             manualDetails.Text="IP: "+ip+"\nپورت: 17484\nSHA-256: "+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"\nکد: "+key;
             manualDetails.Visibility=Visibility.Visible;
-            discovery=LanDiscovery.Start(ip,life.Token);
+            discovery=LanDiscovery.Start(ip,life.Token,cert!.GetCertHashString(HashAlgorithmName.SHA256));
         }
         using var data=QRCodeGenerator.GenerateQrCode(qrPayload,QRCodeGenerator.ECCLevel.M);
         using var image=new PngByteQRCode(data);
@@ -234,7 +234,7 @@ public sealed class LinkWindow:Window
         bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();
         qr.Source=bitmap;
         start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
-        status.Text=native?"با دوربین گوشی QR را اسکن و متن HSUITE1 را در برنامهٔ اندروید وارد کنید. برای جفت‌سازی از همین رایانه تأیید می‌گیریم.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
+        status.Text=native?"در گوشی «یافتن رایانه‌های نزدیک» را بزنید و این رایانه را انتخاب کنید. فقط اگر نشان دو دستگاه یکسان است، اتصال را تأیید کنید.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
         if(native)status.Text+=discovery!=null?"\nنشانی این رایانه در اسکن خودکار قابل شناسایی است.":"\nاسکن خودکار در این شبکه در دسترس نیست؛ از QR یا ورود دستی استفاده کنید.";
         if(sharedAudio!=null)status.Text+="\nآهنگ انتخاب‌شده برای گوشی: "+sharedAudio.Name;
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
@@ -260,6 +260,12 @@ public sealed class LinkWindow:Window
         using var generated=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
         byte[] pfx=generated.Export(X509ContentType.Pfx);
         try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
+    }
+    async Task<bool> ConfirmNearby(string mark){
+        await StopDiscovery();
+        return await Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&
+            MessageBox.Show(this,$"نشان اتصال گوشی\n\u200e{mark}\nفقط اگر همین نشان روی گوشی شماست، اتصال را تأیید کنید.",
+                Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
     }
     async Task<bool> ConfirmNativePair(){
         // Single-use protocol: stop advertising as soon as a valid pairing code reaches us.
@@ -339,7 +345,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,Task<bool>>? confirmNearby=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -377,8 +383,21 @@ public sealed class LinkWindow:Window
             audio=audioEnabled,audioName=audioEnabled?audio!.Name:null,filesEnabled,downloadsEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
         app.MapGet("/session",SessionInfo);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
-            if(ctx.Request.Headers["X-Code"]!=key || Interlocked.Exchange(ref paired,1)!=0)return Results.Unauthorized();
-            if(confirmPair!=null && (!await confirmPair() || ctx.RequestAborted.IsCancellationRequested))return Results.StatusCode(403);
+            var headers=ctx.Request.Headers;
+            string? mark=null;
+            if(headers.ContainsKey("X-HSuite-Nearby")){
+                var nonce=headers["X-HSuite-Nearby"].ToString();
+                if(confirmNearby==null || confirmPair==null || cert==null || headers.ContainsKey("X-Code") ||
+                    nonce.Length!=48 || !nonce.All(char.IsAsciiHexDigitUpper))return Results.Unauthorized();
+                var pin=cert.GetCertHashString(HashAlgorithmName.SHA256);
+                var hash=SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(pin+nonce));
+                mark=Convert.ToHexString(hash.AsSpan(0,6)).Insert(8,"-").Insert(4,"-");
+            }else if(headers["X-Code"]!=key)return Results.Unauthorized();
+            // Reserve the one-shot invitation while the desktop owner compares both screens.
+            if(Interlocked.CompareExchange(ref paired,-1,0)!=0)return Results.Unauthorized();
+            bool accepted=mark!=null ? await confirmNearby!(mark) : confirmPair==null || await confirmPair();
+            if(!accepted || ctx.RequestAborted.IsCancellationRequested)return Results.StatusCode(403);
+            Volatile.Write(ref paired,1);
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
             return SessionInfo();
         });

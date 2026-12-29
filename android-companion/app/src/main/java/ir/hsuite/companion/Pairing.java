@@ -7,6 +7,15 @@ import javax.net.ssl.*;
 final class Pairing {
  final String ip, pin, code;
  private Pairing(String ip,String pin,String code){this.ip=ip;this.pin=pin;this.code=code;}
+ static Pairing nearby(String ip,String pin){
+   if(!privateIp(ip)||!pin.matches("[0-9A-F]{64}"))throw new IllegalArgumentException("Invalid host");
+   return new Pairing(ip,pin,null);
+ }
+ static String comparison(String pin,String nonce) throws GeneralSecurityException {
+   byte[] input=(pin+nonce).getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+   String digest=hex(MessageDigest.getInstance("SHA-256").digest(input));
+   return digest.substring(0,4)+"-"+digest.substring(4,8)+"-"+digest.substring(8,12);
+ }
  static Pairing parse(String text) {
    String[] p=text.trim().split("\\|",-1);
    if(p.length!=5 || !p[0].equals("HSUITE1") || !p[2].equals("17484") ||
