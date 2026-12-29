@@ -1,4 +1,4 @@
-<Window x:Class="TrafficWatch.View.WelcomeWindow"
+<Window Icon="pack://application:,,,/TrafficWatch;component/Assets/traffic.ico" x:Class="TrafficWatch.View.WelcomeWindow"
          xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
