@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
  private void startPair(){
    final Pairing p;try{p=Pairing.parse(qr.getText().toString());}catch(Exception e){state("کد جفت‌سازی نامعتبر است","کد کامل HSUITE1 را از QR رایانه وارد کنید.",true,false);return;}
    dialog().setTitle("گام ۲ از ۳ | تأیید رایانه").setMessage("نشانی رایانه: "+p.ip+" . فقط در صورت مطابقت با H Center ادامه بده. سپس درخواست را روی رایانه نیز تأیید کن.").setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->{
-     wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);qr.setText("");Session next=new Session(p);pendingSession=next;final int id=epoch;
+     wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);qr.setText("");Session next=new Session(p,android.os.SystemClock::elapsedRealtimeNanos);pendingSession=next;final int id=epoch;
      run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{JSONObject info=next.pair(()->ui(()->{if(epoch==id)state("منتظر تأیید رایانه","در صورت نمایش درخواست، آن را در رایانه تأیید کنید.",false,true);}));ui(()->{if(epoch==id){session=next;pendingSession=null;try{tools(info);}catch(RuntimeException e){reportStartup(e);compatibility=true;home();state("اتصال پایان یافت","رابط سازگار فعال شد. برای اتصال مجدد QR تازه بسازید.",true,false);}}});});
    }).show();
  }

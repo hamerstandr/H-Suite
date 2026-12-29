@@ -6,12 +6,14 @@ import org.json.*;
 final class Session {
  static final int LIMIT=268435456;
  final Pairing pairing;
- private final long createdNanos=System.nanoTime();
- long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,System.nanoTime());}
+ private final java.util.function.LongSupplier elapsedNanos;
+ private final long createdNanos;
+ long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,elapsedNanos.getAsLong());}
  void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
  private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
- Session(Pairing p){pairing=p;}
+ Session(Pairing p){this(p,System::nanoTime);}
+ Session(Pairing p,java.util.function.LongSupplier clock){pairing=p;elapsedNanos=clock;createdNanos=clock.getAsLong();}
  void close(){closed=true;cookie=null;HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
  private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length)throws Exception{return request(path,body,upload,length,null);}
  private HttpsURLConnection request(String path,byte[] body,InputStream upload,long length,Runnable awaiting)throws Exception{return request(path,body,upload,length,awaiting,null,null);}

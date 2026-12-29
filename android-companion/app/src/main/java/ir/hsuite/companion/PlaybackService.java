@@ -89,6 +89,8 @@ public final class PlaybackService extends Service {
             if(request!=null)return START_NOT_STICKY;
             request=active;
             try{
+                if(Build.VERSION.SDK_INT>=29)startForeground(ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                else startForeground(ID,notification());
                 if(request!=null){
                     media=new MediaSession(this,"HSuiteMusic");
                     media.setSessionActivity(openApp());
@@ -96,14 +98,14 @@ public final class PlaybackService extends Service {
                         @Override public void onPlay(){playPlayback();}
                         @Override public void onPause(){pausePlayback();}
                         @Override public void onStop(){finish("stopped");}
+                        @Override public void onCustomAction(String action,Bundle extras){if(STOP.equals(action))finish("stopped");}
                     },main);
                     media.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,request.title)
                         .putString(MediaMetadata.METADATA_KEY_ARTIST,"H Suite").build());
                     media.setActive(true);publishState();
                 }
-                if(Build.VERSION.SDK_INT>=29)startForeground(ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-                else startForeground(ID,notification());
                 if(request==null){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}
+                getSystemService(NotificationManager.class).notify(ID,notification());
                 long remaining=request.session.remainingAudioMillis();
                 if(remaining<=0){finish("expired");return START_NOT_STICKY;}
                 main.postDelayed(deadline,remaining);
@@ -133,6 +135,7 @@ public final class PlaybackService extends Service {
         if(media==null||request==null)return;
         int state=switch(request.state){case "playing"->PlaybackState.STATE_PLAYING;case "paused"->PlaybackState.STATE_PAUSED;default->PlaybackState.STATE_BUFFERING;};
         media.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP)
+            .addCustomAction(new PlaybackState.CustomAction.Builder(STOP,"توقف",android.R.drawable.ic_menu_close_clear_cancel).build())
             .setState(state,PlaybackState.PLAYBACK_POSITION_UNKNOWN,state==PlaybackState.STATE_PLAYING?1f:0f).build());
     }
     private void update(String state){
