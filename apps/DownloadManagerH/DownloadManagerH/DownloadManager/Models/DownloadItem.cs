@@ -48,6 +48,8 @@ namespace DownloadManagerH.Models
         private bool _canResume = true;
         public bool CanResume { get => _canResume; set { _canResume = value; OnPropertyChanged(); } }
         public Guid TransferId { get; set; }
+        // Video section uses a restricted direct-file transfer, separate from ordinary downloads.
+        public bool AuthorizedDirectVideo { get; set; }
         public string? Validator { get; set; }
         internal bool ValidatorInvalid { get; set; }
         public int ParallelParts = 1;

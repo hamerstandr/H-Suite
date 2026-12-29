@@ -277,6 +277,20 @@ namespace DownloadManagerH.Windows
             }
         }
 
+        private void btnVideo_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VideoDownloadDialog(manager.GetGroups(), Settings.DefaultDownloadPath,
+                Settings.ParallelParts, BrowserBridgeActive) { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.Item is not DownloadItem item) return;
+            AddDownloadWithGroupSync(item);
+            RefreshList();
+            if (dialog.ShouldStartDownload)
+            {
+                _ = manager.StartDownloadAsync(item);
+                new DownloadDetailsWindow(item).Show();
+            }
+        }
+
         private void DgDownloads_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             if (dgDownloads.SelectedItem is DownloadItem item)
