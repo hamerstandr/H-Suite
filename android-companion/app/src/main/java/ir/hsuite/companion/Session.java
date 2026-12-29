@@ -7,8 +7,10 @@ final class Session {
  static final int LIMIT=268435456;
  final Pairing pairing;
  private String nearbyNonce;
- String comparison() throws java.security.GeneralSecurityException {
+ private boolean shareDeviceIdentity;
+ String comparison(boolean shareIdentity) throws java.security.GeneralSecurityException {
    if(pairing.code!=null)return null;
+   shareDeviceIdentity=shareIdentity;
    byte[] bytes=new byte[24];
    new java.security.SecureRandom().nextBytes(bytes);
    nearbyNonce=Pairing.hex(bytes);
@@ -32,7 +34,10 @@ final class Session {
      if(cookie!=null)c.setRequestProperty("Cookie",cookie);
      if(path.equals("/pair")){
        if(pairing.code!=null)c.setRequestProperty("X-Code",pairing.code);
-       else if(nearbyNonce!=null)c.setRequestProperty("X-HSuite-Nearby",nearbyNonce);
+       else if(nearbyNonce!=null){
+         c.setRequestProperty("X-HSuite-Nearby",nearbyNonce);
+         if(shareDeviceIdentity)DeviceIdentity.prove(pairing.pin,nearbyNonce).addHeaders(c);
+       }
        else throw new IOException("Missing nearby confirmation");
      }
      if(body!=null||upload!=null){

@@ -106,16 +106,20 @@ internal static class Smoke
                native.NotAfter.ToUniversalTime()-native.NotBefore.ToUniversalTime()>TimeSpan.FromMinutes(17) ||
                native.Extensions.OfType<X509EnhancedKeyUsageExtension>().Single().EnhancedKeyUsages.Cast<Oid>().All(o=>o.Value!="1.3.6.1.5.5.7.3.1"))
                 throw new Exception("Native certificate contract");
+            using var phone=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var deviceKey=phone.ExportSubjectPublicKeyInfo();
+            string deviceIdExpected=Convert.ToHexString(SHA256.HashData(deviceKey));
             bool yes=false;
             int confirmCount=0;
             async Task NativePair(bool approved,bool nearby=false){
                 yes=approved;
                 var key=new string('A',48);
                 await using var nativeApp=LinkWindow.Create("dashboard",Array.Empty<string>(),key,IPAddress.Loopback,native,(_,_)=>Task.FromResult<string?>(null),()=>"synthetic",()=>{confirmCount++;return Task.FromResult(yes);},
-                    confirmNearby:mark=>{
+                    confirmNearby:(mark,deviceId,_)=>{
                         var input=native.GetCertHashString(HashAlgorithmName.SHA256)+new string('B',48);
                         var expected=Convert.ToHexString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(input)))[..12];
                         if(mark.Replace("-","")!=expected)throw new Exception("Nearby mark");
+                        if(deviceId!=deviceIdExpected)throw new Exception("Nearby device ID");
                         confirmCount++;
                         return Task.FromResult(yes);
                     });
@@ -129,7 +133,17 @@ internal static class Smoke
                         using var invalid=await http.PostAsync("/pair",null);
                         if((int)invalid.StatusCode!=401)throw new Exception("Invalid nearby request");
                         http.DefaultRequestHeaders.Remove("X-HSuite-Nearby");
-                        http.DefaultRequestHeaders.Add("X-HSuite-Nearby",new string('B',48));
+                        string challenge=new string('B',48);
+                        http.DefaultRequestHeaders.Add("X-HSuite-Nearby",challenge);
+                        http.DefaultRequestHeaders.Add("X-HSuite-Device",Convert.ToBase64String(deviceKey));
+                        http.DefaultRequestHeaders.Add("X-HSuite-Device-Proof","AA==");
+                        using var invalidProof=await http.PostAsync("/pair",null);
+                        if((int)invalidProof.StatusCode!=401)throw new Exception("Invalid device proof accepted");
+                        http.DefaultRequestHeaders.Remove("X-HSuite-Device-Proof");
+                        string pin=native.GetCertHashString(HashAlgorithmName.SHA256);
+                        byte[] message=System.Text.Encoding.ASCII.GetBytes($"HSuite device v1|{pin}|{challenge}");
+                        http.DefaultRequestHeaders.Add("X-HSuite-Device-Proof",Convert.ToBase64String(
+                            phone.SignData(message,HashAlgorithmName.SHA256,DSASignatureFormat.Rfc3279DerSequence)));
                     }else http.DefaultRequestHeaders.Add("X-Code",key);
                     using var pair=await http.PostAsync("/pair",null);
                     if((int)pair.StatusCode!=(approved?200:403))throw new Exception("Desktop approval");

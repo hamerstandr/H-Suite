@@ -211,6 +211,15 @@ public final class MainActivity extends Activity {
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
    iconButton(c,"یافتن رایانه‌های نزدیک","wifi",true,this::discover);
+   CheckBox rememberDevice=new CheckBox(this);
+   rememberDevice.setText("اجازهٔ ثبت این گوشی به‌عنوان دستگاه مورد اعتماد");
+   rememberDevice.setTextColor(ink);
+   rememberDevice.setMinHeight(dp(48));
+   rememberDevice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("shareDeviceIdentity",false));
+   rememberDevice.setOnCheckedChangeListener((button,enabled)->
+       getPreferences(MODE_PRIVATE).edit().putBoolean("shareDeviceIdentity",enabled).apply());
+   c.addView(rememberDevice,new LinearLayout.LayoutParams(-1,-2));
+   actions.add(rememberDevice);
 
    LinearLayout extra=vertical();c.addView(extra,new LinearLayout.LayoutParams(-1,-2));
    Button show=button(extra,codeOpen?"بستن گزینه‌های پیشرفته ▲":"گزینه‌های پیشرفتهٔ اتصال ▼",false,()->{});
@@ -319,8 +328,9 @@ public final class MainActivity extends Activity {
    pendingSession=next;
    final int id=epoch;
    pendingScroll.fullScroll(View.FOCUS_UP);
+   boolean shareIdentity=getPreferences(MODE_PRIVATE).getBoolean("shareDeviceIdentity",false);
    run("بررسی ارتباط امن","در حال ارتباط با رایانه و بررسی گواهی…",true,()->{
-     String mark=next.comparison();
+     String mark=next.comparison(shareIdentity);
      JSONObject info=next.pair(()->ui(()->{
        if(epoch!=id)return;
        if(mark==null)state("منتظر تأیید رایانه","درخواست را در رایانه تأیید کن.",false,true);

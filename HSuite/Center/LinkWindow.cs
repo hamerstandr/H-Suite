@@ -127,6 +127,9 @@ public sealed class LinkWindow:Window
         panel.Children.Add(Step("مرحله ۱ • شبکهٔ مطمئن و نشانی رایانه"));
         panel.Children.Add(url);
         panel.Children.Add(Step("مرحله ۲ • انتخاب روش اتصال"));
+        var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
+        manageTrust.Click+=(_,_)=>ManageTrustedPhones();
+        panel.Children.Add(manageTrust);
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
@@ -261,11 +264,86 @@ public sealed class LinkWindow:Window
         byte[] pfx=generated.Export(X509ContentType.Pfx);
         try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
     }
-    async Task<bool> ConfirmNearby(string mark){
+    void ManageTrustedPhones(){
+        var dialog=new Window{
+            Owner=this,Title="گوشی‌های مورد اعتماد",Width=420,Height=300,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner
+        };
+        CenterChrome.Window(dialog,"remote");
+        var content=new StackPanel{Margin=new Thickness(16)};
+        void Refresh(){
+            content.Children.Clear();
+            var phones=TrustedPhones.List();
+            if(phones.Length==0)content.Children.Add(new TextBlock{Text="گوشی مورد اعتمادی ثبت نشده است."});
+            foreach(var id in phones){
+                var remove=new Button{Content="حذف اعتماد به گوشی  "+id[..16]};
+                remove.Click+=(_,_)=>{
+                    if(MessageBox.Show(dialog,"اعتماد به این گوشی حذف شود؟",Title,
+                            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                    TrustedPhones.Forget(id);
+                    Refresh();
+                };
+                content.Children.Add(remove);
+            }
+        }
+        Refresh();
+        dialog.Content=CenterChrome.Card(new ScrollViewer{Content=content});
+        dialog.ShowDialog();
+    }
+
+    async Task<bool> ConfirmNearby(string mark, string? deviceId, CancellationToken disconnected){
         await StopDiscovery();
-        return await Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&
-            MessageBox.Show(this,$"نشان اتصال گوشی\n\u200e{mark}\nفقط اگر همین نشان روی گوشی شماست، اتصال را تأیید کنید.",
-                Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
+        return await Dispatcher.InvokeAsync(()=>{
+            if(server==null || life.IsCancellationRequested || disconnected.IsCancellationRequested)return false;
+            if(deviceId==null)
+                return MessageBox.Show(this,$"نشان اتصال گوشی\n\u200e{mark}\nفقط اگر همین نشان روی گوشی شماست، اتصال را تأیید کنید.",
+                    Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+
+            bool trusted=TrustedPhones.Contains(deviceId);
+            var prompt=new Window{
+                Owner=this,Title="درخواست اتصال اندروید",SizeToContent=SizeToContent.Height,Width=420,
+                WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize
+            };
+            CenterChrome.Window(prompt,"remote");
+            var content=new StackPanel{Margin=new Thickness(16)};
+            content.Children.Add(new TextBlock{
+                Text=trusted?"گوشی مورد اعتماد":"گوشی جدید",FontWeight=FontWeights.SemiBold
+            });
+            content.Children.Add(new TextBlock{
+                Text="شناسهٔ گوشی  "+deviceId[..16],TextWrapping=TextWrapping.Wrap
+            });
+            content.Children.Add(new TextBlock{
+                Text="فقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",
+                TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,4)
+            });
+            content.Children.Add(new TextBlock{
+                Text=mark,FontSize=26,FlowDirection=FlowDirection.LeftToRight,
+                TextAlignment=TextAlignment.Center,Margin=new Thickness(0,4,0,12)
+            });
+            var remember=new CheckBox{
+                Content="این گوشی را به‌عنوان دستگاه مورد اعتماد ثبت کن",
+                Foreground=CenterChrome.Text,Visibility=trusted?Visibility.Collapsed:Visibility.Visible,
+                Margin=new Thickness(0,0,0,12)
+            };
+            content.Children.Add(remember);
+            var approve=new Button{Content="تأیید اتصال"};
+            approve.Click+=(_,_)=>prompt.DialogResult=true;
+            content.Children.Add(approve);
+            content.Children.Add(new Button{Content="رد درخواست",IsCancel=true});
+            prompt.Content=CenterChrome.Card(content);
+            using var registration=disconnected.Register(() => prompt.Dispatcher.BeginInvoke(new Action(()=>{
+                if(prompt.IsVisible)prompt.Close();
+            })));
+            if(disconnected.IsCancellationRequested || prompt.ShowDialog()!=true ||
+                disconnected.IsCancellationRequested || server==null || life.IsCancellationRequested)return false;
+            if(remember.IsChecked==true){
+                try{TrustedPhones.Remember(deviceId);}
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){
+                    MessageBox.Show(this,"شناسهٔ گوشی ذخیره نشد. تأیید این نشست برقرار است.",Title);
+                }
+            }
+            return true;
+        }).Task;
     }
     async Task<bool> ConfirmNativePair(){
         // Single-use protocol: stop advertising as soon as a valid pairing code reaches us.
@@ -345,7 +423,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,Task<bool>>? confirmNearby=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -385,17 +463,23 @@ public sealed class LinkWindow:Window
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
             string? mark=null;
+            string? deviceId=null;
             if(headers.ContainsKey("X-HSuite-Nearby")){
                 var nonce=headers["X-HSuite-Nearby"].ToString();
                 if(confirmNearby==null || confirmPair==null || cert==null || headers.ContainsKey("X-Code") ||
                     nonce.Length!=48 || !nonce.All(char.IsAsciiHexDigitUpper))return Results.Unauthorized();
                 var pin=cert.GetCertHashString(HashAlgorithmName.SHA256);
+                if(headers.ContainsKey("X-HSuite-Device") || headers.ContainsKey("X-HSuite-Device-Proof")){
+                    deviceId=TrustedPhones.VerifiedId(headers["X-HSuite-Device"].ToString(),
+                        headers["X-HSuite-Device-Proof"].ToString(),pin,nonce);
+                    if(deviceId==null)return Results.Unauthorized();
+                }
                 var hash=SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(pin+nonce));
                 mark=Convert.ToHexString(hash.AsSpan(0,6)).Insert(8,"-").Insert(4,"-");
             }else if(headers["X-Code"]!=key)return Results.Unauthorized();
             // Reserve the one-shot invitation while the desktop owner compares both screens.
             if(Interlocked.CompareExchange(ref paired,-1,0)!=0)return Results.Unauthorized();
-            bool accepted=mark!=null ? await confirmNearby!(mark) : confirmPair==null || await confirmPair();
+            bool accepted=mark!=null ? await confirmNearby!(mark,deviceId,ctx.RequestAborted) : confirmPair==null || await confirmPair();
             if(!accepted || ctx.RequestAborted.IsCancellationRequested)return Results.StatusCode(403);
             Volatile.Write(ref paired,1);
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
