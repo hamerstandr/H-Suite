@@ -61,4 +61,8 @@
     <sys:String x:Key="MediaFilter">Media files</sys:String>
     <sys:String x:Key="AllFilesFilter">All files</sys:String>
     <sys:String x:Key="FolderAccessError">Unable to access this folder. Choose another folder.</sys:String>
+<sys:String x:Key="RepeatOff">No repeat</sys:String>
+<sys:String x:Key="RepeatList">Repeat queue</sys:String>
+<sys:String x:Key="RepeatOne">Repeat track</sys:String>
+<sys:String x:Key="CannotPlay">File unavailable or cannot be played.</sys:String>
 </ResourceDictionary>

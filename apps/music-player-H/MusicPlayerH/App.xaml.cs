@@ -58,8 +58,54 @@ namespace MusicPlayerH
             }
         }
 
-        private void OnStart(object sender, StartupEventArgs e)
+        private async Task TestCodecs(string folder,string reportPath)
         {
+            MainWindow? window=null;
+            try
+            {
+                window=new MainWindow(false,true);
+                MainWindow=window; window.ShowInTaskbar=false;window.Opacity=0;window.Show();
+                var vm=(Services.MainViewModel)window.DataContext;
+                vm.Volume=0;vm.RepeatMode=0;
+                var files=Directory.GetFiles(folder).Where(MediaHandoff.IsMedia).OrderBy(x=>x).ToArray();
+                if(files.Length<5)throw new InvalidOperationException("Insufficient fixtures");
+                await vm.Import(files,false);
+                if(vm.Playlist.Count!=files.Length || vm.IsPlaying)throw new InvalidOperationException("Explicit queue import");
+                await vm.Import(files,false);
+                if(vm.Playlist.Count!=files.Length)throw new InvalidOperationException("Duplicate queue");
+                if(MediaHandoff.TryLocal(@"\\server\share\test.mp3",out _) || MediaHandoff.TryLocal("https://example.test/a.mp3",out _) || MediaHandoff.TryLocal("relative.mp3",out _))throw new InvalidOperationException("Disallowed paths");
+                using(var report=new StreamWriter(reportPath))
+                {
+                    report.WriteLine("PASS input validation, explicit queue, no autoplay, deduplication");
+                    foreach(var track in vm.Playlist)
+                    {
+                        vm.PlayTrackCommand.Execute(track);
+                        bool played=false;
+                        for(var i=0;i<60;i++)
+                        {
+                            if(vm.IsPlaying && vm.MediaPlayer.Time>200 && vm.MediaPlayer.Length>500){played=true;break;}
+                            await Task.Delay(100);
+                        }
+                        if(!played)throw new InvalidOperationException("Decode failed: "+track.FileName+" "+vm.PlaybackStatus);
+                        report.WriteLine("PASS "+track.FileName+" time="+vm.MediaPlayer.Time+" length="+vm.MediaPlayer.Length);report.Flush();
+                        vm.StopCommand.Execute(null);await Task.Delay(250);
+                    }
+                    vm.EqualizerBands[0]=3;vm.ApplyEqualizer();
+                    var studio=new Studio(vm){Owner=window,Icon=window.Icon};studio.Show();studio.UpdateLayout();studio.Close();
+                    if(vm.EqualizerBands[0]!=3)throw new InvalidOperationException("Equalizer model lost");
+                    report.WriteLine("PASS shared equalizer state; Studio opens");
+                }
+                await Task.Delay(500);window.Close();
+            }
+            catch(Exception e){File.AppendAllText(reportPath,e.ToString());window?.Close();Shutdown(1);}
+        }
+
+        private async void OnStart(object sender, StartupEventArgs e)
+        {
+            if(e.Args.Length==3 && e.Args[0]=="--test-codecs")
+            {
+                _=TestCodecs(e.Args[1],e.Args[2]);return;
+            }
             if (e.Args.Length == 3 && e.Args[0] == "--test-playback")
             {
                 _ = TestPlayback(e.Args[1], e.Args[2]);
@@ -126,7 +172,19 @@ namespace MusicPlayerH
                 }
                 return;
             }
-            MainWindow = new MainWindow();
+            string? request = null;
+            if(e.Args.Length==2 && e.Args[0]=="--open-media")
+            {
+                if(!MediaHandoff.TryLocal(e.Args[1],out var local)){Shutdown(1);return;}
+                if(await MediaHandoff.SendAsync(local)){Shutdown(0);return;}
+                request=local;
+            }
+            var player=new MainWindow();
+            MainWindow=player;
+            var handoffLife=new CancellationTokenSource();
+            player.Closed+=(_,_)=>handoffLife.Cancel();
+            _=MediaHandoff.ListenAsync(player.OfferMedia,handoffLife.Token);
+            if(request!=null)player.Loaded+=(_,_)=>player.OfferMedia(request);
             MainWindow.Show();
         }
     }

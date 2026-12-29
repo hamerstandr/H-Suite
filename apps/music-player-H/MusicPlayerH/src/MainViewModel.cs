@@ -35,6 +35,26 @@ namespace MusicPlayerH.Services
         [ObservableProperty]
         private bool _isPlaying;
         private bool _allowAutoAdvance;
+        [ObservableProperty] private int _repeatMode = 1;
+        [ObservableProperty] private string _playbackStatus = "";
+        public string RepeatModeText => GetLocalizedString(RepeatMode switch {0=>"RepeatOff",1=>"RepeatList",_=>"RepeatOne"});
+        partial void OnRepeatModeChanged(int value) => OnPropertyChanged(nameof(RepeatModeText));
+        [RelayCommand] private void CycleRepeat() => RepeatMode=(RepeatMode+1)%3;
+        private void AdvanceAtEnd()
+        {
+            if(CurrentTrack==null || Playlist.Count==0)return;
+            if(RepeatMode==2){PlayTrack(CurrentTrack);return;}
+            if(RepeatMode==0 && Playlist.IndexOf(CurrentTrack)==Playlist.Count-1){Stop();return;}
+            PlayNext();
+        }
+        private Equalizer? _equalizer;
+        internal float[] EqualizerBands { get; } = new float[10];
+        internal void ApplyEqualizer()
+        {
+            var eq = _equalizer ??= new Equalizer();
+            for(uint i=0;i<EqualizerBands.Length;i++)eq.SetAmp(EqualizerBands[i],i);
+            _mediaPlayer.SetEqualizer(eq);
+        }
 
         [ObservableProperty]
         private double _position;
@@ -75,7 +95,7 @@ namespace MusicPlayerH.Services
         partial void OnCurrentTrackChanged(MediaTrack? value)
         {
             var ext = Path.GetExtension(value?.FilePath ?? "").ToLowerInvariant();
-            IsVideoTrack = ext is ".mp4" or ".avi" or ".mkv" or ".mov" or ".wmv" or ".flv" or ".webm";
+            IsVideoTrack = MediaHandoff.VideoExtensions.Contains(ext);
         }
 
         // Expose MediaPlayer for VideoView
@@ -98,12 +118,14 @@ namespace MusicPlayerH.Services
             EventHandler<EventArgs> playing = (_, _) => Post(() => { if (_allowAutoAdvance) IsPlaying = true; });
             EventHandler<EventArgs> paused = (_, _) => Post(() => IsPlaying = false);
             EventHandler<EventArgs> stopped = (_, _) => Post(() => IsPlaying = false);
-            EventHandler<EventArgs> ended = (_, _) => Post(() => { if (_allowAutoAdvance && CurrentTrack != null) PlayNext(); });
+            EventHandler<EventArgs> ended = (_, _) => Post(() => { if (_allowAutoAdvance && CurrentTrack != null) AdvanceAtEnd(); });
             EventHandler<MediaPlayerLengthChangedEventArgs> length = (_, e) =>
             {
                 double seconds = e.Length / 1000.0;
                 Post(() => { if (CurrentTrack != null) { Duration = seconds; TotalTime = FormatTime(seconds); } });
             };
+            EventHandler<EventArgs> failed = (_, _) => Post(() => { _allowAutoAdvance=false; IsPlaying=false; PlaybackStatus=GetLocalizedString("CannotPlay"); });
+            _mediaPlayer.EncounteredError += failed;
             _mediaPlayer.Playing += playing;
             _mediaPlayer.Paused += paused;
             _mediaPlayer.Stopped += stopped;
@@ -111,6 +133,7 @@ namespace MusicPlayerH.Services
             _mediaPlayer.LengthChanged += length;
             _detachMediaEvents = () =>
             {
+                _mediaPlayer.EncounteredError -= failed;
                 _mediaPlayer.Playing -= playing;
                 _mediaPlayer.Paused -= paused;
                 _mediaPlayer.Stopped -= stopped;
@@ -157,7 +180,7 @@ namespace MusicPlayerH.Services
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Title = GetLocalizedString("SelectFilesTitle"), Filter = GetLocalizedString("MediaFilter") + "|*.mp3;*.wav;*.flac;*.aac;*.ogg;*.wma;*.mp4;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm|" + GetLocalizedString("AllFilesFilter") + "|*.*",
+                Title = GetLocalizedString("SelectFilesTitle"), Filter = GetLocalizedString("MediaFilter") + "|" + MediaHandoff.Filter + "|" + GetLocalizedString("AllFilesFilter") + "|*.*",
                 Multiselect = true
             };
             if (dialog.ShowDialog() == true) await Import(dialog.FileNames);
@@ -181,7 +204,7 @@ namespace MusicPlayerH.Services
             }
         }
 
-        private async Task Import(string[] files)
+        internal async Task Import(string[] files, bool autoplay=true)
         {
             if (_disposed) return;
             var known = new System.Collections.Generic.HashSet<string>(
@@ -190,25 +213,19 @@ namespace MusicPlayerH.Services
             foreach (var file in files)
             {
                 if (_disposed) return;
-                if (!known.Add(file)) continue;
+                if (!MediaHandoff.TryLocal(file,out var local) || !known.Add(local)) continue;
                 Playlist.Add(new MediaTrack
                 {
-                    FilePath = file, FileName = Path.GetFileName(file),
-                    Title = Path.GetFileNameWithoutExtension(file),
+                    FilePath = local, FileName = Path.GetFileName(local),
+                    Title = Path.GetFileNameWithoutExtension(local),
                     Artist = "—", Album = GetLocalizedString("UnknownAlbum"), Duration = "—"
                 });
                 if (++added % 64 == 0) await Dispatcher.Yield(DispatcherPriority.Background);
             }
-            if (!_disposed && CurrentTrack == null && Playlist.Count > 0) PlayTrack(Playlist[0]);
+            if (autoplay && !_disposed && CurrentTrack == null && Playlist.Count > 0) PlayTrack(Playlist[0]);
         }
 
-        private bool IsMediaFile(string path)
-        {
-            var extensions = new[] { ".mp3", ".wav", ".flac", ".aac", ".ogg", ".wma", 
-                                    ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm" };
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            return extensions.Contains(ext);
-        }
+        private bool IsMediaFile(string path) => MediaHandoff.IsMedia(path);
 
         [RelayCommand]
         private void PlayTrack(MediaTrack? track)
@@ -219,8 +236,10 @@ namespace MusicPlayerH.Services
             CurrentTrack = track;
             NowPlayingText = $"{track.Title} - {track.Artist}";
 
-            using var media = new Media(_libVLC, track.FilePath, FromType.FromPath);
-            _mediaPlayer.Play(media);
+            PlaybackStatus="";
+            if(!MediaHandoff.TryLocal(track.FilePath,out var validated)){Stop();PlaybackStatus=GetLocalizedString("CannotPlay");return;}
+            using var media = new Media(_libVLC, validated, FromType.FromPath);
+            if(!_mediaPlayer.Play(media)){_allowAutoAdvance=false;IsPlaying=false;PlaybackStatus=GetLocalizedString("CannotPlay");}
         }
 
         [RelayCommand]
@@ -301,13 +320,13 @@ namespace MusicPlayerH.Services
 
         partial void OnPositionChanged(double value)
         {
-            if (_syncing || _disposed || !_mediaPlayer.IsPlaying) return;
+            if (_syncing || _disposed || CurrentTrack==null || !_mediaPlayer.IsSeekable) return;
             _mediaPlayer.Position = (float)(value / 100.0);
         }
 
         partial void OnCurrentLanguageDisplayChanged(string value)
         {
-            // Update UI texts when language changes
+            OnPropertyChanged(nameof(RepeatModeText));
             UpdateUiTexts();
         }
 
@@ -378,6 +397,7 @@ namespace MusicPlayerH.Services
             _detachMediaEvents = null;
             _mediaPlayer.Stop();
             _mediaPlayer.Dispose();
+            _equalizer?.Dispose();
             _libVLC.Dispose();
         }
     }
