@@ -2,7 +2,40 @@
 
 مجموعهٔ نرم‌افزارهای ویندوز با یک مرکز مدیریت، سرور محلی و ابزارهای همراه موبایل.
 
-[دریافت نصب‌کننده از اجرای موفق ویندوز](https://github.com/hamerstandr/H-Suite/actions/workflows/h-suite.yml) · [نصب، امضا و راه‌اندازی HTTPS](HSuite/README.md)
+[نسخه‌ها و دریافت سورس](https://github.com/hamerstandr/H-Suite/releases) · [بسته‌های توسعه‌دهنده](https://github.com/users/hamerstandr/packages?repo_name=H-Suite) · [آزمون‌ها و ساخت ویندوز](https://github.com/hamerstandr/H-Suite/actions/workflows/h-suite.yml)
+
+## دانلود و نصب
+
+**نسخهٔ ۱.۲.۱۰، پیش‌انتشار سورس برای ویندوز ۱۰/۱۱ x64** است (توضیحات: [v1.2.10](docs/releases/v1.2.10.md)). نصب‌کنندهٔ عمومی با امضای مورد اعتماد هنوز منتشر نشده است. بستهٔ محلی QA و خروجی‌های CI آزمایشی‌اند و جایگزین انتشار عمومی نیستند.
+
+### دریافت نسخهٔ آزموده‌شده برای توسعه
+
+1. به [Releases](https://github.com/hamerstandr/H-Suite/releases) بروید و نسخهٔ `v1.2.10` را انتخاب کنید. از Assets، گزینهٔ Source code (zip) را بگیرید؛ یا از Git استفاده کنید.
+2. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) را از Microsoft نصب کنید. برای پایش شبکه در TrafficWatch، [Npcap رسمی](https://npcap.com/#download) لازم است؛ فقط با تأیید خودتان نصب کنید.
+3. فایل ZIP را استخراج کنید. در PowerShell داخل پوشه اجرا کنید:
+
+```powershell
+dotnet build H-Suite.slnx -c Release
+./HSuite/Test.ps1
+dotnet run --project HSuite/Center -c Release
+```
+
+برای ساخت از Git: `git clone --branch v1.2.10 https://github.com/hamerstandr/H-Suite.git` و سپس همان مراحل. در اجرای سورس، برنامه‌های جانبی را می‌توانید جداگانه از پروژهٔ خود اجرا کنید.
+
+### نصب نسخهٔ عمومی، هنگامی که فایل نصب امضاشده منتشر شد
+
+از همان صفحهٔ Releases فایل `H-Suite-Setup.exe` و هش منتشرشدهٔ `SHA256.txt` را دریافت کنید. پیش از اجرا، هش و اعتبار امضای فایل را در PowerShell بررسی کنید:
+
+```powershell
+Get-FileHash .\H-Suite-Setup.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\H-Suite-Setup.exe | Select-Object Status,StatusMessage
+```
+
+هش باید با هش رسمی همان نسخه برابر و وضعیت امضا `Valid` باشد. اگر فایل معتبر نیست یا Windows دربارهٔ ناشر هشدار می‌دهد، نصب را متوقف کنید. گواهی آزمایشی را به Trusted Root اضافه نکنید و هشدار امنیتی را دور نزنید. پس از تأیید، برنامه‌های H Suite را ببندید و ویزارد نصب را اجرا کنید. سپس از Start → H Suite وارد مرکز شوید. نصب‌کنندهٔ کامل در صورت همراه‌داشتن APK امضاشده، امکان دریافت برنامهٔ همراه Android از مرکز را دارد. برای جفت‌سازی امن گوشی [راهنمای راه‌اندازی](HSuite/README.md) را بخوانید.
+
+### GitHub Packages (برای توسعه‌دهندگان، نه نصب‌کنندهٔ ویندوز)
+
+بسته‌های NuGet `hamerstandr.HSuite.Core` و `hamerstandr.HSuite.UI` با نسخهٔ `1.2.10` برای `.NET 10` روی ویندوز آماده شده‌اند. وضعیت واقعی انتشار را در [Packages](https://github.com/users/hamerstandr/packages?repo_name=H-Suite) بررسی کنید؛ انتشار و سطح دسترسی به مجوز GitHub وابسته است. پس از نمایش بسته و مجاز بودن حساب، منبع NuGet `https://nuget.pkg.github.com/hamerstandr/index.json` را طبق [راهنمای رسمی GitHub](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry) اضافه کنید. توکن را در سورس، README یا فایل عمومی ذخیره نکنید. این دو کتابخانه جایگزین فایل Setup نیستند.
 
 ## شروع کار
 
