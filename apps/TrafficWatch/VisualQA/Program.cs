@@ -32,6 +32,18 @@ static class Program
     var bmp=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
     bmp.Render(border);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
     using var file=File.Create(Path.Combine(args[0],target.Item1+"-"+size.Width+".png"));encoder.Save(file);
+    if(target.Item1=="monitor")
+    {
+     var chart=(TrafficWatch.Control.ChartTraffic)monitor.FindName("Chart1");
+     var canvas=(Canvas)chart.FindName("PART_ChartCanvas");
+     if(canvas.Children.Count!=2) throw new Exception("Expected two traffic lines");
+     var receive=(System.Windows.Shapes.Path)canvas.Children[0];
+     var send=(System.Windows.Shapes.Path)canvas.Children[1];
+     if(send.StrokeDashArray.Count==0 || receive.StrokeDashArray.Count!=0) throw new Exception("Traffic line patterns differ incorrectly");
+     if(!SystemParameters.HighContrast &&
+       (((SolidColorBrush)receive.Stroke).Color!=Color.FromRgb(108,235,221) ||
+        ((SolidColorBrush)send.Stroke).Color!=Color.FromRgb(255,158,158))) throw new Exception("Traffic palette mapping incorrect");
+    }
     Console.WriteLine("PASS "+target.Item1+" "+size);
     border.Child=null;
    }
