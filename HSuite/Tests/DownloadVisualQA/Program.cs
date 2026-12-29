@@ -15,7 +15,7 @@ internal static class Program
  static readonly string LongName = "فایل-آموزشی-طولانی-برای-آزمون-نمایش-کامل-نام-در-پنجره-مدیر-دانلود-2026-example-large-file.zip";
  static readonly (string path,int width,int height)[] Views = {
   ("Windows/MainWindow.xaml",760,480),("Windows/SettingsWindow.xaml",530,460),("Windows/Dialog/InputDialog.xaml",490,460),("Windows/Dialog/BulkAddDialog.xaml",580,480),("Windows/Dialog/CompletDialog.xaml",550,400),
-  ("Windows/DownloadDetailsWindow.xaml",580,460),("Windows/GroupManagerWindow.xaml",720,520),("Windows/ResourceTestWindow.xaml",580,460),("Windows/LogViewerWindow.xaml",650,540),
+  ("Windows/Dialog/FileIntegrityDialog.xaml",520,460),("Windows/DownloadDetailsWindow.xaml",580,460),("Windows/GroupManagerWindow.xaml",720,520),("Windows/ResourceTestWindow.xaml",580,460),("Windows/LogViewerWindow.xaml",650,540),
   ("Windows/AboutWindow.xaml",420,350),("Windows/Dialog/CustomInputBox.xaml",390,300),("Windows/Dialog/CustomMessageBox.xaml",430,300),("Windows/Dialog/FileConflictDialog.xaml",460,280),("Controls/ColorDialogWindow.xaml",380,550)
  };
  [STAThread] static int Main(string[] args)
@@ -62,8 +62,50 @@ internal static class Program
     catch(Exception e){Console.Error.WriteLine($"FAIL {theme} {name}: {e}");failed++;}
    }
   }
+  try { VerifyCompiledIntegrityDialog(args[1]); Console.WriteLine("PASS compiled integrity dialog: match, mismatch, invalid reference and no-reference checks via real click handlers"); }
+  catch(Exception e){Console.Error.WriteLine("FAIL compiled integrity dialog: "+e);failed++;}
   Console.WriteLine($"RESULT {passed} visual states passed, {failed} windows failed");
   app.Shutdown();return failed==0?0:1;
+ }
+ static void VerifyCompiledIntegrityDialog(string output)
+ {
+  var path=Path.Combine(output,"integrity-click-fixture.bin");
+  var payload="synthetic exact-byte test"u8.ToArray();
+  File.WriteAllBytes(path,payload);
+  string reference=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload));
+  var item=new DownloadItem{Status=DownloadStatus.Completed,FileName=Path.GetFileName(path),SavePath=Path.GetDirectoryName(Path.GetFullPath(path))!,ExpectedSha256=reference};
+  var dialog=new DownloadManagerH.Windows.Dialog.FileIntegrityDialog(item);
+  var field=(TextBox)dialog.FindName("txtReference");var calculated=(TextBox)dialog.FindName("txtActual");
+  var result=(TextBlock)dialog.FindName("txtResult");var button=(Button)dialog.FindName("btnCalculate");var copy=(Button)dialog.FindName("btnCopy");
+  void ClickAndWait()
+  {
+   var previous=System.Threading.SynchronizationContext.Current;
+   System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+   try
+   {
+    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    if(button.IsEnabled)return;
+    var watch=System.Diagnostics.Stopwatch.StartNew();
+    var frame=new DispatcherFrame();
+    var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(20)};
+    timer.Tick+=(_,_)=>{if(button.IsEnabled||watch.Elapsed>TimeSpan.FromSeconds(8)){timer.Stop();frame.Continue=false;}};
+    timer.Start();Dispatcher.PushFrame(frame);timer.Stop();
+    if(!button.IsEnabled)throw new Exception("Hash dialog click timed out.");
+   }
+   finally{System.Threading.SynchronizationContext.SetSynchronizationContext(previous);}
+  }
+  ClickAndWait();
+  if(calculated.Text!=reference||!copy.IsEnabled||!result.Text.StartsWith("مطابق است"))throw new Exception("Match click failed.");
+  field.Text=new string('0',64);
+  if(calculated.Text!=""||copy.IsEnabled)throw new Exception("Reference edit retained stale result.");
+  ClickAndWait();
+  if(calculated.Text!=reference||!result.Text.StartsWith("عدم تطابق"))throw new Exception("Mismatch click failed.");
+  field.Text="wrong";ClickAndWait();
+  if(calculated.Text!=""||!result.Text.Contains("۶۴"))throw new Exception("Invalid reference click failed.");
+  field.Text="";ClickAndWait();
+  if(calculated.Text!=reference||!result.Text.Contains("مقایسه نشده")||!File.ReadAllBytes(path).SequenceEqual(payload))throw new Exception("Unverified hash or original bytes changed.");
+  var root=(FrameworkElement)dialog.Content;Layout(root,520,460);Render(root,Path.Combine(output,"Compiled-integrity-dialog.png"),504,418);
+  dialog.Close();
  }
  static void Layout(FrameworkElement root,int w,int h)
  {
@@ -98,6 +140,7 @@ internal static class Program
   void Show(string id){if(w.FindName(id) is FrameworkElement e)e.Visibility=Visibility.Visible;}
   var demo=new DownloadItem{FileName=LongName,Status=DownloadStatus.Downloading,Group="آزمایشی"};
   if(name=="MainWindow")Items("dgDownloads",new object[]{demo});
+  if(name=="FileIntegrityDialog"){Text("txtTarget",LongName);Text("txtReference",new string('A',64));Text("txtActual",new string('B',64));Text("txtResult","عدم تطابق: از فایل استفاده نکنید تا مرجع و فایل را بررسی کنید.");}
   if(name=="SettingsWindow"){Text("txtDefaultPath",@"C:\Downloads\Sample");if(w.FindName("cmbLanguage") is ComboBox language)language.SelectedIndex=0;}
   if(name=="InputDialog"){Text("txtUrl","https://example.test/fixture.zip");Text("txtFileName",LongName);Text("txtSavePath",@"C:\Downloads\Sample");if(w.FindName("cmbGroup") is ComboBox group){group.ItemsSource=new[]{"پیش‌فرض","آزمایشی"};group.SelectedIndex=1;}}
   if(name=="BulkAddDialog"){Items("dgLinks",new object[]{new LinkFixture{IsSelected=true,Url="https://example.test/fixture.zip",FileType="zip"}});Text("txtSavePath",@"C:\Downloads");if(w.FindName("cmbGroup") is ComboBox group){group.ItemsSource=new[]{"پیش‌فرض","آزمایشی"};group.SelectedIndex=1;}}

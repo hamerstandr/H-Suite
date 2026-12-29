@@ -553,6 +553,7 @@ namespace DownloadManagerH.Models
                                     FileName = dialog.FileName,
                                     SavePath = dialog.SavePath,
                                     Group = dialog.Group, ScheduledTime = dialog.ScheduledTime,
+                                    ExpectedSha256 = dialog.ExpectedSha256,
                                     Status = DownloadStatus.Pending,
                                     Speed = "-",
                                     Headers = linkData.Headers,

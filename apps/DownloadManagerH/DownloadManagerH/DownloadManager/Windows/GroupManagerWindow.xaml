@@ -86,8 +86,7 @@
                         </StackPanel>
                         <!-- زمان‌بندی -->
                         <WrapPanel Margin="0,0,0,10">
-                            <RadioButton x:Name="rbNoSchedule" Foreground="{DynamicResource DmText}" Content="بدون زمان‌بندی" GroupName="ScheduleType" Margin="0,0,10,0"/>
-                            <RadioButton x:Name="rbStartup" Foreground="{DynamicResource DmText}" Content="شروع با برنامه" GroupName="ScheduleType" Margin="0,0,10,0"/>
+                            <RadioButton x:Name="rbNoSchedule" Foreground="{DynamicResource DmText}" Content="بدون زمان‌بندی" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked"/>
                             <RadioButton x:Name="rbScheduleTime" Foreground="{DynamicResource DmText}" ToolTip="تعیین زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
@@ -134,6 +133,13 @@
                             <TextBlock Text="ساعت شروع:" VerticalAlignment="Center" Margin="10,0,0,0"/>
                             <TextBox x:Name="txtDateTimeTime" Width="80" Margin="10,0" ToolTip="فرمت: HH:mm"/>
                         </StackPanel>
+                        <Border Background="{DynamicResource DmGlassCanvas}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="زمان‌بندی واقعی صف" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/>
+                                <TextBlock Text="در نوبت بعدی انتخاب‌شده، فقط فایل‌های منتظر و بدون زمان‌بندی فعلی شروع می‌شوند؛ برنامه باید باز باشد. تعداد همزمان از تب صف تعیین می‌شود." Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,8"/>
+
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border></ScrollViewer>
             </TabItem>
@@ -157,7 +163,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="5">
-                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" Margin="0,6"/><WrapPanel>
+                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" Margin="0,6"/><TextBlock Text="{Binding StatusFa}" Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/><WrapPanel>
                                     <Button ToolTip="بالا بردن اولویت" AutomationProperties.Name="بالا بردن اولویت" MinWidth="100" MinHeight="38" Margin="5,0,0,0" Click="BtnUpPriority_Click" Style="{StaticResource DmSecondaryButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Image Width="14" Height="14" Source="{StaticResource DmUpIcon}"/>
@@ -184,7 +190,9 @@
             </TabItem>
         </TabControl>
         <!-- دکمه‌های پایین صفحه -->
-        <WrapPanel Grid.ColumnSpan="2" Grid.Row="1" HorizontalAlignment="Right" Margin="0,10,0,0">
+        <StackPanel Grid.ColumnSpan="2" Grid.Row="1" Margin="0,6,0,0">
+        <TextBlock x:Name="txtScheduleOutcome" Text="هیچ نوبتی به‌طور خودکار ثبت نمی‌شود." Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="4,2,4,4"/>
+        <WrapPanel HorizontalAlignment="Right">
             <Button ToolTip="بستن پنجره" AutomationProperties.Name="بستن پنجره" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnClose_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
@@ -209,4 +217,6 @@
                     <TextBlock Text="توقف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-        </WrapPanel></Grid></Border></Window>
+            <Button ToolTip="ثبت نوبت بعدی صف" AutomationProperties.Name="ثبت نوبت بعدی صف" MinHeight="40" Click="BtnApplySchedule_Click" Style="{StaticResource DmActionButton}"><StackPanel Orientation="Horizontal"><Image Width="18" Height="18" Source="{StaticResource DmClockIcon}"/><TextBlock Text="ثبت نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+            <Button ToolTip="لغو زمان‌بندی صف" AutomationProperties.Name="لغو زمان‌بندی صف" MinHeight="40" Click="BtnCancelSchedule_Click" Style="{StaticResource DmSecondaryButton}"><StackPanel Orientation="Horizontal"><Image Width="18" Height="18" Source="{StaticResource DmCloseIcon}"/><TextBlock Text="لغو نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+        </WrapPanel></StackPanel></Grid></Border></Window>

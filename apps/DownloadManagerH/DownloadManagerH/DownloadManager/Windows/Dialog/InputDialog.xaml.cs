@@ -18,6 +18,7 @@ namespace DownloadManagerH.Windows.Dialog
         public string SavePath => txtSavePath.Text;
         public string Group => cmbGroup.SelectedItem?.ToString() ?? "پیش‌فرض";
         public DateTime? ScheduledTime { get; private set; }
+        public string ExpectedSha256 { get; private set; } = "";
         public bool ShouldStartDownload { get; private set; } = false;
         private List<string> groups = new List<string>();
         
@@ -91,8 +92,26 @@ namespace DownloadManagerH.Windows.Dialog
         
         private List<string> LoadGroups()
         {
-            // TODO: بارگذاری گروه‌ها از فایل یا تنظیمات
-            return ["پیش‌فرض"];
+            // Populate groups already defined in the manager without copying item metadata.
+            var result = new HashSet<string>(StringComparer.Ordinal) { "پیش‌فرض" };
+            if (MainWindow.Me?.manager is { } manager)
+                foreach (var group in manager.GetGroups()) if (!string.IsNullOrWhiteSpace(group)) result.Add(group);
+            try
+            {
+                if (File.Exists("groups.json"))
+                {
+                    using var document=System.Text.Json.JsonDocument.Parse(File.ReadAllText("groups.json"));
+                    if(document.RootElement.ValueKind==System.Text.Json.JsonValueKind.Array)
+                        foreach(var group in document.RootElement.EnumerateArray())
+                            if(group.ValueKind==System.Text.Json.JsonValueKind.Object &&
+                                group.TryGetProperty("Name",out var name) && name.ValueKind==System.Text.Json.JsonValueKind.String &&
+                                !string.IsNullOrWhiteSpace(name.GetString()))result.Add(name.GetString()!);
+                }
+            }
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+            catch(System.Text.Json.JsonException) { }
+            return result.ToList();
         }
         
         private void BtnStart_Click(object sender, RoutedEventArgs e)
@@ -159,6 +178,13 @@ namespace DownloadManagerH.Windows.Dialog
                 return false;
             }
             
+            if (!FileIntegrity.TryNormalize(txtExpectedSha256.Text, out var expected))
+            {
+                CustomMessageBox.Show("هش مرجع SHA-256 باید دقیقاً ۶۴ رقم هگزادسیمال (۰–۹ و A–F) باشد یا خالی بماند.", "صحت فایل", CustomMessageBoxType.OK);
+                txtExpectedSha256.Focus();
+                return false;
+            }
+            ExpectedSha256 = expected;
             return true;
         }
         

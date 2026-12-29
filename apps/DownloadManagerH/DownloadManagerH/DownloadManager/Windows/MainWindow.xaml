@@ -128,10 +128,11 @@
                     <MenuItem Header="❌ حذف" ToolTip="حذف دانلود" Name="menuRemove" Click="btnRemove_Click"/>
                     <MenuItem Header="📂 باز کردن پوشه" ToolTip="باز کردن پوشه" Name="menuOpenFolder" Click="MenuOpenFolder_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
                     <MenuItem Header="📄 باز کردن فایل" ToolTip="باز کردن فایل" Name="menuOpenFile" Click="MenuOpenFile_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
-                    <MenuItem Header="🗂️ باز کردن با..." ToolTip="باز کردن با..." Click="MenuOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
+                    <MenuItem Header="🗂️ باز کردن با..." ToolTip="باز کردن با..." Name="menuOpenWith" Click="MenuOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
                     <MenuItem Header="📝 جزئیات" ToolTip="مشاهده جزئیات" Name="menuDetails" Click="MenuDetails_Click"/>
+                    <MenuItem Header="باز کردن با پخش‌کنندهٔ H" ToolTip="ارسال فایل رسانه‌ای تکمیل‌شده به پخش‌کننده" Name="menuOpenPlayer" Click="MenuOpenPlayer_Click"><MenuItem.Icon><Image Width="16" Height="16" Source="{StaticResource DmPlayIcon}"/></MenuItem.Icon></MenuItem>
                     <Separator/>
-                    <MenuItem Header="🗂️ تغییر گروه" ToolTip="تغییر گروه" ItemsSource="{Binding GroupMenuItems}">
+                    <MenuItem Header="🗂️ تغییر گروه" ToolTip="تغییر گروه" Name="menuChangeGroup" ItemsSource="{Binding GroupMenuItems}">
                         <MenuItem.ItemContainerStyle>
                             <Style TargetType="MenuItem">
                                 <Setter Property="Header" Value="{Binding DisplayName}"/>
@@ -141,7 +142,7 @@
                         </MenuItem.ItemContainerStyle>
                     </MenuItem>
                     <Separator/>
-                    <MenuItem Header="🛠️ مدیریت گروه‌ها" ToolTip="مدیریت گروه‌ها" Click="MenuGroupManager_Click"/>
+                    <MenuItem Header="🛠️ مدیریت گروه‌ها" ToolTip="مدیریت گروه‌ها" Name="menuManageGroups" Click="MenuGroupManager_Click"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
