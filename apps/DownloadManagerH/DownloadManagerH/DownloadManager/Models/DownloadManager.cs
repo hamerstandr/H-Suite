@@ -245,6 +245,7 @@ namespace DownloadManagerH.Models
             try
             {
                 item.Status = DownloadStatus.Downloading;
+                if (item.AuthorizedDirectVideo) VideoDownloadSource.ValidateTransferAddress(item);
                 EnsureDataFolders();
                 
                 // بررسی وجود فایل نهایی - اگر فایل از قبل وجود دارد، از کاربر بپرس
@@ -308,13 +309,14 @@ namespace DownloadManagerH.Models
                     {
                         // دریافت HttpClient از connection pool
                         var host = uri.Host;
-                        pooledClient = await _connectionPool.GetHttpClientAsync(host);
-                        var client = pooledClient.Client;
+                        var client = item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                            (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                         
                         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
                         request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 0);
                         request.Headers.AcceptEncoding.ParseAdd("identity");
                         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+                        if (item.AuthorizedDirectVideo) VideoDownloadSource.ValidateResponse(item, response);
                         
                         if (!response.IsSuccessStatusCode)
                         {
@@ -324,7 +326,7 @@ namespace DownloadManagerH.Models
                             _logger.LogError(errorMsg, null, new { Url = item.Url, StatusCode = response.StatusCode });
                             _logger.LogDownloadEvent(item, "دانلود ناموفق - خطای HTTP");
                             ShowDownloadErrorSummary(item, currentDownloadErrors);
-                            pooledClient.ReportError();
+                            pooledClient?.ReportError();
                             return false;
                         }
                         
@@ -685,8 +687,8 @@ namespace DownloadManagerH.Models
 
                 // دریافت HttpClient از connection pool
                 var host = uri.Host;
-                pooledClient = await _connectionPool.GetHttpClientAsync(host);
-                var client = pooledClient.Client;
+                var client = item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                    (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                 
                 // ثبت فایل موقت برای پاک‌سازی
                 _resourceManager.RegisterTempFile(tempFile);
@@ -700,6 +702,7 @@ namespace DownloadManagerH.Models
                     if (item.Validator != null) req.Headers.TryAddWithoutValidation("If-Range", item.Validator);
                 }
                 using var res = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+                if (item.AuthorizedDirectVideo) VideoDownloadSource.ValidateResponse(item, res);
                 res.EnsureSuccessStatusCode();
                 var range = res.Content.Headers.ContentRange;
                 if (item.CanResume && (res.StatusCode != System.Net.HttpStatusCode.PartialContent ||

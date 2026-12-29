@@ -55,6 +55,12 @@
                         <TextBlock Text="افزودن" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="btnVideo" ToolTip="دریافت ویدیوهای مجاز و خروجی رسمی یوتیوب" Margin="0,2,6,2" Click="btnVideo_Click" Style="{StaticResource DmSecondaryButton}" AutomationProperties.Name="دانلود ویدیو و یوتیوب">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Width="20" Height="20" Source="{StaticResource DmPlayIcon}"/>
+                        <TextBlock Text="ویدیو و یوتیوب" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="btnRemove" ToolTip="حذف دانلود" Margin="0,2,6,2" Click="btnRemove_Click" Style="{StaticResource DmDangerButton}">
                     <StackPanel Orientation="Horizontal">
                         <Image Width="20" Height="20" Source="{StaticResource DmRemoveIcon}"/>
