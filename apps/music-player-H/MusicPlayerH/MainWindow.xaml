@@ -8,16 +8,19 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
         <LinearGradientBrush x:Key="LiquidSurface" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#DD304D64" Offset="0"/>
-            <GradientStop Color="#E420304C" Offset=".45"/>
-            <GradientStop Color="#F015233A" Offset="1"/>
+            <GradientStop Color="#B63C6179" Offset="0"/>
+            <GradientStop Color="#C0243654" Offset=".45"/>
+            <GradientStop Color="#D71B1E3D" Offset="1"/>
         </LinearGradientBrush>
         <Style x:Key="LiquidCard" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource LiquidSurface}"/>
-            <Setter Property="BorderBrush" Value="#6A9EBCD1"/>
+            <Setter Property="BorderBrush" Value="#80CCF5FF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="CornerRadius" Value="21"/>
             <Setter Property="Padding" Value="12"/>
+            <Setter Property="Effect">
+                <Setter.Value><DropShadowEffect BlurRadius="16" ShadowDepth="4" Color="#071124" Opacity=".32"/></Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/>
@@ -38,7 +41,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Rim" Background="{TemplateBinding Background}" CornerRadius="11"
+                        <Border x:Name="Rim" Background="{TemplateBinding Background}" CornerRadius="15"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Border>

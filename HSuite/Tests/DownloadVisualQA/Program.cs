@@ -22,6 +22,7 @@ internal static class Program
  {
   if(args.Length!=2){Console.Error.WriteLine("usage: visual QA <source-dir> <output-dir>");return 2;}
   var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+  H.UI.Glass.Install();
   Directory.CreateDirectory(args[1]);
   app.Resources["GroupColorConverter"]=new GroupColorConverter();app.Resources["StatusColorConverter"]=new StatusColorConverter();app.Resources["CompletedOnlyConverter"]=new CompletedOnlyConverter();
   int failed=0,passed=0;

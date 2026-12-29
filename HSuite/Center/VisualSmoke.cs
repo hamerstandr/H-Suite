@@ -28,6 +28,8 @@ internal static class VisualSmoke
             w.Left=-10000;w.Top=-10000;w.Opacity=0;w.Width=width;w.Height=height;
             w.Show();w.UpdateLayout();
             w.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));w.UpdateLayout();
+            if(!SystemParameters.HighContrast && Descendants<CheckBox>(w).Any(c=>c.IsVisible && c.Template.FindName("Track",c)==null))
+                throw new InvalidOperationException(name+" missing switch");
             if(w.Icon==null || w.ActualWidth<width-10 || w.ActualHeight<height-10)
                 throw new InvalidOperationException(name+" window/icon");
             var buttons=Descendants<Button>(w).Where(b=>b.Content is Grid).ToArray();

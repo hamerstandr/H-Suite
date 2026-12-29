@@ -20,10 +20,10 @@
             <RowDefinition Height="auto"/>
         </Grid.RowDefinitions>
         <!-- لیست گروه‌ها و دکمه افزودن -->
-        <DockPanel Grid.Column="0" Grid.Row="0" Margin="0,0,10,0"><StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Image Width="24" Height="24" Source="{StaticResource DmGroupIcon}"/><TextBlock Text="گروه‌های دانلود" Margin="6,0" Foreground="{DynamicResource DmText}" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+        <DockPanel Grid.Column="0" Grid.Row="0" Margin="0,0,10,0"><StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Rectangle Width="24" Height="24" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmGroupIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="گروه‌های دانلود" Margin="6,0" Foreground="{DynamicResource DmText}" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
             <Button ToolTip="افزودن گروه" AutomationProperties.Name="افزودن گروه" MinWidth="150" MinHeight="40" Margin="0,0,0,10" Click="BtnAddGroup_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="20" Height="20" Source="{StaticResource DmAddIcon}"/>
+                    <Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmAddIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                     <TextBlock Text="افزودن گروه" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button></StackPanel>
@@ -44,7 +44,7 @@
                                     </Style>
                                 </Button.Style>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
+                                    <Rectangle Width="16" Height="16" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                     <!--<TextBlock Text="حذف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>-->
                                 </StackPanel>
                             </Button>
@@ -59,7 +59,7 @@
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource DmSettingsIcon}"/>
+                        <Rectangle Width="18" Height="18" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSettingsIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                         <TextBlock Text="تنظیمات" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                     </StackPanel>
                 </TabItem.Header>
@@ -89,19 +89,19 @@
                             <RadioButton x:Name="rbNoSchedule" Foreground="{DynamicResource DmText}" Content="بدون زمان‌بندی" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked"/>
                             <RadioButton x:Name="rbScheduleTime" Foreground="{DynamicResource DmText}" ToolTip="تعیین زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
+                                    <Rectangle Width="16" Height="16" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmClockIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                     <TextBlock Text="زمان خاص" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="rbScheduleWeekly" Foreground="{DynamicResource DmText}" ToolTip="هفتگی (برای هر روز یک سوییچ و زمان)" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
+                                    <Rectangle Width="16" Height="16" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmClockIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                     <TextBlock Text="هفتگی" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="rbScheduleDateTime" Foreground="{DynamicResource DmText}" ToolTip="تعیین تاریخ و زمان" GroupName="ScheduleType" Margin="0,0,10,0" Checked="ScheduleType_Checked">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Width="16" Height="16" Source="{StaticResource DmClockIcon}"/>
+                                    <Rectangle Width="16" Height="16" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmClockIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                     <TextBlock Text="تاریخ و زمان" Margin="5,0,0,0" Foreground="{DynamicResource DmText}"/>
                                 </StackPanel>
                             </RadioButton>
@@ -146,7 +146,7 @@
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="{StaticResource DmGroupIcon}"/>
+                        <Rectangle Width="18" Height="18" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmGroupIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                         <TextBlock Text="لیست دانلودها" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                     </StackPanel>
                 </TabItem.Header>
@@ -166,19 +166,19 @@
                                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="{DynamicResource DmText}" TextWrapping="Wrap" Margin="0,6"/><TextBlock Text="{Binding StatusFa}" Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/><WrapPanel>
                                     <Button ToolTip="بالا بردن اولویت" AutomationProperties.Name="بالا بردن اولویت" MinWidth="100" MinHeight="38" Margin="5,0,0,0" Click="BtnUpPriority_Click" Style="{StaticResource DmSecondaryButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Image Width="14" Height="14" Source="{StaticResource DmUpIcon}"/>
+                                            <Rectangle Width="14" Height="14" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmUpIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                             <TextBlock Text="بالا" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
                                     <Button ToolTip="پایین آوردن اولویت" AutomationProperties.Name="پایین آوردن اولویت" MinWidth="100" MinHeight="38" Margin="5,0,0,0" Click="BtnDownPriority_Click" Style="{StaticResource DmSecondaryButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Image Width="14" Height="14" Source="{StaticResource DmDownIcon}"/>
+                                            <Rectangle Width="14" Height="14" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmDownIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                             <TextBlock Text="پایین" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
                                     <Button ToolTip="حذف دانلود از لیست" AutomationProperties.Name="حذف دانلود از لیست" MinWidth="80" MinHeight="38" Margin="5,0,0,0" Click="BtnRemoveDownload_Click" Style="{StaticResource DmDangerButton}">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Image Width="14" Height="14" Source="{StaticResource DmCloseIcon}"/>
+                                            <Rectangle Width="14" Height="14" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                                             <TextBlock Text="حذف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         </StackPanel>
                                     </Button>
@@ -195,28 +195,28 @@
         <WrapPanel HorizontalAlignment="Right">
             <Button ToolTip="بستن پنجره" AutomationProperties.Name="بستن پنجره" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnClose_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource DmCloseIcon}"/>
+                    <Rectangle Width="16" Height="16" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                     <TextBlock Text="بستن" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
             <Button ToolTip="ذخیره تغییرات صف" AutomationProperties.Name="ذخیره تغییرات صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnSaveGroupSettings_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource DmSaveIcon}"/>
+                    <Rectangle Width="16" Height="16" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSaveIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                     <TextBlock Text="ذخیره" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
             <Button ToolTip="شروع صف" AutomationProperties.Name="شروع صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnStartQueue_Click" Style="{StaticResource DmActionButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource DmPlayIcon}"/>
+                    <Rectangle Width="16" Height="16" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmPlayIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                     <TextBlock Text="شروع" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
             <Button ToolTip="توقف صف" AutomationProperties.Name="توقف صف" MinWidth="100" MinHeight="40" Margin="5,0,0,0" Click="BtnPauseQueue_Click" Style="{StaticResource DmSecondaryButton}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Image Width="16" Height="16" Source="{StaticResource DmPauseIcon}"/>
+                    <Rectangle Width="16" Height="16" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmPauseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
                     <TextBlock Text="توقف" Margin="5,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
-            <Button ToolTip="ثبت نوبت بعدی صف" AutomationProperties.Name="ثبت نوبت بعدی صف" MinHeight="40" Click="BtnApplySchedule_Click" Style="{StaticResource DmActionButton}"><StackPanel Orientation="Horizontal"><Image Width="18" Height="18" Source="{StaticResource DmClockIcon}"/><TextBlock Text="ثبت نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
-            <Button ToolTip="لغو زمان‌بندی صف" AutomationProperties.Name="لغو زمان‌بندی صف" MinHeight="40" Click="BtnCancelSchedule_Click" Style="{StaticResource DmSecondaryButton}"><StackPanel Orientation="Horizontal"><Image Width="18" Height="18" Source="{StaticResource DmCloseIcon}"/><TextBlock Text="لغو نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+            <Button ToolTip="ثبت نوبت بعدی صف" AutomationProperties.Name="ثبت نوبت بعدی صف" MinHeight="40" Click="BtnApplySchedule_Click" Style="{StaticResource DmActionButton}"><StackPanel Orientation="Horizontal"><Rectangle Width="18" Height="18" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmClockIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="ثبت نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+            <Button ToolTip="لغو زمان‌بندی صف" AutomationProperties.Name="لغو زمان‌بندی صف" MinHeight="40" Click="BtnCancelSchedule_Click" Style="{StaticResource DmSecondaryButton}"><StackPanel Orientation="Horizontal"><Rectangle Width="18" Height="18" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="لغو نوبت" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
         </WrapPanel></StackPanel></Grid></Border></Window>

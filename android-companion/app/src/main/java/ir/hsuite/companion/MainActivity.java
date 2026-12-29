@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
    iconButton(c,"یافتن رایانه‌های نزدیک","wifi",true,this::discover);
-   CheckBox rememberDevice=new CheckBox(this);
+   android.widget.Switch rememberDevice=new android.widget.Switch(this);
    rememberDevice.setText("اجازهٔ ثبت این گوشی به‌عنوان دستگاه مورد اعتماد");
    rememberDevice.setTextColor(ink);
    rememberDevice.setMinHeight(dp(48));
@@ -456,7 +456,7 @@ public final class MainActivity extends Activity {
    if(page==Page.SETTINGS){
      LinearLayout settings=card(body,surface);text(settings,"تنظیمات دریافت",17,ink,true);
      text(settings,"محل پیش‌فرض: Downloads / H Suite. با فعال بودن پرسش می‌توانید نام و محل فایل را انتخاب کنید.",13,muted,false);
-     CheckBox ask=new CheckBox(this);ask.setText("برای نام فایل و محل ذخیره از من بپرس");ask.setTextColor(ink);
+     android.widget.Switch ask=new android.widget.Switch(this);ask.setText("برای نام فایل و محل ذخیره از من بپرس");ask.setTextColor(ink);
      ask.setChecked(Build.VERSION.SDK_INT<29||getPreferences(MODE_PRIVATE).getBoolean("askReceiveName",true));
      ask.setEnabled(Build.VERSION.SDK_INT>=29);if(Build.VERSION.SDK_INT>=29)actions.add(ask);settings.addView(ask);
      if(Build.VERSION.SDK_INT>=29)ask.setOnCheckedChangeListener((v,checked)->getPreferences(MODE_PRIVATE).edit().putBoolean("askReceiveName",checked).apply());

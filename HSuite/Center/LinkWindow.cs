@@ -200,6 +200,7 @@ public sealed class LinkWindow:Window
         }
         if(native && mode=="remote" && allowPlaylist.IsChecked==true){
             var playlist=await ManagedDownloadPipe.ReadPlaylistAsync(life.Token);
+            if(playlist==null)throw new InvalidOperationException("استودیو و پخش‌کننده را باز کنید و ارتباط محلی استودیو را روشن کنید.");
             if(life.IsCancellationRequested)return;
             var tracks=new System.Collections.Generic.List<SharedAudio>();
             foreach(var entry in playlist ?? Array.Empty<ManagedDownloadEntry>()){

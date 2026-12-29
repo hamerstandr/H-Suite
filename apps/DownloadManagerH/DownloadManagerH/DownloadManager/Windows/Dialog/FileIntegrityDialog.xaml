@@ -6,7 +6,7 @@
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-    <Image Width="42" Height="42" Source="{StaticResource DmCheckIcon}"/>
+    <Rectangle Width="42" Height="42" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCheckIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle>
     <StackPanel Margin="10,0"><TextBlock Text="صحت فایل" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="SHA-256 · بررسی محلی، بدون ارسال فایل" Foreground="{DynamicResource DmMuted}"/></StackPanel>
    </StackPanel>
    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -28,13 +28,13 @@
      </Border>
    <WrapPanel Grid.Row="3" HorizontalAlignment="Right" Margin="0,8,0,0">
     <Button x:Name="btnCalculate" Style="{StaticResource DmActionButton}" Click="Calculate_Click" AutomationProperties.Name="محاسبه و مقایسه SHA-256">
-     <StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmCheckIcon}"/><TextBlock Text="محاسبه و مقایسه" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
+     <StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCheckIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="محاسبه و مقایسه" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
     </Button>
     <Button x:Name="btnCopy" Style="{StaticResource DmSecondaryButton}" Click="Copy_Click" IsEnabled="False" AutomationProperties.Name="کپی هش محاسبه‌شده">
-     <StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmFileIcon}"/><TextBlock Text="کپی هش" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
+     <StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmFileIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="کپی هش" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
     </Button>
     <Button Style="{StaticResource DmSecondaryButton}" Click="Close_Click" IsCancel="True" AutomationProperties.Name="بستن">
-     <StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/><TextBlock Text="بستن" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
+     <StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="بستن" Margin="6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
     </Button>
    </WrapPanel>
   </Grid>

@@ -29,10 +29,10 @@ public sealed class ManagedDownloadPipe : IDisposable
         :this(snapshot,DefaultName,()=>Bus.Enabled){}
 
     public static ManagedDownloadPipe PublishPlaylist(Func<CancellationToken,Task<ManagedDownloadEntry[]>> snapshot)
-        =>new(snapshot,PlaylistName,()=>true);
+        =>new(snapshot,PlaylistName,()=>Bus.Enabled);
 
     public static Task<ManagedDownloadEntry[]?> ReadPlaylistAsync(CancellationToken cancellation)
-        =>ReadCore(cancellation,PlaylistName,()=>true);
+        =>ReadCore(cancellation,"Studio."+PlaylistName,()=>Bus.Enabled);
 
     ManagedDownloadPipe(Func<CancellationToken,Task<ManagedDownloadEntry[]>> snapshot,string name,Func<bool> enabled)
     {
@@ -80,14 +80,21 @@ public sealed class ManagedDownloadPipe : IDisposable
     }
 
     public static Task<ManagedDownloadEntry[]?> ReadAsync(CancellationToken cancellation=default)=>
-        ReadCore(cancellation,DefaultName,()=>Bus.Enabled);
+        ReadCore(cancellation,"Studio."+DefaultName,()=>Bus.Enabled);
+
+    internal static ManagedDownloadPipe Relay(bool music)
+    {
+        string source=music?PlaylistName:DefaultName;
+        return new(async token=>await ReadCore(token,source,()=>Bus.Enabled).ConfigureAwait(false)
+            ?? throw new IOException("Publisher unavailable"),"Studio."+source,()=>Bus.Enabled);
+    }
 
     static async Task<ManagedDownloadEntry[]?> ReadCore(CancellationToken cancellation,string name,Func<bool> enabled)
     {
         if(!enabled())return null;
         try{
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            timeout.CancelAfter(4000);
+            timeout.CancelAfter(name.StartsWith("Studio.")?5000:2500);
             using var pipe=new NamedPipeClientStream(".",name,PipeDirection.InOut,
                 PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Identification);
             await pipe.ConnectAsync(1600,timeout.Token).ConfigureAwait(false);
@@ -111,7 +118,8 @@ public sealed class ManagedDownloadPipe : IDisposable
         var fixture=new ManagedDownloadEntry("fixture.bin",123,Path.Combine(Path.GetTempPath(),"fixture.bin"));
         var invalid=new ManagedDownloadEntry("../invalid.bin",5,@"C:\unrelated");
         using var server=new ManagedDownloadPipe(_=>Task.FromResult(new[]{fixture,invalid,fixture}),name,()=>true);
-        var rows=await ReadCore(CancellationToken.None,name,()=>true);
+        using var relay=new ManagedDownloadPipe(async token=>await ReadCore(token,name,()=>true)??[], "Studio."+name,()=>true);
+        var rows=await ReadCore(CancellationToken.None,"Studio."+name,()=>true);
         if(rows==null||rows.Length!=1||rows[0]!=fixture)
             throw new IOException("Synthetic completed-download manifest mismatch.");
         if(await ReadCore(CancellationToken.None,name,()=>false)!=null)

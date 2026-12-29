@@ -111,9 +111,9 @@ try{
  Console.WriteLine("PASS chunked unknown length, honest progress, stop/restart, truncated/empty/malformed 206 rejection, existing target preservation");
  // Verify explicit media handoff arguments without starting any process.
  var suiteFixture=Path.Combine(Settings.DataDirectory,"suite-fixture");
- var downloaderFolder=Path.Combine(suiteFixture,"Downloads");var playerFolder=Path.Combine(suiteFixture,"Player");
+ var downloaderFolder=Path.Combine(suiteFixture,"Downloads");var playerFolder=Path.Combine(suiteFixture,"Center");
  Directory.CreateDirectory(downloaderFolder);Directory.CreateDirectory(playerFolder);
- string dummyPlayer=Path.Combine(playerFolder,"MusicPlayerH.exe");File.WriteAllBytes(dummyPlayer,new byte[]{1,2,3});
+ string dummyPlayer=Path.Combine(playerFolder,"H.Center.exe");File.WriteAllBytes(dummyPlayer,new byte[]{1,2,3});
  var mediaFixture=new DownloadItem{Status=DownloadStatus.Completed,FileName="فیلم آزمایشی ۱.mp4",SavePath=downloaderFolder};
  File.WriteAllBytes(Path.Combine(mediaFixture.SavePath,mediaFixture.FileName),data);
  if(!MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out var launch,out _)||launch==null||launch.UseShellExecute||

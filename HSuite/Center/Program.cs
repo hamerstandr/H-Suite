@@ -31,15 +31,39 @@ public static class Program
     [STAThread] public static void Main(string[] args)
     {
         if(args.Length==1 && args[0]=="--test-suite"){Smoke.Run().GetAwaiter().GetResult();return;}
+        if(args.Length==2 && args[0]=="--open-media"){
+            var player=Path.Combine(root,"Player","MusicPlayerH.exe");
+            try{
+                var request=new ProcessStartInfo(player){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(player)!};
+                request.ArgumentList.Add("--open-media");
+                request.ArgumentList.Add(args[1]);
+                Process.Start(request);
+            }catch(Exception ex){MessageBox.Show(ex.Message);}
+            return;
+        }
         var app=new Application();
         if(args.Length==1 && args[0]=="--test-wizard"){WizardSmoke.Run();return;}
         H.UI.Glass.Install(true);
         CenterChrome.Install(app);
         if(args.Length==2 && args[0]=="--test-center-layout") { app.ShutdownMode=ShutdownMode.OnExplicitShutdown; VisualSmoke.Run(BuildWindow(app,"home",false), args[1]); return; }
         var firstRun=args.Length==1 && args[0]=="wizard";
-        var mode=args.Length==0||firstRun?"home":args[0];
+        bool background=args.Length==1 && args[0]=="--background";
+        var mode=args.Length==0||firstRun||background?"home":args[0];
         using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
-        app.Run(BuildWindow(app,mode,firstRun));
+        using var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
+            mode=="home"?@"Local\HSuite.Studio."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value:null,out bool first);
+        if(mode=="home" && !first){if(!background)wake.Set();return;}
+        var main=BuildWindow(app,mode,firstRun);
+        if(mode!="home"){app.Run(main);return;}
+        using var tray=StudioTray.Attach(main);
+        app.MainWindow=main;
+        var listener=System.Threading.ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>main.Dispatcher.InvokeAsync(()=>{
+            main.Show();main.WindowState=WindowState.Normal;main.Activate();
+
+        }),null,-1,false);
+        main.Closed+=(_,_)=>listener.Unregister(null);
+        if(!background)main.Show();
+        app.Run();
     }
     internal static Window BuildWindow(Application app,string mode,bool firstRun)
     {
@@ -128,7 +152,7 @@ public static class Program
             Add("ذخیره",Save,"save");
             win.Closing+=(_,e)=>{try{Save();}catch(Exception x){e.Cancel=true;MessageBox.Show(x.Message);}};
         } else {
-            panel.Children.Add(CenterChrome.Heading("center","H Suite / مرکز برنامه‌ها",24));
+            panel.Children.Add(CenterChrome.Heading("center","استودیو • H Suite",24));
             Group("\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632\u06cc","phone");
             void ShowWizard()=>new ConnectionWizard(root,chosen=>Launch(@"Center\H.Center.exe",chosen)){Owner=win}.ShowDialog();
             Add("راه‌اندازی و اتصال گوشی",ShowWizard,"phone");
@@ -165,6 +189,10 @@ public static class Program
                 catch(Exception ex){connection.Text=ex.Message;}
                 finally{toggle.IsEnabled=true;}
             };
+            if(mode=="home")StudioTray.Settings(section);
+            if(mode=="home" && !Environment.GetCommandLineArgs().Contains("--test-center-layout")){
+                try{Connect();}catch(Exception){connection.Text="ارتباط محلی در دسترس نیست یا استودیو قبلاً فعال است";}
+            }
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
             timer.Tick+=(_,_)=>{if(hub!=null){online.Text=PersianSummary(hub.Summary());online.Visibility=string.IsNullOrWhiteSpace(online.Text)?Visibility.Collapsed:Visibility.Visible;}};
             timer.Start();

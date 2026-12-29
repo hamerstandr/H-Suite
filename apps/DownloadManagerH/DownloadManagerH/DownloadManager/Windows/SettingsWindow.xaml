@@ -5,12 +5,12 @@
  ResizeMode="CanResize" WindowStartupLocation="CenterScreen" Background="{DynamicResource DmGlassCanvas}" Icon="{StaticResource DmSettingsIcon}">
  <Grid Margin="14">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Orientation="Horizontal" Margin="4,0,4,12"><Image Width="40" Height="40" Source="{StaticResource DmSettingsIcon}"/><StackPanel Margin="10,0"><TextBlock Text="تنظیمات" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="مدیریت دانلود، ظاهر و اتصال امن مرورگر" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel>
+  <StackPanel Orientation="Horizontal" Margin="4,0,4,12"><Rectangle Width="40" Height="40" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSettingsIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><StackPanel Margin="10,0"><TextBlock Text="تنظیمات" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="مدیریت دانلود، ظاهر و اتصال امن مرورگر" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Margin="0,0,6,0">
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,10">
      <StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Image Width="25" Height="25" Source="{StaticResource DmDownloadIcon}"/><TextBlock Text="دانلود و سرعت" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Rectangle Width="25" Height="25" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmDownloadIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="دانلود و سرعت" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="132"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
        <TextBlock Text="تعداد بخش‌های دانلود" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}" TextWrapping="Wrap"/>
        <local1:NumericUpDown Grid.Column="1" x:Name="txtParts" Width="100" Min="1" Max="8" Margin="0,4"/>
@@ -29,7 +29,7 @@
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,10">
      <StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Image Width="25" Height="25" Source="{StaticResource DmSettingsIcon}"/><TextBlock Text="رفتار و ظاهر" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Rectangle Width="25" Height="25" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSettingsIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="رفتار و ظاهر" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
        <TextBlock Text="اجرا هنگام راه‌اندازی ویندوز" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}" TextWrapping="Wrap"/>
        <ToggleButton Grid.Column="1" x:Name="toggleStartup" Width="50" Margin="0,4" HorizontalAlignment="Left"/>
@@ -46,7 +46,7 @@
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,10">
      <StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Image Width="25" Height="25" Source="{StaticResource DmBrowserIcon}"/><TextBlock Text="افزونه مدیر دانلود حامد" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Rectangle Width="25" Height="25" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmBrowserIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="افزونه مدیر دانلود حامد" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
       <TextBlock Text="پوشهٔ افزونهٔ مرورگر مورد نظر را باز کنید و طبق راهنمای نصب محلی در مرورگر ادامه دهید." Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
       <WrapPanel>
        <Button Style="{StaticResource DmSecondaryButton}" Click="BtnDownloadChromeExtension_Click" AutomationProperties.Name="افزونه کروم"><StackPanel Orientation="Horizontal"><Image Width="24" Height="24" Source="{StaticResource ChromeIcon}"/><TextBlock Text="افزونه Chrome" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
@@ -65,14 +65,14 @@
       <TextBlock Text="اتصال دستی قدیمی (اختیاری)" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource DmText}" Margin="0,0,0,5"/>
       <TextBlock Text="فقط در صورت نیاز به روش قدیمی، کلید اتصال را در پنل همان افزونه وارد کنید." Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
       <WrapPanel>
-       <Button Style="{StaticResource DmActionButton}" Click="BtnCheckNativeMessaging_Click" AutomationProperties.Name="شروع یا توقف اتصال محلی"><StackPanel Orientation="Horizontal"><Image Width="22" Height="22" Source="{StaticResource DmLinkIcon}"/><TextBlock Text="شروع یا توقف اتصال محلی" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
-       <Button Style="{StaticResource DmSecondaryButton}" Click="BtnCopyBrowserToken_Click" AutomationProperties.Name="کپی کلید اتصال افزونه"><StackPanel Orientation="Horizontal"><Image Width="22" Height="22" Source="{StaticResource DmFileIcon}"/><TextBlock Text="کپی کلید اتصال" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+       <Button Style="{StaticResource DmActionButton}" Click="BtnCheckNativeMessaging_Click" AutomationProperties.Name="شروع یا توقف اتصال محلی"><StackPanel Orientation="Horizontal"><Rectangle Width="22" Height="22" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmLinkIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="شروع یا توقف اتصال محلی" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+       <Button Style="{StaticResource DmSecondaryButton}" Click="BtnCopyBrowserToken_Click" AutomationProperties.Name="کپی کلید اتصال افزونه"><StackPanel Orientation="Horizontal"><Rectangle Width="22" Height="22" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmFileIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="کپی کلید اتصال" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
       </WrapPanel>
      </StackPanel>
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16">
      <StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Image Width="25" Height="25" Source="{StaticResource DmInfoIcon}"/><TextBlock Text="پایش ترافیک" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Rectangle Width="25" Height="25" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmInfoIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="پایش ترافیک" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource DmText}" Margin="8,0"/></StackPanel>
       <CheckBox x:Name="chkTrafficWatch" Content="فعال‌سازی اتصال به TrafficWatch" IsChecked="True" Foreground="{DynamicResource DmText}" Margin="0,4"/>
       <WrapPanel Margin="0,8"><TextBlock Text="پورت API:" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/><TextBox x:Name="txtTrafficWatchPort" Width="100" Margin="10,0" Text="9090" FlowDirection="LeftToRight"/></WrapPanel>
       <TextBlock Text="پس از تغییر پورت، برنامه را مجدداً راه‌اندازی کنید." FontSize="12" Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap"/>
@@ -81,8 +81,8 @@
    </StackPanel>
   </ScrollViewer>
   <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,10,0,0">
-   <Button Style="{StaticResource DmActionButton}" MinWidth="112" Click="BtnSave_Click" AutomationProperties.Name="ذخیره تنظیمات" IsDefault="True"><StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmSaveIcon}"/><TextBlock Text="ذخیره" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
-   <Button Style="{StaticResource DmSecondaryButton}" MinWidth="112" Click="BtnCancel_Click" AutomationProperties.Name="انصراف" IsCancel="True"><StackPanel Orientation="Horizontal"><Image Width="20" Height="20" Source="{StaticResource DmCloseIcon}"/><TextBlock Text="انصراف" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+   <Button Style="{StaticResource DmActionButton}" MinWidth="112" Click="BtnSave_Click" AutomationProperties.Name="ذخیره تنظیمات" IsDefault="True"><StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSaveIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="ذخیره" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+   <Button Style="{StaticResource DmSecondaryButton}" MinWidth="112" Click="BtnCancel_Click" AutomationProperties.Name="انصراف" IsCancel="True"><StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCloseIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="انصراف" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
   </WrapPanel>
  </Grid>
 </Window>

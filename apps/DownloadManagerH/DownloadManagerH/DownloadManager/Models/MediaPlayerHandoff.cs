@@ -5,7 +5,7 @@ using System.IO;
 
 namespace DownloadManagerH.Models;
 
-/// <summary>Explicit user-directed handoff to the installed, sibling H Suite Player.
+/// <summary>Explicit user-directed handoff to the H Suite Studio router.
 /// This class never auto-opens a completed download, forwards URLs or launches a shell.</summary>
 public static class MediaPlayerHandoff
 {
@@ -32,9 +32,9 @@ public static class MediaPlayerHandoff
             { message="مسیر باید یک فایل محلی باشد، نه نشانی وب یا شبکه."; return false; }
             string folder=Path.GetFullPath(item.SavePath);
             string file=Path.Combine(folder,item.FileName);
-            string player=Path.GetFullPath(Path.Combine(downloadsAppDirectory,"..","Player","MusicPlayerH.exe"));
+            string player=Path.GetFullPath(Path.Combine(downloadsAppDirectory,"..","Center","H.Center.exe"));
             if(!IsLocalFile(file)) { message="فایل محلی در دسترس نیست یا مسیر آن شبکه‌ای/پیوندی است."; return false; }
-            if(!IsLocalFile(player)) { message="پخش‌کنندهٔ H Suite در کنار دانلود منجر نصب نشده است."; return false; }
+            if(!IsLocalFile(player)) { message="استودیوی H Suite در کنار دانلود منجر نصب نشده است."; return false; }
             // An argument vector keeps path and command separate, including spaces and Persian names.
             info=new ProcessStartInfo(player){ UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(player)! };
             info.ArgumentList.Add("--open-media");

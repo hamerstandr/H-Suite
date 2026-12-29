@@ -23,9 +23,12 @@ public sealed class SuiteServer : IAsyncDisposable
     }
     NamedPipeServerStream Open(bool first)=>new(pipeName,PipeDirection.InOut,32,PipeTransmissionMode.Byte,
         PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly|(first?PipeOptions.FirstPipeInstance:0));
+    ManagedDownloadPipe? musicRelay, downloadRelay;
     public void Start(){
         if(accept!=null)throw new InvalidOperationException("Create a new server instance.");
         var pipe=Open(true);
+        musicRelay=ManagedDownloadPipe.Relay(true);
+        downloadRelay=ManagedDownloadPipe.Relay(false);
         accept=Task.Run(()=>Accept(pipe));
     }
     async Task Accept(NamedPipeServerStream next){
@@ -93,6 +96,7 @@ public sealed class SuiteServer : IAsyncDisposable
         }
     }
     public async ValueTask DisposeAsync(){
+        musicRelay?.Dispose();downloadRelay?.Dispose();
         stop.Cancel();
         if(accept!=null)await accept;
         await Task.WhenAll(handlers.Values);
