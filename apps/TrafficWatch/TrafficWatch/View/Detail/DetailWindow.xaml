@@ -1,4 +1,4 @@
-<Window x:Class="TrafficWatch.View.DetailWindow"
+<Window Icon="pack://application:,,,/TrafficWatch;component/Assets/traffic.ico" x:Class="TrafficWatch.View.DetailWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -15,7 +15,7 @@
         MouseEnter="Window_MouseEnter"
         MouseLeave="Window_MouseLeave"
         MouseMove="Window_MouseMove"
-        Height="290" Width="290" Background="#F9808080" AllowsTransparency="True" Foreground="White">
+        Height="290" Width="290" Background="#F51C334C" AllowsTransparency="True" Foreground="White">
 
     <Window.Resources>
         <WindowChrome x:Key="WindowChromeKey">

@@ -18,10 +18,11 @@ namespace TrafficWatch.View.Dashboard
         private readonly DownloadManagerService _downloadService;
         private readonly DispatcherTimer _refreshTimer;
 
-        public DownloadManagerTab(AddonInfo addonInfo)
+        public DownloadManagerTab(AddonInfo addonInfo, bool preview = false)
         {
             InitializeComponent();
             _addonInfo = addonInfo;
+            if (preview) { TxtActiveDownloads.Text="3"; TxtDownloadSpeed.Text="2.4 MB/s"; TxtStatus.Text="QA"; return; }
             _downloadService = new DownloadManagerService();
             
             // پیکربندی سرویس بر اساس تنظیمات افزونه
@@ -85,7 +86,7 @@ namespace TrafficWatch.View.Dashboard
                 if (status.IsRunning)
                 {
                     TxtStatus.Text = "متصل";
-                    TxtStatus.Foreground = System.Windows.Media.Brushes.Green;
+                    TxtStatus.Foreground = System.Windows.Media.Brushes.PaleGreen;
                     TxtActiveDownloads.Text = status.ActiveDownloads.ToString();
                     TxtDownloadSpeed.Text = FormatSpeed(status.TotalDownloadSpeed);
 
@@ -96,7 +97,7 @@ namespace TrafficWatch.View.Dashboard
                 else
                 {
                     TxtStatus.Text = "قطع ارتباط";
-                    TxtStatus.Foreground = System.Windows.Media.Brushes.Red;
+                    TxtStatus.Foreground = System.Windows.Media.Brushes.LightSalmon;
                     TxtActiveDownloads.Text = "0";
                     TxtDownloadSpeed.Text = "0 KB/s";
                     DownloadsList.Children.Clear();
