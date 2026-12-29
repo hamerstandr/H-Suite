@@ -49,12 +49,14 @@ Get-AuthenticodeSignature .\H-Suite-Setup.exe | Select-Object Status,StatusMessa
 
 ## پروژه‌های مرتبط
 
-| مخزن اصلی | کد داخل مجموعه | نقش |
-| --- | --- | --- |
-| [TrafficWatch](https://github.com/hamerstandr/TrafficWatch) | [سورس](apps/TrafficWatch/) | نمایش مصرف و ارسال فرمان از پنجرهٔ مانیتورینگ |
-| [music-player-H](https://github.com/hamerstandr/music-player-H) | [سورس](apps/music-player-H/) | پخش، گزارش درصد زمان و دریافت فرمان |
-| [DownloadManagerH](https://github.com/hamerstandr/DownloadManagerH) | [سورس](apps/DownloadManagerH/) | گزارش تعداد موارد و کنترل صف |
-| [ToDoHWork2](https://github.com/hamerstandr/ToDoHWork2) | [سورس](apps/ToDoHWork2/) | دفترها و گزارش تعداد دفترهای باز |
+| مخزن اصلی | کد داخل مجموعه | انتشار مستقل (Releases) | بسته‌های توسعه (Packages) | نقش |
+| --- | --- | --- | --- | --- |
+| [TrafficWatch](https://github.com/hamerstandr/TrafficWatch) | [سورس](apps/TrafficWatch/) | [Releases](https://github.com/hamerstandr/TrafficWatch/releases) | [Packages](https://github.com/users/hamerstandr/packages?repo_name=TrafficWatch) | نمایش مصرف و ارسال فرمان از پنجرهٔ مانیتورینگ |
+| [music-player-H](https://github.com/hamerstandr/music-player-H) | [سورس](apps/music-player-H/) | [Releases](https://github.com/hamerstandr/music-player-H/releases) | [Packages](https://github.com/users/hamerstandr/packages?repo_name=music-player-H) | پخش صوت و ویدیو، گزارش درصد زمان و دریافت فرمان |
+| [DownloadManagerH](https://github.com/hamerstandr/DownloadManagerH) | [سورس](apps/DownloadManagerH/) | [Releases](https://github.com/hamerstandr/DownloadManagerH/releases) | [Packages](https://github.com/users/hamerstandr/packages?repo_name=DownloadManagerH) | گزارش تعداد موارد و کنترل صف دانلود |
+| [ToDoHWork2](https://github.com/hamerstandr/ToDoHWork2) | [سورس](apps/ToDoHWork2/) | [Releases](https://github.com/hamerstandr/ToDoHWork2/releases) | [Packages](https://github.com/users/hamerstandr/packages?repo_name=ToDoHWork2) | مدیریت دفترهای کار و گزارش تعداد دفترهای باز |
+
+نسخه‌های مستقل هر پروژه ممکن است با نسخهٔ داخل H Suite متفاوت باشند. برای تجربهٔ یکپارچه، نسخهٔ H Suite را از [Releases مجموعه](https://github.com/hamerstandr/H-Suite/releases) دریافت کنید. وجود پیوند به Releases یا Packages به‌تنهایی به معنای انتشار فایل نصبی نیست؛ وضعیت واقعی هر نسخه، توضیحات انتشار و امضای فایل را در همان صفحه بررسی کنید.
 
 پنجره‌های H.Focus، H.Notes، H.Storage، H.Drop، H.Clipboard، H.Gallery و H.Remote در [H.Center](HSuite/Center/) قرار دارند و باز بودن خود را به سرور اعلام می‌کنند. [H.Core](HSuite/H.Core/) مسئول ارتباط و [H.UI](HSuite/H.UI/) مسئول تم و گزارش وضعیت است.
 
