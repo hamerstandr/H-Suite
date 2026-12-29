@@ -1,0 +1,81 @@
+name: H Suite developer packages and source prerelease
+on:
+  push:
+    tags: ['v1.2.10']
+permissions: {}
+concurrency:
+  group: hsuite-publication-v1.2.10
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'hamerstandr/H-Suite'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack and test package-only consumer
+        shell: pwsh
+        run: ./HSuite/Test-DeveloperPackages.ps1 -Output (Join-Path $env:RUNNER_TEMP 'hsuite-dev-packages')
+      - name: Run existing shared-library contract tests
+        run: dotnet run --project HSuite/Tests -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hsuite-dev-packages
+          path: ${{ runner.temp }}/hsuite-dev-packages/*.nupkg
+          if-no-files-found: error
+
+  packages:
+    needs: verify
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: hsuite-dev-packages
+          path: packages
+      - name: Publish only verified libraries
+        shell: pwsh
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = 'https://nuget.pkg.github.com/hamerstandr/index.json'
+          foreach($package in @('hamerstandr.HSuite.Core','hamerstandr.HSuite.UI')){
+            dotnet nuget push "packages/$package.1.2.10.nupkg" --source $source --api-key $env:NUGET_AUTH_TOKEN --skip-duplicate
+            if($LASTEXITCODE){throw "Package publication failed: $package"}
+          }
+
+  source-prerelease:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create source-only prerelease if absent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/tags/v1.2.10'
+          test -s docs/releases/v1.2.10.md
+          if gh release view v1.2.10 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; leaving unchanged."
+          else
+            gh release create v1.2.10 --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "H Suite 1.2.10 (source prerelease)" --notes-file docs/releases/v1.2.10.md
+          fi
