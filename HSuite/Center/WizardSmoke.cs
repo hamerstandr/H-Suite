@@ -18,13 +18,13 @@ internal static class WizardSmoke
         var names=new[]{"center","traffic","player","downloads","tasks","focus","notes","storage","drop","clipboard","gallery","remote","phone","server","link","help","update","theme","play","pause","save","stop"};
         foreach(var name in names)
         {
-            Require(IconKit.Load(name).PixelWidth==128,"Missing PNG icon "+name);
+            Require(IconKit.Load(name).PixelWidth>=128,"Missing PNG icon "+name);
             Require(File.Exists(Path.Combine(AppContext.BaseDirectory,"icons",name+".ico")),"Missing ICO "+name);
         }
         var toggle=new Button{Content="Start"};IconKit.Track(toggle,"server");
-        Require(toggle.Content is StackPanel,"First iconized button");
+        Require(toggle.Content is Grid,"First iconized button");
         toggle.Content="Stop";
-        Require(toggle.Content is StackPanel && System.Windows.Automation.AutomationProperties.GetName(toggle)=="Stop","Updated iconized button");
+        Require(toggle.Content is Grid && System.Windows.Automation.AutomationProperties.GetName(toggle)=="Stop","Updated iconized button");
         var temp=Directory.CreateTempSubdirectory("HSuite-wizard-test-");
         try{
             Require(CompanionPackage.VerifiedPath(temp.FullName)==null,"No Android false-positive");

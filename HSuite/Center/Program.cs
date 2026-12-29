@@ -28,51 +28,55 @@ public static class Program
             return app+" • "+status;
         }));
     }
-    static Brush GlassButtonBrush(bool hover){
-        if(SystemParameters.HighContrast)return SystemColors.ControlBrush;
-        var b=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,1)};
-        b.GradientStops.Add(new GradientStop(hover?Color.FromArgb(220,49,111,125):Color.FromArgb(190,31,76,92),0));
-        b.GradientStops.Add(new GradientStop(hover?Color.FromArgb(220,36,72,100):Color.FromArgb(175,24,51,75),1));
-        b.Freeze(); return b;
-    }
     [STAThread] public static void Main(string[] args)
     {
         if(args.Length==1 && args[0]=="--test-suite"){Smoke.Run().GetAwaiter().GetResult();return;}
         var app=new Application();
         if(args.Length==1 && args[0]=="--test-wizard"){WizardSmoke.Run();return;}
         H.UI.Glass.Install(true);
+        CenterChrome.Install(app);
+        if(args.Length==2 && args[0]=="--test-center-layout") { app.ShutdownMode=ShutdownMode.OnExplicitShutdown; VisualSmoke.Run(BuildWindow(app,"home",false), args[1]); return; }
         var firstRun=args.Length==1 && args[0]=="wizard";
         var mode=args.Length==0||firstRun?"home":args[0];
         using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
+        app.Run(BuildWindow(app,mode,firstRun));
+    }
+    internal static Window BuildWindow(Application app,string mode,bool firstRun)
+    {
         H.Core.SuiteServer? hub=null;
-        if(mode=="storage"){app.Run(new Storage());return;}
-        if(mode is "drop" or "clipboard" or "gallery" or "remote"){app.Run(new LinkWindow(mode));return;}
-        var panel=new StackPanel{Margin=new Thickness(25)};
-        var win=new Window{Title="H Suite",Content=new ScrollViewer{Content=panel},Width=510,Height=705,MinWidth=360,MinHeight=420,FlowDirection=FlowDirection.RightToLeft,WindowStartupLocation=WindowStartupLocation.CenterScreen};
-        H.UI.Glass.Attach(win,true);
-        IconKit.WindowIcon(win,mode=="home"?"center":mode);
+        if(mode=="storage")return new Storage();
+        if(mode is "drop" or "clipboard" or "gallery" or "remote")return new LinkWindow(mode);
+        var panel=new StackPanel{Margin=new Thickness(18)};
+        Panel section=panel;
+        var scroll=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        var win=new Window{Title="H Suite",Content=scroll,Width=mode=="home"?760:535,Height=730,MinWidth=405,MinHeight=450,FlowDirection=FlowDirection.RightToLeft,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        CenterChrome.Window(win,mode=="home"?"center":mode);
+        void Group(string title,string icon,bool tiles=false)
+        {
+            var body=new StackPanel();
+            body.Children.Add(CenterChrome.Heading(icon,title,17));
+            var card=CenterChrome.Card(body);
+            if(tiles && icon=="center")panel.Children.Insert(1,card);
+            else if(tiles && icon=="phone")panel.Children.Insert(2,card);
+            else panel.Children.Add(card);
+            if(tiles){
+                var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=1};
+                grid.SizeChanged+=(_,_)=>grid.Columns=grid.ActualWidth>=570?2:1;
+                body.Children.Add(grid);section=grid;
+            }else section=body;
+        }
         TextBlock Text(string text,int size=16)
         {
-            var t=new TextBlock{Text=text,FontSize=size,Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,Margin=new Thickness(4,8,4,10),TextWrapping=TextWrapping.Wrap};
-            panel.Children.Add(t);return t;
+            var t=new TextBlock{Text=text,FontSize=size,FontWeight=size>=20?FontWeights.SemiBold:FontWeights.Normal,
+                Foreground=size<=13?CenterChrome.Muted:CenterChrome.Text,Margin=new Thickness(4,5,4,8),TextWrapping=TextWrapping.Wrap};
+            section.Children.Add(t);return t;
         }
         Button Add(string name, Action action, string key="help")
         {
-            var button=new Button{Content=name,Padding=new Thickness(14,9,14,9),Margin=new Thickness(2,4,2,4),
-                Background=GlassButtonBrush(false),Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,FontSize=15,MinHeight=46,HorizontalContentAlignment=HorizontalAlignment.Stretch};
-            var rim=new FrameworkElementFactory(typeof(Border));
-            rim.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
-            rim.SetValue(Border.PaddingProperty,new Thickness(14,10,14,10));
-            rim.SetValue(Border.BorderBrushProperty,new SolidColorBrush(Color.FromArgb(86,167,235,239)));
-            rim.SetValue(Border.BorderThicknessProperty,new Thickness(0.7));
-            rim.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Button.BackgroundProperty));
-            rim.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
-            button.Template=new ControlTemplate(typeof(Button)){VisualTree=rim};
+            var button=new Button{Content=name,FontSize=14,MinHeight=46,HorizontalContentAlignment=HorizontalAlignment.Stretch};
             IconKit.Track(button,key);
-            button.MouseEnter+=(_,_)=>button.Background=GlassButtonBrush(true);
-            button.MouseLeave+=(_,_)=>button.Background=GlassButtonBrush(false);
-            button.Click+=(_,_)=>{try{action();}catch(Exception e){MessageBox.Show(e.Message);}};
-            panel.Children.Add(button);return button;
+            button.Click+=(_,_)=>{try{action();}catch(Exception e){MessageBox.Show(win,e.Message,win.Title);}};
+            section.Children.Add(button);return button;
         }
         void Launch(string relative,string args="")
         {
@@ -82,6 +86,7 @@ public static class Program
         if(mode=="focus"){
             win.Title="H.Focus";
             Text("H.Focus   /   تمرکز",24);
+            Group("\u0632\u0645\u0627\u0646\u200c\u0633\u0646\u062c","focus");
             var clock=Text("25:00",64);
             var remaining=TimeSpan.FromMinutes(25);
             var watch=new Stopwatch();
@@ -101,12 +106,13 @@ public static class Program
         } else if(mode=="notes"){
             win.Title="H.Notes";
             Text("H.Notes   /   یادداشت محلی",22);
+            Group("\u06cc\u0627\u062f\u062f\u0627\u0634\u062a\u200c\u0645\u0646","notes");
             var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite");
             Directory.CreateDirectory(folder);
             var path=Path.Combine(folder,"notes.txt");
             var editor=new TextBox{Height=320,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 FlowDirection=FlowDirection.RightToLeft,Padding=new Thickness(10),FontSize=16};
-            panel.Children.Add(editor);
+            section.Children.Add(editor);
             string original=File.Exists(path)?File.ReadAllText(path):"";
             editor.Text=original;
             var state=Text("فقط روی این رایانه");
@@ -122,15 +128,17 @@ public static class Program
             Add("ذخیره",Save,"save");
             win.Closing+=(_,e)=>{try{Save();}catch(Exception x){e.Cancel=true;MessageBox.Show(x.Message);}};
         } else {
-            Text("H Suite   /   مرکز برنامه‌ها",24);
+            panel.Children.Add(CenterChrome.Heading("center","H Suite / مرکز برنامه‌ها",24));
+            Group("\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632\u06cc","phone");
             void ShowWizard()=>new ConnectionWizard(root,chosen=>Launch(@"Center\H.Center.exe",chosen)){Owner=win}.ShowDialog();
             Add("راه‌اندازی و اتصال گوشی",ShowWizard,"phone");
             if(firstRun)win.Loaded+=(_,_)=>win.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(ShowWizard));
             Text("مرکز اتصال و شبکه",13);
+            Group("\u0648\u0636\u0639\u06cc\u062a \u0627\u062a\u0635\u0627\u0644","server");
             LinkWindow? dashboard=null;
             var connection=Text("سرور محلی • خاموش",15);
             var toggle=Add("راه‌اندازی سرور H Suite",()=>{},"server");
-            var online=Text("",14);
+            var online=Text("",14);online.Visibility=Visibility.Collapsed;
             async System.Threading.Tasks.Task Disconnect()
             {
                 if(hub==null)return;
@@ -140,7 +148,7 @@ public static class Program
                 await old.DisposeAsync();
                 connection.Text="سرور خاموش است";
                 toggle.Content="راه‌اندازی سرور H Suite";
-                online.Text="";
+                online.Text="";online.Visibility=Visibility.Collapsed;
             }
             void Connect()
             {
@@ -158,7 +166,7 @@ public static class Program
                 finally{toggle.IsEnabled=true;}
             };
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
-            timer.Tick+=(_,_)=>{if(hub!=null)online.Text=PersianSummary(hub.Summary());};
+            timer.Tick+=(_,_)=>{if(hub!=null){online.Text=PersianSummary(hub.Summary());online.Visibility=string.IsNullOrWhiteSpace(online.Text)?Visibility.Collapsed:Visibility.Visible;}};
             timer.Start();
             win.Closed+=(_,_)=>{
                 timer.Stop();
@@ -177,19 +185,21 @@ public static class Program
                 dashboard.Show();
             },"link");
             Text("با روشن کردن سرور، برنامه‌های همین حساب ویندوز می‌توانند وضعیت بفرستند و پخش یا صف دانلود را کنترل کنند.",13);
+            Group("\u06a9\u0646\u062a\u0631\u0644 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627","remote");
             var controls=new WrapPanel();
-            panel.Children.Add(controls);
+            section.Children.Add(controls);
             foreach(var code in Enum.GetValues<H.Core.ActionCode>()){
-                var label=ActionLabel(code);var action=new Button{Content=label,Padding=new Thickness(12,9,12,9),Margin=new Thickness(3),MinHeight=42,Foreground=SystemParameters.HighContrast?SystemColors.ControlTextBrush:Brushes.White,Background=GlassButtonBrush(false)};
+                var label=ActionLabel(code);var action=new Button{Content=label,Padding=new Thickness(12,9,12,9),Margin=new Thickness(3),MinHeight=42};
                 action.Click+=async(_,_)=>{
                     action.IsEnabled=false;
                     try{connection.Text=await H.Core.Bus.Send(code)?"فرمان پذیرفته شد":"سرور یا برنامهٔ مقصد آماده نیست";}
                     catch(Exception ex){connection.Text=ex.Message;}
                     finally{action.IsEnabled=true;}
                 };
-                IconKit.Decorate(action,code.ToString().Contains("Pause")?"pause":code.ToString().Contains("Resume")||code.ToString().Contains("Play")?"play":"remote",label,20);
+                IconKit.Decorate(action,code switch { H.Core.ActionCode.PauseQueue=>"pause",H.Core.ActionCode.ResumeQueue=>"play",H.Core.ActionCode.Toggle=>"play",H.Core.ActionCode.Stop=>"stop",_=>"remote" },label,20);
                 controls.Children.Add(action);
             }
+            Group("\u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627\u06cc \u0631\u0627\u06cc\u0627\u0646\u0647","center",true);
             Add("شبکه و کنترل • TrafficWatch",()=>Launch(@"Traffic\TrafficWatch.exe"),"traffic");
             Add("پخش موسیقی • Music Player H",()=>Launch(@"Player\MusicPlayerH.exe"),"player");
             Add("مدیر دانلود • DownloadManagerH",()=>Launch(@"Downloads\DownloadManagerH.exe"),"downloads");
@@ -197,11 +207,12 @@ public static class Program
             Add("تمرکز • H.Focus",()=>Launch(@"Center\H.Center.exe","focus"),"focus");
             Add("یادداشت • H.Notes",()=>Launch(@"Center\H.Center.exe","notes"),"notes");
             Add("تحلیل فضای دیسک • H.Storage",()=>Launch(@"Center\H.Center.exe","storage"),"storage");
-            Text("اتصال گوشی • جفت‌سازی خصوصی",13);
+            Group("\u0627\u0628\u0632\u0627\u0631\u0647\u0627\u06cc \u0647\u0645\u0631\u0627\u0647","phone",true);
             Add("تبادل فایل • H.Drop",()=>Launch(@"Center\H.Center.exe","drop"),"drop");
             Add("اشتراک متن • H.Clipboard",()=>Launch(@"Center\H.Center.exe","clipboard"),"clipboard");
             Add("گالری تصاویر • H.Gallery",()=>Launch(@"Center\H.Center.exe","gallery"),"gallery");
             Add("کنترل موسیقی، دانلود و فایل • H.Remote",()=>Launch(@"Center\H.Center.exe","remote"),"remote");
+            Group("\u0634\u062e\u0635\u06cc\u200c\u0633\u0627\u0632\u06cc \u0648 \u0628\u0647\u200c\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06cc","theme");
             Add("تغییر رنگ منو",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet),"theme");
             var status=Text("به‌روزرسانی با تأیید شما",13);
             async void Update(){
@@ -220,6 +231,6 @@ public static class Program
             }
             Add("بررسی به‌روزرسانی مجموعه",Update,"update");
         }
-        app.Run(win);
+        return win;
     }
 }

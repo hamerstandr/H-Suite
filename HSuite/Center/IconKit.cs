@@ -24,10 +24,13 @@ internal static class IconKit
 
     internal static FrameworkElement Content(string key, string caption, int size = 27)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var row=new Grid { VerticalAlignment=VerticalAlignment.Center };
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         if (File.Exists(Path.Combine(AppContext.BaseDirectory, "icons", key + ".png")))
-            row.Children.Add(new Image { Source = Load(key), Width = size, Height = size, Margin = new Thickness(0, 0, 10, 0) });
-        row.Children.Add(new TextBlock { Text = caption, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            row.Children.Add(new Image { Source = Load(key), Width = size, Height = size, Margin = new Thickness(0, 0, 9, 0) });
+        var label=new TextBlock { Text=caption, VerticalAlignment=VerticalAlignment.Center, TextWrapping=TextWrapping.Wrap };
+        Grid.SetColumn(label,1);row.Children.Add(label);
         return row;
     }
 
