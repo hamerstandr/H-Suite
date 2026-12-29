@@ -20,9 +20,9 @@ namespace H.Center;
 
 public sealed class LinkWindow:Window
 {
-    readonly TextBox url=new(){Padding=new Thickness(10)};
+    readonly TextBox url=new(){Padding=new Thickness(10),FlowDirection=FlowDirection.LeftToRight};
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,14)};
-    readonly Image qr=new(){Height=270,Width=270};
+    readonly Image qr=new(){Height=240,Width=240,Stretch=System.Windows.Media.Stretch.Uniform};
     readonly Button start=new(){Content="شروع نشست خصوصی",Padding=new Thickness(12)};
     readonly CancellationTokenSource life=new();
     X509Certificate2? nativeCertificate;
@@ -40,11 +40,11 @@ public sealed class LinkWindow:Window
         Title=name switch{"dashboard"=>"داشبورد گوشی","drop"=>"انتقال فایل","remote"=>"کنترل و اشتراک رسانه","clipboard"=>"اشتراک متن","gallery"=>"نگارخانه",_=>"H Suite"};
         Width=555;Height=755;
         MinWidth=420;MinHeight=485;
-        IconKit.WindowIcon(this,name=="dashboard"?"server":name);
+        CenterChrome.Window(this,name=="dashboard"?"server":name);
         IconKit.Track(start,"link");IconKit.Track(nativeStart,"phone");
-        var panel=new StackPanel{Margin=new Thickness(24)};
-        Content=new ScrollViewer{Content=panel};
-        panel.Children.Add(new TextBlock{Text=Title,FontSize=30});
+        var panel=new StackPanel{Margin=new Thickness(6)};
+        Content=new ScrollViewer{Content=CenterChrome.Card(panel),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        panel.Children.Add(CenterChrome.Heading(name=="dashboard"?"server":name,Title,23));
         panel.Children.Add(new TextBlock{Text="ارتباط خصوصی و رمزنگاری‌شده • ۱۵ دقیقه\n"+(name switch{
             "dashboard"=>"نمایش وضعیت برنامه‌های متصل؛ بدون دسترسی به فایل یا کنترل.",
             "drop"=>"فقط فایل‌های انتخابی؛ برای دریافت فایل در رایانه، مقصد را تأیید کنید.",

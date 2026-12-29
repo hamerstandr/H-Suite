@@ -26,7 +26,7 @@ internal sealed class ConnectionWizard : Window
         this.bundle=bundle;this.openMode=openMode;
         Title="H Suite – راه‌اندازی مرحله‌ای";Width=580;Height=585;MinWidth=420;MinHeight=460;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        IconKit.WindowIcon(this,"phone");
+        CenterChrome.Window(this,"phone");
         var outer=new DockPanel{Margin=new Thickness(24)};
         Content=outer;
         var navigation=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -34,9 +34,9 @@ internal sealed class ConnectionWizard : Window
         navigation.Children.Add(back);navigation.Children.Add(next);
         back.Click+=(_,_)=>{if(step>0)step--;Render();};
         next.Click+=(_,_)=>{if(step<2){step++;Render();}else Close();};
-        var top=new StackPanel();top.Children.Add(stepLabel);top.Children.Add(heading);
+        var top=new StackPanel();top.Children.Add(CenterChrome.Heading("phone","H Suite",17));top.Children.Add(stepLabel);top.Children.Add(heading);
         DockPanel.SetDock(top,Dock.Top);outer.Children.Add(top);
-        outer.Children.Add(new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        outer.Children.Add(new ScrollViewer{Content=CenterChrome.Card(page),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         Render();
     }
 
