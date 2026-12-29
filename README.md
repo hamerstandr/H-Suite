@@ -37,6 +37,28 @@ Get-AuthenticodeSignature .\H-Suite-Setup.exe | Select-Object Status,StatusMessa
 
 بسته‌های NuGet `hamerstandr.HSuite.Core` و `hamerstandr.HSuite.UI` با نسخهٔ `1.2.10` برای `.NET 10` روی ویندوز آماده شده‌اند. وضعیت واقعی انتشار را در [Packages](https://github.com/users/hamerstandr/packages?repo_name=H-Suite) بررسی کنید؛ انتشار و سطح دسترسی به مجوز GitHub وابسته است. پس از نمایش بسته و مجاز بودن حساب، منبع NuGet `https://nuget.pkg.github.com/hamerstandr/index.json` را طبق [راهنمای رسمی GitHub](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry) اضافه کنید. توکن را در سورس، README یا فایل عمومی ذخیره نکنید. این دو کتابخانه جایگزین فایل Setup نیستند.
 
+## تصاویر واقعی رابط برنامه‌ها
+
+رندرهای زیر از کنترل‌های واقعی WPF نسخهٔ یکپارچهٔ H Suite در [کامیت `4e8706fc`](https://github.com/hamerstandr/H-Suite/commit/4e8706fc4a4173dac96b1ba68827c1c5a626b4d8)، با دادهٔ آزمایشی در محیط ایزولهٔ ویندوز به دست آمده‌اند. [چهار کار موفق مرکز، پایش، موسیقی و دفتر کار در CI](https://github.com/hamerstandr/H-Suite/actions/runs/52500021182) و [آزمون تصویری موفق مدیر دانلود](https://github.com/hamerstandr/H-Suite/actions/runs/52500535142) قابل بررسی‌اند. این تصاویر دادهٔ کاربران واقعی ندارند و به‌معنی تأیید نصب یا ارتباط گوشی نیستند. در خروجی‌های آینه‌ای موسیقی و دفتر کار، فقط جهت افقی اصلاح شده است.
+
+### مرکز و راه‌اندازی
+
+| نمای بزرگ | نمای فشرده |
+| --- | --- |
+| ![مرکز برنامه‌ها با کارت‌های فارسی](docs/screenshots/center-wide.png) | ![مرکز برنامه‌ها در پنجرهٔ فشرده](docs/screenshots/center-compact.png) |
+| راه‌اندازی | کنترل همراه |
+| ![ویزارد راه‌اندازی H Suite](docs/screenshots/center-wizard.png) | ![صفحهٔ کنترل همراه آزمایشی](docs/screenshots/center-remote.png) |
+
+### برنامه‌های مجموعه
+
+| TrafficWatch | Music Player H |
+| --- | --- |
+| ![نمای آزمایشی رابط پایش](docs/screenshots/traffic-monitor.png) | ![پخش‌کنندهٔ موسیقی با صف آزمایشی](docs/screenshots/music-wide.png) |
+| [داشبورد پایش](docs/screenshots/traffic-dashboard.png) | [نمای فشردهٔ پخش‌کننده](docs/screenshots/music-compact.png) |
+| **DownloadManagerH** | **ToDoHWork2** |
+| ![مدیر دانلود با دادهٔ آزمایشی و تم تیره](docs/screenshots/download-main.png) | ![دفتر کار با وظایف آزمایشی](docs/screenshots/todo-wide.png) |
+| [تم روشن مدیر دانلود](docs/screenshots/download-light.png) · [پنجره افزودن دانلود](docs/screenshots/download-add.png) | [نمای فشردهٔ دفتر کار](docs/screenshots/todo-compact.png) |
+
 ## شروع کار
 
 ۱. از Start، برنامهٔ **H Suite** را باز و «راه‌اندازی سرور H Suite» را انتخاب کنید. سرور تنها برای حساب جاری ویندوز فعال است. این کار یک درگاه عمومی اینترنت باز نمی‌کند.
