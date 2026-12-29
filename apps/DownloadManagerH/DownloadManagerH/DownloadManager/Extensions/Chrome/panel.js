@@ -87,7 +87,8 @@ $('confirmed-handoff').onchange=async()=>{
 $('selection').onchange=async()=>{
  try{const enable=$('selection').checked;const granted=enable?await api.permissions.request({permissions:['activeTab','scripting']}):false;
   if(!enable)await api.permissions.remove({permissions:['activeTab','scripting']});
-  show(granted?'دسترسی انتخاب پیوند فعال شد؛ افزونه را در زبانهٔ مورد نظر دوباره باز کنید.':'دسترسی انتخاب پیوند غیرفعال است.');
+  if(!granted)clearVideoDiscovery();
+  show(granted?'دسترسی انتخابی زبانه فعال شد؛ افزونه را در زبانهٔ مورد نظر دوباره باز کنید.':'دسترسی انتخابی زبانه غیرفعال است.');
  }catch(e){show('ناموفق: '+e.message);}await render();
 };
 $('collect').onclick=()=>run(async()=>{
@@ -101,5 +102,41 @@ $('collect').onclick=()=>run(async()=>{
   }return [...result];
  }});
  const urls=cleanLinks(result||[]);if(!urls.length)throw new Error('هیچ پیوندی در انتخاب شما پیدا نشد.');await openReview(urls);
+});
+function clearVideoDiscovery(){
+ $('video-result').textContent='';$('video-result').hidden=true;$('video-official').hidden=true;
+ $('video-direct').hidden=true;$('video-links').value='';
+}
+function showYouTubeDiscovery(){
+ $('video-result').hidden=false;
+ $('video-result').textContent='زبانهٔ یوتیوب شناسایی شد. دریافت ویدیوهای خودتان از استودیو یا Takeout و مشاهدهٔ آفلاین مجاز در YouTube Premium انجام می‌شود.';
+ $('video-official').hidden=false;
+ show('بررسی زبانه انجام شد؛ هیچ پیوندی به برنامه ارسال نشد.');
+}
+$('detect-video').onclick=()=>run(async()=>{
+ clearVideoDiscovery();
+ if(!await api.permissions.contains({permissions:['activeTab','scripting']}))throw new Error('ابتدا در تنظیمات، دسترسی انتخابی زبانه را فعال کنید و افزونه را در زبانهٔ دلخواه دوباره باز کنید.');
+ const [tab]=await api.tabs.query({active:true,currentWindow:true});
+ if(!Number.isInteger(tab?.id)||tab.incognito||tab.pendingUrl)throw new Error('زبانهٔ معتبر و آماده پیدا نشد.');
+ let origin=null;
+ if(tab.url){
+  let page;try{page=new URL(tab.url);}catch{throw new Error('نشانی زبانه معتبر نیست.');}
+  if(!['http:','https:'].includes(page.protocol))throw new Error('فقط صفحات HTTP(S) قابل بررسی‌اند.');
+  if(classifyYouTubeUrl(tab.url)){showYouTubeDiscovery();return;}
+  origin=page.origin;
+ }
+ // Existing optional activeTab permission, one explicit top-frame inspection.
+ const rows=await api.scripting.executeScript({target:{tabId:tab.id},func:inspectVisibleMedia});
+ const result=rows?.length===1?rows[0].result:null;
+ if(result?.supported!==true||(origin&&origin!==result.origin))throw new Error('صفحه تغییر کرده یا از بررسی پشتیبانی نمی‌کند؛ افزونه را دوباره باز کنید.');
+ if(classifyYouTubeUrl(result.origin)){showYouTubeDiscovery();return;}
+ const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,100):0;
+ const videos=count(result.videos),audios=count(result.audios);
+ const links=directVideoLinks(result.links,result.origin);
+ $('video-result').hidden=false;
+ $('video-result').textContent=videos||audios?'پخش‌کنندهٔ قابل‌مشاهده: '+videos+' ویدیو و '+audios+' صوت. شناسایی به معنی مجوز دریافت یا فایل قابل دانلود نیست.':'پخش‌کنندهٔ قابل‌مشاهده‌ای پیدا نشد.';
+ if(links.length){$('video-direct').hidden=false;$('video-links').value=links.join('\n');}
+ else $('video-result').textContent+=' پیوند صریح و مستقیم دریافت فایل ویدیویی پیدا نشد.';
+ show('بررسی زبانه انجام شد؛ هیچ پیوندی به برنامه ارسال نشد.');
 });
 render().catch(e=>show('ناموفق: '+e.message));

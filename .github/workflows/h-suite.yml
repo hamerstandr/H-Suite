@@ -17,6 +17,9 @@ jobs:
       - run: dotnet run --project HSuite/Center -c Release -- --test-suite
       - run: dotnet run --project HSuite/Center -c Release -- --test-wizard
       - run: node HSuite/Tests/browser-connector.cjs
+      - run: node HSuite/Tests/browser-candidate.cjs
+      - run: node HSuite/Tests/browser-panel.cjs
+      - run: node HSuite/Tests/browser-video-discovery.cjs
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: ./HSuite/Build.ps1
