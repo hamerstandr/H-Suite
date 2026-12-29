@@ -257,6 +257,7 @@ namespace DownloadManagerH.Windows
                     Group = dialog.Group,
                     Status = DownloadStatus.Pending,
                     ScheduledTime = dialog.ScheduledTime,
+                    ExpectedSha256 = dialog.ExpectedSha256,
                     Speed = "-",
                     ParallelParts=Settings.ParallelParts
                 };
@@ -281,16 +282,18 @@ namespace DownloadManagerH.Windows
         {
             if (dgDownloads.SelectedItem is DownloadItem item)
             {
-                var menu = dgDownloads.ContextMenu;
-                //menu.Items.Filter
-                var menuItems=menu.Items;
-                var menuStart = (MenuItem)menuItems[0]; //menu.FindName("menuStart");
-                var menuPause = (MenuItem)menuItems[1]; //menu.FindName("menuPause");
-                var menuResume = (MenuItem)menuItems[2]; //menu.FindName("menuResume");
-                var menuRemove = (MenuItem)menuItems[3]; //menu.FindName("menuRemove");
-                var menuOpenFolder = (MenuItem)menuItems[4]; //menu.FindName("menuOpenFolder");
-                var menuOpenFile = (MenuItem)menuItems[5]; //menu.FindName("menuOpenFile");
-                var menuDetails = (MenuItem)menuItems[6]; //menu.FindName("menuDetails");
+                // Use semantic menu names; inserting actions must not change the enabled state of
+                // Retry, Remove, Open folder/file or other existing commands.
+                var menuItems=dgDownloads.ContextMenu.Items.OfType<MenuItem>().ToArray();
+                var menuStart=menuItems.First(m=>m.Name=="menuStart");
+                var menuPause=menuItems.First(m=>m.Name=="menuPause");
+                var menuResume=menuItems.First(m=>m.Name=="menuResume");
+                var menuOpenFolder=menuItems.First(m=>m.Name=="menuOpenFolder");
+                var menuOpenFile=menuItems.First(m=>m.Name=="menuOpenFile");
+                menuItems.First(m=>m.Name=="menuRemove").IsEnabled=true;
+                menuItems.First(m=>m.Name=="menuDetails").IsEnabled=true;
+                menuItems.First(m=>m.Name=="menuChangeGroup").IsEnabled=true;
+                menuItems.First(m=>m.Name=="menuManageGroups").IsEnabled=true;
 
                 bool canStart = item.Status == DownloadStatus.Pending || item.Status == DownloadStatus.Stopped || item.Status == DownloadStatus.Failed;
                 bool canPause = item.Status == DownloadStatus.Downloading;
@@ -302,6 +305,9 @@ namespace DownloadManagerH.Windows
                 menuResume.IsEnabled = canResume;
                 menuOpenFolder.IsEnabled = isCompleted || !string.IsNullOrWhiteSpace(item.SavePath);
                 menuOpenFile.IsEnabled = isCompleted;
+                menuItems.First(m=>m.Name=="menuOpenWith").IsEnabled=isCompleted;
+                menuItems.First(m=>m.Name=="menuOpenPlayer").IsEnabled=MediaPlayerHandoff.IsEligibleName(item);
+                menuItems.First(m=>m.Name=="menuRetry").IsEnabled=item.Status is DownloadStatus.Failed or DownloadStatus.Completed;
             }
             else
             {
@@ -583,6 +589,12 @@ namespace DownloadManagerH.Windows
             }
         }
 
+        private void MenuOpenPlayer_Click(object sender, RoutedEventArgs e)
+        {
+            if(dgDownloads.SelectedItem is DownloadItem item && !MediaPlayerHandoff.TryOpen(item,out var message))
+                CustomMessageBox.Show(message,"پخش‌کنندهٔ H",CustomMessageBoxType.OK);
+        }
+
         private void MenuOpenFile_Click(object sender, RoutedEventArgs e)
         {
             if (dgDownloads.SelectedItem is DownloadItem item)
@@ -841,6 +853,7 @@ namespace DownloadManagerH.Windows
                                 FileName = dialog.FileName,
                                 SavePath = dialog.SavePath,
                                 Group = dialog.Group, ScheduledTime = dialog.ScheduledTime,
+                                ExpectedSha256 = dialog.ExpectedSha256,
                                 Status = DownloadStatus.Pending,
                                 Speed = "-",
                                 ParallelParts=Settings.ParallelParts

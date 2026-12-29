@@ -34,6 +34,7 @@ namespace DownloadManagerH.Windows.Dialog
             txtUrl.Text = item.Url;
             txtTotalSize.Text = FormatSize(_item.TotalBytes);
             txtDownloadedSize.Text = FormatSize(_item.DownloadedBytes);
+            btnOpenPlayer.IsEnabled=MediaPlayerHandoff.IsEligibleName(item);
         }
         public static void Show(DownloadItem item)
         {
@@ -74,6 +75,17 @@ namespace DownloadManagerH.Windows.Dialog
             return $"{bytes} بایت";
         }
 
+
+        private void BtnOpenPlayer_Click(object sender, RoutedEventArgs e)
+        {
+            if(!MediaPlayerHandoff.TryOpen(_item,out var message))
+                CustomMessageBox.Show(message,"پخش‌کنندهٔ H",CustomMessageBoxType.OK);
+        }
+
+        private void BtnIntegrity_Click(object sender, RoutedEventArgs e)
+        {
+            new FileIntegrityDialog(_item) { Owner = this }.ShowDialog();
+        }
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {

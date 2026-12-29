@@ -109,6 +109,55 @@ try{
   await send.WaitAsync(TimeSpan.FromSeconds(5));
  }
  Console.WriteLine("PASS chunked unknown length, honest progress, stop/restart, truncated/empty/malformed 206 rejection, existing target preservation");
+ // Verify explicit media handoff arguments without starting any process.
+ var suiteFixture=Path.Combine(Settings.DataDirectory,"suite-fixture");
+ var downloaderFolder=Path.Combine(suiteFixture,"Downloads");var playerFolder=Path.Combine(suiteFixture,"Player");
+ Directory.CreateDirectory(downloaderFolder);Directory.CreateDirectory(playerFolder);
+ string dummyPlayer=Path.Combine(playerFolder,"MusicPlayerH.exe");File.WriteAllBytes(dummyPlayer,new byte[]{1,2,3});
+ var mediaFixture=new DownloadItem{Status=DownloadStatus.Completed,FileName="فیلم آزمایشی ۱.mp4",SavePath=downloaderFolder};
+ File.WriteAllBytes(Path.Combine(mediaFixture.SavePath,mediaFixture.FileName),data);
+ if(!MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out var launch,out _)||launch==null||launch.UseShellExecute||
+    launch.FileName!=dummyPlayer||!launch.ArgumentList.SequenceEqual(new[]{"--open-media",Path.Combine(mediaFixture.SavePath,mediaFixture.FileName)}))
+    throw new Exception("Explicit media handoff arguments invalid");
+ mediaFixture.Status=DownloadStatus.Pending;
+ if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Incomplete accepted for playback");
+ mediaFixture.Status=DownloadStatus.Completed;mediaFixture.FileName="archive.exe";
+ if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Executable accepted for playback");
+ mediaFixture.FileName="..\\test.mp4";
+ if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Traversal accepted");
+ mediaFixture.FileName="missing.mp4";
+ if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Missing media accepted");
+ mediaFixture.SavePath=@"\\server\share";
+ if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Network media accepted");
+ Console.WriteLine("PASS explicit local media handoff argument vector, rejects incomplete/executable/traversal/missing/network paths");
+ var reference=Convert.ToHexString(SHA256.HashData(data));
+ if(!FileIntegrity.TryNormalize("  "+reference.ToLowerInvariant()+"\t",out var normalized)||normalized!=reference||
+    FileIntegrity.TryNormalize(new string('G',64),out _)||FileIntegrity.TryNormalize("123",out _)||
+    !FileIntegrity.TryNormalize("",out var absent)||absent!="")throw new Exception("Reference hash validation failed");
+ foreach(var mode in new[]{"ranges","no-ranges","chunked"})
+ {
+    var verified=Fixture(mode,"verified-"+mode+".bin");
+    verified.ExpectedSha256=reference.ToLowerInvariant();
+    if(!await manager.StartDownloadAsync(verified)||!Exact(verified)||verified.VerifiedSha256!=reference||
+       await FileIntegrity.CalculateAsync(Target(verified))!=reference)throw new Exception("Expected hash match failed: "+mode);
+    var rejected=Fixture(mode,"bad-hash-"+mode+".bin");
+    rejected.ExpectedSha256=new string('0',64);
+    if(await manager.StartDownloadAsync(rejected)||rejected.Status!=DownloadStatus.Failed||File.Exists(Target(rejected))||rejected.VerifiedSha256!=null)
+        throw new Exception("Mismatch was published: "+mode);
+    rejected.ExpectedSha256=reference;
+    if(!await manager.StartDownloadAsync(rejected)||!Exact(rejected)||rejected.VerifiedSha256!=reference)
+        throw new Exception("Checksum retry failed: "+mode);
+ }
+ var invalidHash=Fixture("ranges","bad-hash-format.bin");invalidHash.ExpectedSha256="INVALID";
+ if(await manager.StartDownloadAsync(invalidHash)||File.Exists(Target(invalidHash))||invalidHash.VerifiedSha256!=null)
+    throw new Exception("Invalid imported hash accepted");
+ if(chunk.VerifiedSha256!=null)throw new Exception("No reference must not claim verification");
+ manager.SaveDownloads();
+ var persisted=System.Text.Json.JsonSerializer.Deserialize<List<DownloadItem>>(File.ReadAllText(DownloadManagerH.Models.DownloadManager.SaveFilePath))!;
+ if(persisted.First(d=>d.FileName=="verified-ranges.bin").VerifiedSha256!=reference||
+    persisted.First(d=>d.FileName=="verified-ranges.bin").ExpectedSha256!=reference)
+    throw new Exception("Integrity metadata did not persist");
+ Console.WriteLine("PASS SHA-256 reference validation, exact-byte matching, mismatch blocks final file, re-download and persistence for ranged, non-ranged and chunked paths");
  var paused=new DownloadItem{Url="http://127.0.0.1:24681/slow-ranges",FileName="pause.bin",SavePath=Settings.DefaultDownloadPath,ParallelParts=4};manager.AddDownload(paused);
  var first=manager.StartDownloadAsync(paused);
  for(int i=0;i<100&&paused.DownloadedBytes==0;i++)await Task.Delay(20);
@@ -150,5 +199,56 @@ try{
  for(int n=0;n<150&&scheduled.Status!=DownloadStatus.Completed;n++)await Task.Delay(200);
  if(scheduled.Status!=DownloadStatus.Completed||!Exact(scheduled))throw new Exception("Scheduler did not run at due time");
  Console.WriteLine("PASS Persian digit schedule validation, no early start, timer completion and SHA-256 integrity");
+
+ // Existing group presets cannot start anything. The user explicitly schedules a snapshot;
+ // individual plans, paused items, other groups and later additions remain unchanged.
+ var monday=new DateTime(2026,12,28,12,0,0,DateTimeKind.Local);
+ if(!DownloadSchedule.TryNextGroupRun("زمان","۰۸:۰۰",null,Array.Empty<string>(),monday,out var daily)||daily!=monday.Date.AddDays(1).AddHours(8)||
+    !DownloadSchedule.TryNextGroupRun("هفتگی","۱۳:۰۰",null,new[]{"د"},monday,out var weekly)||weekly!=monday.Date.AddHours(13)||
+    !DownloadSchedule.TryNextGroupRun("هفتگی","۰۸:۰۰",null,new[]{"د"},monday,out var nextWeek)||nextWeek!=monday.Date.AddDays(7).AddHours(8)||
+    DownloadSchedule.TryNextGroupRun("هفتگی","۱۲:۰۰",null,Array.Empty<string>(),monday,out _)||
+    DownloadSchedule.TryNextGroupRun("بدون زمان‌بندی","۱۲:۰۰",null,new[]{"د"},monday,out _)||
+    DownloadSchedule.TryNextGroupRun("تاریخ و زمان","۲۵:۰۰",monday.Date.AddDays(1),Array.Empty<string>(),monday,out _))
+    throw new Exception("Group calendar validation failed");
+ var firstBatch=Fixture("slow-ranges","batch-one.bin");firstBatch.Group="fixture queue";
+ var secondBatch=Fixture("slow-ranges","batch-two.bin");secondBatch.Group="fixture queue";
+ var previouslyScheduled=Fixture("ranges","batch-existing.bin");previouslyScheduled.Group="fixture queue";previouslyScheduled.ScheduledTime=DateTime.Now.AddDays(1);
+ var pausedBatch=Fixture("ranges","batch-paused.bin");pausedBatch.Group="fixture queue";pausedBatch.Status=DownloadStatus.Paused;
+ var otherBatch=Fixture("ranges","batch-other.bin");otherBatch.Group="another";
+ var preview=manager.PreviewGroupSchedule("fixture queue",new[]{secondBatch,firstBatch});
+ if(!preview.SequenceEqual(new[]{secondBatch,firstBatch}))throw new Exception("Group snapshot wrong membership/order");
+ var later=Fixture("ranges","batch-later.bin");later.Group="fixture queue";
+ var due=DateTime.Now.AddSeconds(3);
+ if(manager.ScheduleGroupBatch("fixture queue",preview,due,1)!=2||later.ScheduledTime!=null||
+    pausedBatch.ScheduledTime!=null||otherBatch.ScheduledTime!=null||
+    previouslyScheduled.ScheduledTime?.Date!=DateTime.Now.AddDays(1).Date||firstBatch.ScheduledBatchId!=secondBatch.ScheduledBatchId)
+    throw new Exception("Group scheduling changed unapproved items");
+ if(!DownloadSchedule.SelectDueItems(manager.Downloads,due,_=>false,3).SequenceEqual(new[]{secondBatch})||
+    DownloadSchedule.SelectDueItems(manager.Downloads,due,i=>i==secondBatch,3).Count!=0)
+    throw new Exception("Group concurrency/order scheduling failed");
+ manager.SaveDownloads();
+ var persistedBatch=System.Text.Json.JsonSerializer.Deserialize<List<DownloadItem>>(File.ReadAllText(DownloadManagerH.Models.DownloadManager.SaveFilePath))!;
+ if(persistedBatch.First(d=>d.FileName=="batch-two.bin").ScheduledBatchId!=secondBatch.ScheduledBatchId||
+    persistedBatch.First(d=>d.FileName=="batch-two.bin").ScheduledBatchConcurrency!=1||persistedBatch.First(d=>d.FileName=="batch-two.bin").ScheduledTime!=due)
+    throw new Exception("Batch schedule persistence failed");
+ await Task.Delay(750);
+ if(firstBatch.Status!=DownloadStatus.Pending||secondBatch.Status!=DownloadStatus.Pending)throw new Exception("Group ran early");
+ bool observedStart=false;
+ for(int n=0;n<1700&&!(firstBatch.Status==DownloadStatus.Completed&&secondBatch.Status==DownloadStatus.Completed);n++)
+ {
+    if(secondBatch.Status is DownloadStatus.Downloading or DownloadStatus.Completed)observedStart=true;
+    if(firstBatch.Status==DownloadStatus.Downloading && secondBatch.Status!=DownloadStatus.Completed)
+        throw new Exception("Batch cap or order failed during actual transfer");
+    await Task.Delay(20);
+ }
+ if(!observedStart||firstBatch.Status!=DownloadStatus.Completed||secondBatch.Status!=DownloadStatus.Completed||!Exact(firstBatch)||!Exact(secondBatch))
+    throw new Exception("Scheduled real queue did not complete");
+ var canceledAt=DateTime.Now.AddHours(1);
+ if(manager.ScheduleGroupBatch("fixture queue",new[]{later},canceledAt,1)!=1||
+    manager.CancelGroupBatchSchedules("fixture queue")!=1||later.ScheduledTime!=null||
+    previouslyScheduled.ScheduledTime?.Date!=DateTime.Now.AddDays(1).Date||
+    later.Status!=DownloadStatus.Pending||firstBatch.Status!=DownloadStatus.Completed)
+    throw new Exception("Group schedule cancellation changed unapproved state");
+ Console.WriteLine("PASS next daily/weekly schedules, explicit snapshot and order, persisted cap, no early starts, actual two-file scheduled batch and cancellation");
 
 }finally{listener.Stop();await loop;}

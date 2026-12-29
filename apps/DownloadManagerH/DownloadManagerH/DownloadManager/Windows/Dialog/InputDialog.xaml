@@ -23,6 +23,10 @@
       <Button Grid.Column="1" Style="{StaticResource DmIconButton}" ToolTip="افزودن گروه جدید" AutomationProperties.Name="افزودن گروه جدید" Width="42" Height="34" Click="BtnAddGroup_Click"><Image Width="23" Height="23" Source="{StaticResource DmAddIcon}"/></Button>
      </Grid>
      <Separator Margin="0,12"/>
+     <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Image Width="18" Height="18" Source="{StaticResource DmCheckIcon}"/><TextBlock Text="صحت فایل (اختیاری)" Margin="6,0" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" VerticalAlignment="Center"/></StackPanel>
+     <TextBox x:Name="txtExpectedSha256" FlowDirection="LeftToRight" MinWidth="120" Height="36" Padding="7,4" AutomationProperties.Name="هش مرجع SHA-256" ToolTip="هش ۶۴ رقمی SHA-256 از منبع معتبر"/>
+     <TextBlock Text="در صورت وارد کردن هش مرجع، فایل فقط بعد از تطابق SHA-256 در مسیر نهایی ذخیره می‌شود." Foreground="{DynamicResource DmMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,4"/>
+     <Separator Margin="0,12"/>
      <StackPanel Orientation="Horizontal" Margin="0,0,0,6"><Image Width="20" Height="20" Source="{StaticResource DmInfoIcon}"/><TextBlock Text="زمان‌بندی اختیاری" FontWeight="SemiBold" Foreground="{DynamicResource DmText}" Margin="6,0" VerticalAlignment="Center"/></StackPanel>
      <WrapPanel>
       <DatePicker Style="{StaticResource DmDatePicker}" x:Name="scheduleDate" AutomationProperties.Name="تاریخ دانلود" Width="150" Margin="0,3,6,3"/>

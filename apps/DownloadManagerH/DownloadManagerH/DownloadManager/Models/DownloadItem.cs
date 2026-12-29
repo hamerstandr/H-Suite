@@ -43,12 +43,19 @@ namespace DownloadManagerH.Models
         public long DownloadedBytes { get => _downloadedBytes; set { _downloadedBytes = value; OnPropertyChanged(); OnPropertyChanged(nameof(DownloadedSizeText)); } }
         private DateTime? _scheduledTime;
         public DateTime? ScheduledTime { get => _scheduledTime; set { _scheduledTime = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusFa)); } }
+        // Explicit one-run group snapshot; old single-file schedules remain ungrouped.
+        public Guid? ScheduledBatchId { get; set; }
+        public int ScheduledBatchConcurrency { get; set; } = 1;
+        public int ScheduledBatchOrder { get; set; }
         private string _group = "";
         public string Group { get => _group; set { _group = value; OnPropertyChanged(); } }
         private bool _canResume = true;
         public bool CanResume { get => _canResume; set { _canResume = value; OnPropertyChanged(); } }
         public Guid TransferId { get; set; }
         public string? Validator { get; set; }
+        // Optional trusted hash supplied by the user; result records the check at completion.
+        public string? ExpectedSha256 { get; set; }
+        public string? VerifiedSha256 { get; set; }
         internal bool ValidatorInvalid { get; set; }
         public int ParallelParts = 1;
         private List<DownloadPart> _parts = [];

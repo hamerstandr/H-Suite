@@ -97,13 +97,81 @@ namespace DownloadManagerH.Models
             {
                 if (_disposed) return;
                 var now=DateTime.Now;
-                foreach(var item in Downloads.Where(d=>DownloadSchedule.IsDue(d,now)).OrderBy(d=>d.ScheduledTime).ToList())
+                foreach(var item in DownloadSchedule.SelectDueItems(Downloads,now,running.ContainsKey,downloadSemaphore.CurrentCount))
                     _ = StartDownloadAsync(item);
             }
             var dispatcher=System.Windows.Application.Current?.Dispatcher;
             if(dispatcher!=null && !dispatcher.CheckAccess())
                 dispatcher.BeginInvoke((Action)DispatchDue);
             else DispatchDue();
+        }
+
+        // Called from the explicit group confirmation UI. Existing individual schedules
+        // and paused/stopped/active transfers are intentionally excluded.
+        public IReadOnlyList<DownloadItem> PreviewGroupSchedule(string group, IEnumerable<DownloadItem>? preferredOrder=null)
+        {
+            var key=DownloadSchedule.GroupKey(group);
+            var members=Downloads.Where(d=>DownloadSchedule.GroupKey(d.Group)==key &&
+                d.Status==DownloadStatus.Pending && !d.ScheduledTime.HasValue && !running.ContainsKey(d)).ToList();
+            // If a UI list supplied the preview, never silently include hidden/nonselected members.
+            return (preferredOrder??members).Where(members.Contains).Distinct().ToList();
+        }
+
+        public int ScheduleGroupBatch(string group,IEnumerable<DownloadItem> approvedMembers,DateTime time,int concurrency)
+        {
+            if(time<=DateTime.Now || TimeZoneInfo.Local.IsInvalidTime(time)) return 0;
+            var eligible=PreviewGroupSchedule(group);
+            var members=approvedMembers.Where(eligible.Contains).Distinct().ToArray();
+            if(members.Length==0) return 0;
+            Guid batch=Guid.NewGuid();
+            for(int index=0;index<members.Length;index++)
+            {
+                var item=members[index];
+                item.ScheduledBatchId=batch;
+                item.ScheduledBatchConcurrency=Math.Clamp(concurrency,1,32);
+                item.ScheduledBatchOrder=index;
+                item.ScheduledTime=time;
+            }
+            try { SaveDownloads(); }
+            catch
+            {
+                foreach(var item in members) ClearBatchSchedule(item);
+                throw;
+            }
+            return members.Length;
+        }
+
+        // Cancellation removes only the future launch plan, never the downloads/files.
+        public int CancelGroupBatchSchedules(string group)
+        {
+            var key=DownloadSchedule.GroupKey(group);
+            var members=Downloads.Where(d=>DownloadSchedule.GroupKey(d.Group)==key &&
+                d.Status==DownloadStatus.Pending && d.ScheduledBatchId.HasValue && !running.ContainsKey(d)).ToArray();
+            if(members.Length==0) return 0;
+            var original=members.Select(d=>(d.ScheduledTime,d.ScheduledBatchId,d.ScheduledBatchConcurrency,d.ScheduledBatchOrder)).ToArray();
+            foreach(var item in members) ClearBatchSchedule(item);
+            try { SaveDownloads(); }
+            catch
+            {
+                for(int index=0;index<members.Length;index++)
+                {
+                    var item=members[index];var state=original[index];
+                    item.ScheduledBatchId=state.ScheduledBatchId;
+                    item.ScheduledBatchConcurrency=state.ScheduledBatchConcurrency;
+                    item.ScheduledBatchOrder=state.ScheduledBatchOrder;
+                    item.ScheduledTime=state.ScheduledTime;
+                }
+                throw;
+            }
+            return members.Length;
+        }
+
+        private static void ClearBatchSchedule(DownloadItem item)
+        {
+            item.ScheduledBatchId=null;
+            item.ScheduledBatchConcurrency=1;
+            item.ScheduledBatchOrder=0;
+            item.ScheduledTime=null;
         }
 
         public event EventHandler<DownloadItem>? DownloadAdded;
@@ -245,6 +313,10 @@ namespace DownloadManagerH.Models
             try
             {
                 item.Status = DownloadStatus.Downloading;
+                item.VerifiedSha256 = null;
+                if (!FileIntegrity.TryNormalize(item.ExpectedSha256, out var expectedHash))
+                    throw new IOException("هش مرجع SHA-256 باید ۶۴ رقم هگزادسیمال باشد.");
+                item.ExpectedSha256 = expectedHash;
                 EnsureDataFolders();
                 
                 // بررسی وجود فایل نهایی - اگر فایل از قبل وجود دارد، از کاربر بپرس
@@ -465,9 +537,18 @@ namespace DownloadManagerH.Models
                             Directory.CreateDirectory(item.SavePath);
                         if (item.DownloadedBytes != item.TotalBytes || new FileInfo(tempFile).Length != item.TotalBytes)
                             throw new IOException("اندازه فایل با پاسخ سرور مطابقت ندارد.");
-                        File.Move(tempFile, finalFile, overwrite);
-                        item.Progress = 100;
-                        item.Status = DownloadStatus.Completed;
+                        // A hash mismatch must never replace a destination file. Disable resume so a retry reads new bytes.
+                        string? verified;
+                        try { verified = await FileIntegrity.VerifyExpectedAsync(tempFile, item.ExpectedSha256); }
+                        catch (FileIntegrity.HashMismatchException) { item.ValidatorInvalid = true; throw; }
+                        lock (item)
+                        {
+                            if (IsStopped(item)) return false;
+                            File.Move(tempFile, finalFile, overwrite);
+                            item.VerifiedSha256 = verified;
+                            item.Progress = 100;
+                            item.Status = DownloadStatus.Completed;
+                        }
                         
                         _logger.LogDownloadEvent(item, "دانلود تکمیل شد", new { 
                             FinalPath = finalFile, 
@@ -645,10 +726,13 @@ namespace DownloadManagerH.Models
                     await dst.FlushAsync(stop.Token);
                     if(dst.Length!=actual)throw new IOException("اندازه فایل مقصد موقت نامعتبر است.");
                 }
+                // Verify the exact staged bytes, not a server-provided digest or just the size.
+                var verified = await FileIntegrity.VerifyExpectedAsync(stage, item.ExpectedSha256, stop.Token);
                 lock(item)
                 {
                     if(IsStopped(item)||stop.IsCancellationRequested)return false;
                     File.Move(stage,finalFile,overwrite);
+                    item.VerifiedSha256 = verified;
                     committed=true;
                     item.TotalBytes=actual;
                     item.IsLengthUnknown=false;
