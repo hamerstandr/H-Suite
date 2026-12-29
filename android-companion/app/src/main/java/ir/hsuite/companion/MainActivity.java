@@ -27,6 +27,12 @@ public final class MainActivity extends Activity {
  private ScrollView pendingScroll;
  private TextView status,statusTitle,statusMark,wizardStep,audioState;
  private Button audioToggle;
+ private enum Page { DASHBOARD, CONNECTION, MUSIC, MEDIA, DOWNLOADS, FILES, SETTINGS, STATUS, GALLERY, CLIPBOARD }
+ private Page page=Page.DASHBOARD;
+ private JSONObject connectedInfo;
+ private String scanHost;
+ private final Handler connectionHandler=new Handler(Looper.getMainLooper());
+ private final Runnable checkExpiry=this::checkSessionExpiry;
  private JSONObject audioInfo;
  private String audioTitle;
  private final PlaybackService.Observer playbackObserver=this::renderAudioState;
@@ -55,7 +61,34 @@ public final class MainActivity extends Activity {
      session=playing.session;
      try{tools(playing.info);}catch(RuntimeException e){reportStartup(e);home();}
    }else home();
-   if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(PlaybackService.owns(session))moveTaskToBack(true);else if(session!=null||busy)home();else finish();});}catch(RuntimeException e){reportStartup(e);}});
+   if(b!=null&&session==null)scanHost=b.getString("scanHost");
+   if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);}catch(RuntimeException e){reportStartup(e);}});
+ }
+ @Override protected void onSaveInstanceState(Bundle state){
+   super.onSaveInstanceState(state);
+   if(scanHost!=null)state.putString("scanHost",scanHost);
+ }
+ @Override public void onConfigurationChanged(android.content.res.Configuration config){
+   super.onConfigurationChanged(config);
+   if(panel!=null){
+     ViewGroup.LayoutParams params=panel.getLayoutParams();
+     params.width=panelWidth(config.screenWidthDp);
+     panel.setLayoutParams(params);
+   }
+ }
+ @Override protected void onResume(){
+   super.onResume();
+   checkSessionExpiry();
+ }
+ private int panelWidth(int widthDp){return widthDp>620?dp(560):-1;}
+ private void checkSessionExpiry(){
+   connectionHandler.removeCallbacks(checkExpiry);
+   if(session==null)return;
+   long remaining=session.remainingAudioMillis();
+   if(session.isClosed()||remaining<=0){
+     home();
+     state("نشست پایان یافت","برای ادامه، نشست تازه‌ای در رایانه آغاز کن.",true,false);
+   }else connectionHandler.postDelayed(checkExpiry,remaining);
  }
  private void palette(){
    background=light?0xffeef4f7:0xff0c162b;surface=light?0xfffbfdff:0xff18273a;raised=light?0xffe5f1f3:0xff213749;
@@ -85,19 +118,19 @@ public final class MainActivity extends Activity {
    ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);root.addView(sc,new FrameLayout.LayoutParams(-1,-1));
    pendingRoot=root;pendingScroll=sc;
    LinearLayout outer=vertical();outer.setGravity(Gravity.CENTER_HORIZONTAL);outer.setPadding(dp(12),dp(10),dp(12),dp(24));sc.addView(outer,new ScrollView.LayoutParams(-1,-2));
-   panel=vertical();panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);int wide=getResources().getConfiguration().screenWidthDp;outer.addView(panel,new LinearLayout.LayoutParams(wide>620?dp(560):-1,-2));
+   panel=vertical();panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);int wide=getResources().getConfiguration().screenWidthDp;outer.addView(panel,new LinearLayout.LayoutParams(panelWidth(wide),-2));
    LinearLayout toolbar=row();panel.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
    if(!compatibility){ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hsuite_icon);toolbar.addView(logo,new LinearLayout.LayoutParams(dp(44),dp(44)));}
    LinearLayout brand=vertical();LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMarginStart(dp(11));toolbar.addView(brand,bp);
    TextView brandName=text(brand,"H Suite",20,ink,true);brandName.setGravity(Gravity.START);brandName.setTextDirection(View.TEXT_DIRECTION_LTR);text(brand,"همراه رایانه",12,muted,false);
    if(homeScreen){Button theme=compact(light?"تم تیره":"تم روشن",false);theme.setContentDescription(light?"تغییر به تم تیره":"تغییر به تم روشن");toolbar.addView(theme,new LinearLayout.LayoutParams(-2,dp(48)));theme.setOnClickListener(v->{if(busy)return;light=!light;getPreferences(MODE_PRIVATE).edit().putBoolean("light",light).apply();String value=qr==null?"":qr.getText().toString();home();qr.setText(value);});}
-   else chip(toolbar,"● خصوصی");
+   else chip(toolbar,"● متصل");
    gap(panel,12);
    LinearLayout hero=card(panel,surface);
    LinearLayout heroRow=row();hero.addView(heroRow,new LinearLayout.LayoutParams(-1,-2));
    if(!compatibility){ImageView heroGlyph=new ImageView(this);heroGlyph.setImageDrawable(new SuiteIcon(homeScreen?"desktop":"lock",accent));heroGlyph.setPadding(dp(12),dp(12),dp(12),dp(12));heroGlyph.setBackground(rounded(raised,16,stroke));heroRow.addView(heroGlyph,new LinearLayout.LayoutParams(dp(54),dp(54)));heroGlyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
    LinearLayout heroText=vertical();LinearLayout.LayoutParams heroLp=new LinearLayout.LayoutParams(0,-2,1);heroLp.setMarginStart(dp(11));heroRow.addView(heroText,heroLp);
-   wizardStep=text(heroText,homeScreen?"گام ۱ از ۳  •  یافتن دستگاه":"گام ۳ از ۳  •  استفاده",12,accent,true);
+   wizardStep=text(heroText,homeScreen?"گام ۱ از ۳  •  یافتن دستگاه":"نشست خصوصی",12,accent,true);
    gap(heroText,4);
    text(heroText,homeScreen?"با رایانه‌ات ارتباط بگیر":toolTitle,22,ink,true);
    gap(heroText,4);
@@ -172,16 +205,18 @@ public final class MainActivity extends Activity {
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
  }
  private void buildHome(){
+   connectedInfo=null;page=Page.DASHBOARD;scanHost=null;
    epoch++;documents.reset();initialDownloads=null;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
    LinearLayout c=card(body,surface);
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
    iconButton(c,"یافتن خودکار رایانه","wifi",true,this::discover);
-   iconButton(c,"اسکن کد QR","qr",false,()->startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN));
-   iconButton(c,"ورود دستی IP و پورت","desktop",false,()->manualPair(""));
+
    LinearLayout extra=vertical();c.addView(extra,new LinearLayout.LayoutParams(-1,-2));
-   Button show=button(extra,codeOpen?"بستن ورود کد متنی ▲":"ورود با کد متنی ▼",false,()->{});
+   Button show=button(extra,codeOpen?"بستن گزینه‌های پیشرفته ▲":"گزینه‌های پیشرفتهٔ اتصال ▼",false,()->{});
    LinearLayout form=vertical();extra.addView(form,new LinearLayout.LayoutParams(-1,-2));form.setVisibility(codeOpen?View.VISIBLE:View.GONE);
+   iconButton(form,"اسکن کد QR","qr",false,()->scan(null));
+   iconButton(form,"ورود دستی IP و پورت","desktop",false,this::manualPair);
    qr=input(form,"HSUITE1 | کد جفت‌سازی",3,true);
    iconButton(form,"چسباندن از کلیپ‌بورد","clipboard",false,()->{
      ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
@@ -190,7 +225,7 @@ public final class MainActivity extends Activity {
      qr.setText(d.getItemAt(0).getText());state("کد آماده است","برای تأیید رایانه، ادامه را بزن.",false,false);
    });
    iconButton(form,"ادامه و بررسی کد","lock",true,this::startPair);
-   show.setOnClickListener(v->{if(busy)return;codeOpen=!codeOpen;form.setVisibility(codeOpen?View.VISIBLE:View.GONE);show.setText(codeOpen?"بستن ورود کد متنی ▲":"ورود با کد متنی ▼");if(!codeOpen)qr.setText("");});
+   show.setOnClickListener(v->{if(busy)return;codeOpen=!codeOpen;form.setVisibility(codeOpen?View.VISIBLE:View.GONE);show.setText(codeOpen?"بستن گزینه‌های پیشرفته ▲":"گزینه‌های پیشرفتهٔ اتصال ▼");if(!codeOpen)qr.setText("");});
    LinearLayout guide=card(body,raised);
    Button guideBtn=button(guide,helpOpen?"بستن راهنمای اتصال ▲":"راهنمای اتصال ▼",false,()->{});
    LinearLayout instructions=vertical();guide.addView(instructions,new LinearLayout.LayoutParams(-1,-2));
@@ -219,10 +254,10 @@ public final class MainActivity extends Activity {
    LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;
  }
  private void search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);icon(clear,"clear",false);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});}
- private void manualPair(String discovered){
+ private void manualPair(){
    LinearLayout form=vertical();form.setPadding(dp(20),dp(8),dp(20),dp(8));
    text(form,"نشانی و دو مقدار امنیتی را دقیقاً از صفحهٔ جفت‌سازی رایانه وارد کنید. IP به‌تنهایی اجازهٔ اتصال نمی‌دهد.",14,muted,false);
-   EditText ip=input(form,"IP رایانه (مثلاً 192.168.1.2)",1,true);ip.setSingleLine(true);ip.setText(discovered);
+   EditText ip=input(form,"IP رایانه (مثلاً 192.168.1.2)",1,true);ip.setSingleLine(true);
    EditText port=input(form,"پورت HTTPS",1,true);port.setSingleLine(true);port.setInputType(InputType.TYPE_CLASS_NUMBER);port.setText("17484");
    EditText pin=input(form,"اثرانگشت SHA-256 (۶۴ نویسه)",2,true);pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
    EditText code=input(form,"کد یک‌بارمصرف (۴۸ نویسه)",2,true);code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
@@ -233,17 +268,21 @@ public final class MainActivity extends Activity {
      catch(IllegalArgumentException ex){code.setError("IP خصوصی، پورت 17484 و مقادیر امنیتی معتبر لازم‌اند.");}
    }));d.show();
  }
+ private void scan(String expectedHost){
+   scanHost=expectedHost;
+   startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN);
+ }
  private void discover(){
    final int id=epoch;
    run("در حال یافتن H Suite","فقط شبکهٔ محلی؛ اطلاعات حساب یا فایل منتقل نمی‌شود.",false,()->{
      java.util.List<String> hosts=LanDiscovery.find();
      ui(()->{if(epoch!=id)return;
        if(hosts.isEmpty()){state("رایانه پیدا نشد","جفت‌سازی را در H Center فعال کنید. در صورت محدودیت شبکه، از QR یا ورود دستی استفاده کنید.",true,false);return;}
-       state("رایانه پیدا شد","برای تأیید هویت، رایانه را انتخاب کنید.",false,false);
-       String[] labels=hosts.toArray(new String[0]);dialog().setTitle("رایانه‌های آمادهٔ جفت‌سازی").setItems(labels,(d,which)->{
-         String selected=labels[which];
-         dialog().setTitle("تأیید هویت رایانه "+selected).setMessage("رایانه پیدا شد ولی هنوز قابل اعتماد نیست. QR همین رایانه را اسکن کنید یا مقادیر امنیتی آن را وارد کنید.").setNegativeButton("لغو",null).setNeutralButton("ورود دستی",(x,y)->manualPair(selected)).setPositiveButton("اسکن QR",(x,y)->startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN)).show();
-       }).setNegativeButton("لغو",null).show();
+       state("رایانه پیدا شد","رایانه را انتخاب کن و QR همان رایانه را اسکن کن.",false,false);
+       String[] labels=hosts.toArray(new String[0]);
+       dialog().setTitle("رایانهٔ موردنظر برای اسکن QR")
+           .setItems(labels,(d,which)->scan(labels[which]))
+           .setNegativeButton("لغو",null).show();
      });
    });
  }
@@ -255,27 +294,82 @@ public final class MainActivity extends Activity {
    }).show();
  }
  private void tools(JSONObject info){
-   String mode=info.optString("mode");String title=switch(mode){case "dashboard"->"برنامه‌های متصل";case "drop"->"انتقال فایل";case "gallery"->"نگارخانه";case "remote"->"رسانه، دانلود و انتقال فایل";case "clipboard"->"کلیپ‌بورد";default->"H Suite";};
+   connectedInfo=info;
+   showPage(Page.DASHBOARD);
+   checkSessionExpiry();
+ }
+ private void destination(LinearLayout host,Page target,String icon,String title,String description){
+   LinearLayout tile=card(host,surface);
+   View row=modulePreview(tile,icon,title,description);
+   row.setMinimumHeight(dp(52));
+   row.setFocusable(true);
+   row.setContentDescription(title+"، "+description);
+   if(!compatibility)row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),rounded(Color.TRANSPARENT,12,0),null));
+   actions.add(row);
+   row.setOnClickListener(v->{if(!busy)showPage(target);});
+ }
+ private void showPage(Page target){
+   if(session==null||session.isClosed()||session.remainingAudioMillis()<=0){
+     home();
+     state("اتصال پایان یافت","برای ادامه دوباره به رایانه متصل شو.",true,false);
+     return;
+   }
+   page=target;
+   JSONObject info=connectedInfo;
+   String mode=info.optString("mode");
+   String title=switch(page){
+     case DASHBOARD->"کنترل‌پنل";
+     case CONNECTION->"اتصال به رایانه";
+     case MUSIC->"موسیقی روی گوشی";
+     case MEDIA->"کنترل رسانهٔ رایانه";
+     case DOWNLOADS->"دانلودها";
+     case FILES->"ارسال و دریافت فایل";
+     case SETTINGS->"تنظیمات دریافت";
+     case STATUS->"وضعیت برنامه‌های رایانه";
+     case GALLERY->"نگارخانه";
+     case CLIPBOARD->"کلیپ‌بورد";
+   };
+   audioState=null;audioToggle=null;
+   initialDownloads=null;
    layout(false,title,session.pairing.ip);state("جفت‌سازی موفق","فقط ابزار انتخاب‌شده در رایانه فعال است. مدت نشست حداکثر ۱۵ دقیقه.",false,false);
-   if(mode.equals("dashboard")){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);button(c,"⟳  تازه‌سازی وضعیت",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
-   if(mode.equals("remote")){
+   panel.removeView(body);
+   if(page!=Page.DASHBOARD)button(panel,"بازگشت به کنترل‌پنل",false,()->showPage(Page.DASHBOARD));
+   if(mode.equals("remote")&&info.optBoolean("audio",false)&&page!=Page.MUSIC){
+     LinearLayout player=card(panel,raised);
+     buildPlayer(player,info,false);
+   }
+   panel.addView(body,new LinearLayout.LayoutParams(-1,-2));
+   if(page==Page.DASHBOARD){
+     if(mode.equals("dashboard"))destination(body,Page.STATUS,"desktop","وضعیت برنامه‌ها","مشاهدهٔ برنامه‌های متصل و تازه‌سازی");
+     if(mode.equals("remote")){
+       destination(body,Page.MUSIC,"music","موسیقی","گوش دادن روی گوشی و پخش در پس‌زمینه");
+       destination(body,Page.MEDIA,"play","کنترل رسانه","پخش و کنترل آهنگ روی رایانه");
+       destination(body,Page.DOWNLOADS,"receive","دانلودها","مدیریت و جست‌وجوی دانلودهای مجاز");
+     }
+     if(mode.equals("remote")||mode.equals("drop"))destination(body,Page.FILES,"file","فایل‌ها","ارسال، دریافت و پیشرفت انتقال");
+     if(mode.equals("gallery"))destination(body,Page.GALLERY,"gallery","نگارخانه","مشاهده و ذخیرهٔ تصاویر انتخاب‌شده");
+     if(mode.equals("clipboard"))destination(body,Page.CLIPBOARD,"clipboard","کلیپ‌بورد","ارسال و دریافت متن با تأیید رایانه");
+     if(session.canReadSelected()||session.canReadDownloads())destination(body,Page.SETTINGS,"lock","تنظیمات","انتخاب شیوهٔ ذخیرهٔ فایل دریافتی");
+     destination(body,Page.CONNECTION,"wifi","اتصال","وضعیت نشست و قطع ارتباط");
+   }
+   if(page==Page.CONNECTION){
+     LinearLayout connection=card(body,surface);
+     text(connection,"دسترسی با پایان نشست یا بستن پنجرهٔ جفت‌سازی در رایانه قطع می‌شود.",14,muted,false);
+     iconButton(connection,"قطع ارتباط","disconnect",false,this::home);
+   }
+   if(page==Page.STATUS){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);button(c,"⟳  تازه‌سازی وضعیت",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
+   if(page==Page.MEDIA){
      LinearLayout media=card(body,surface);
      text(media,"کنترل موسیقی روی رایانه",18,ink,true);text(media,"این دکمه‌ها پخش رایانه را کنترل می‌کنند.",13,muted,false);
      iconPair(media,"پخش / مکث","play",()->control(1,"پخش یا مکث رایانه"),"توقف","stop",()->control(4,"توقف رایانه"));gap(media,7);
      iconPair(media,"قبلی","previous",()->control(3,"آهنگ قبلی"),"بعدی","next",()->control(2,"آهنگ بعدی"));
+   }
+   if(page==Page.MUSIC){
      LinearLayout stream=card(body,surface);
-     text(stream,"گوش دادن روی گوشی",18,ink,true);
-     if(info.optBoolean("audio",false)){
-       String name=info.optString("audioName","آهنگ انتخاب‌شده").replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();
-       if(name.length()>140)name=name.substring(0,140);
-       audioInfo=info;audioTitle=name.isEmpty()?"آهنگ انتخاب‌شده":name;
-       text(stream,audioTitle,14,ink,true);
-       audioState=text(stream,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
-       audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
-       audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
-       PlaybackService.attach(session,playbackObserver);
-       text(stream,"با خروج به صفحهٔ اصلی گوشی یا قفل صفحه، پخش ادامه دارد. از اعلان موسیقی مکث یا توقف کن. قطع اتصال پخش را پایان می‌دهد.",12,muted,false);
-     }else text(stream,"هنوز صوتی انتخاب نشده است. در H Center فایل صوتی موردنظر را انتخاب و دوباره متصل شو.",13,muted,false);
+     if(info.optBoolean("audio",false))buildPlayer(stream,info,true);
+     else text(stream,"در H Center یک فایل صوتی را برای این نشست انتخاب کن.",14,muted,false);
+   }
+   if(page==Page.DOWNLOADS){
      LinearLayout downloads=card(body,surface);text(downloads,"مدیریت دانلود رایانه",17,ink,true);
      iconPair(downloads,"توقف موقت","pause",()->control(5,"توقف دانلودها"),"ادامه","play",()->control(6,"ادامه دانلودها"));
      if(session.canReadDownloads()){
@@ -286,20 +380,23 @@ public final class MainActivity extends Activity {
        final Session current=session;final int requestEpoch=epoch;
        initialDownloads=()->{if(session==current&&epoch==requestEpoch&&!busy)refreshDownloads(list);};
      }else text(downloads,"برای دیدن فهرست دانلود و دریافت فایل‌ها، دسترسی مربوط به این نشست را در رایانه فعال کنید.",13,muted,false);
-     if(!session.canUpload())text(downloads,"برای انتقال مستقیم فایل، اشتراک فایل را در H.Remote رایانه فعال کنید.",13,muted,false);
+
    }
-   if(mode.equals("clipboard")){LinearLayout c=card(body,surface);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
+   if(page==Page.CLIPBOARD){LinearLayout c=card(body,surface);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
       button(c,"ارسال متن به رایانه  ←",true,()->{String value=clip.getText().toString();if(!value.isEmpty())run("ارسال متن","منتظر تأیید رایانه…",false,()->session.post("/clip/write",value));});
       button(c,"دریافت متن از رایانه",false,()->run("دریافت متن","منتظر تأیید رایانه…",false,()->{String value=session.post("/clip/read","");ui(()->clip.setText(value));}));
       button(c,"کپی متن در گوشی",false,()->{((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("H Suite",clip.getText().toString()));state("متن کپی شد","می‌توانید آن را در برنامهٔ موردنظرتان بچسبانید.",false,false);});}
-   if(session.canUpload()||session.canReadSelected()||session.canReadDownloads()){
+   if(page==Page.FILES&&!session.canUpload()&&!session.canReadSelected())
+     text(card(body,surface),"برای ارسال و دریافت مستقیم، اشتراک فایل را پیش از شروع نشست در H.Remote فعال کن.",14,muted,false);
+   if((page==Page.FILES&&(session.canUpload()||session.canReadSelected()))
+      ||(page==Page.GALLERY&&session.canReadSelected())||(page==Page.DOWNLOADS&&session.canReadDownloads())){
      LinearLayout progressCard=card(body,surface);text(progressCard,"پیشرفت انتقال فایل",17,ink,true);
      transferProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
      transferProgress.setMax(100);transferProgress.setProgressTintList(ColorStateList.valueOf(accent));
      progressCard.addView(transferProgress,new LinearLayout.LayoutParams(-1,dp(12)));
      transferDetails=text(progressCard,"آمادهٔ انتقال",13,muted,false);
    }
-   if(session.canReadSelected()||session.canReadDownloads()){
+   if(page==Page.SETTINGS){
      LinearLayout settings=card(body,surface);text(settings,"تنظیمات دریافت",17,ink,true);
      text(settings,"محل پیش‌فرض: Downloads / H Suite. با فعال بودن پرسش می‌توانید نام و محل فایل را انتخاب کنید.",13,muted,false);
      CheckBox ask=new CheckBox(this);ask.setText("برای نام فایل و محل ذخیره از من بپرس");ask.setTextColor(ink);
@@ -308,15 +405,31 @@ public final class MainActivity extends Activity {
      if(Build.VERSION.SDK_INT>=29)ask.setOnCheckedChangeListener((v,checked)->getPreferences(MODE_PRIVATE).edit().putBoolean("askReceiveName",checked).apply());
      else text(settings,"در این نسخهٔ اندروید انتخاب محل ذخیره لازم است.",12,muted,false);
    }
-   if(session.canUpload()){
+   if(page==Page.FILES&&session.canUpload()){
      LinearLayout send=card(body,surface);text(send,"ارسال",18,ink,true);text(send,"فایل را انتخاب کن و انتقال را تأیید کن.",13,muted,false);
      iconButton(send,"ارسال فایل به رایانه","send",true,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);openDocument(i,UPLOAD);});
    }
    JSONArray names=info.optJSONArray("names");
-   if(session.canReadSelected()){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
+   if((page==Page.FILES||page==Page.GALLERY)&&session.canReadSelected()){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
      ArrayList<View> results=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();if(count>0){gap(selected,8);search(selected,"جستجو در موارد منتخب",results,keys);}
      for(int i=0;i<count;i++){final int id=i;String name=RemoteDownloadItem.safeName(names.optString(i),"فایل "+(i+1));LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"دریافت فایل","receive",false,()->fetch(id,name,false));}}
-   Button disconnect=compact("قطع ارتباط و بازگشت",false);icon(disconnect,"disconnect",false);body.addView(disconnect,new LinearLayout.LayoutParams(-1,dp(52)));disconnect.setOnClickListener(v->home());gap(body,10);text(body,"برای لغو دسترسی از سمت رایانه، پنجرهٔ نشست را ببندید.",12,muted,false);mount();
+   mount();
+   if(!busy&&initialDownloads!=null){
+     Runnable first=initialDownloads;
+     initialDownloads=null;
+     first.run();
+   }
+ }
+ private void buildPlayer(LinearLayout stream,JSONObject info,boolean expanded){
+       String name=info.optString("audioName","آهنگ انتخاب‌شده").replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();
+       if(name.length()>140)name=name.substring(0,140);
+       audioInfo=info;audioTitle=name.isEmpty()?"آهنگ انتخاب‌شده":name;
+       text(stream,audioTitle,14,ink,true);
+       audioState=text(stream,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
+       audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
+       if(expanded)audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
+       PlaybackService.attach(session,playbackObserver);
+       if(expanded)text(stream,"با خروج به صفحهٔ اصلی گوشی یا قفل صفحه، پخش ادامه دارد. از اعلان موسیقی مکث یا توقف کن. قطع اتصال پخش را پایان می‌دهد.",12,muted,false);
  }
  private void refreshDownloads(LinearLayout host){
    final Session current=session;final int requestEpoch=epoch;
@@ -387,7 +500,19 @@ public final class MainActivity extends Activity {
    if(audioState!=null)audioState.setText(message);
    if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(true);}
  }
- @Override public void onBackPressed(){if(PlaybackService.owns(session))moveTaskToBack(true);else super.onBackPressed();}
+ // API 26–32 dispatch Back here. API 33+ registers navigateBack with the platform dispatcher.
+ @android.annotation.SuppressLint("GestureBackNavigation")
+ @Override public void onBackPressed(){navigateBack();}
+ private void navigateBack(){
+   if(busy){
+     if(session==null)home();
+     return;
+   }
+   if(session!=null&&page!=Page.DASHBOARD){showPage(Page.DASHBOARD);return;}
+   if(PlaybackService.owns(session)){moveTaskToBack(true);return;}
+   if(session!=null){home();return;}
+   finish();
+ }
  private void control(int id,String label){run(label,"در حال ارسال فرمان محدود به H Suite…",false,()->session.post("/control/"+id,""));}
  private void fetchManaged(RemoteDownloadItem item){
    if(item.canReceive())fetch(item.id,item.name,false,item);
@@ -442,7 +567,11 @@ public final class MainActivity extends Activity {
      });
    });
  }
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==QR_SCAN){if(result==RESULT_OK&&data!=null){String raw=data.getStringExtra(QrScanActivity.EXTRA_RESULT);try{Pairing.parse(raw);qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(request!=UPLOAD&&request!=SAVE)return;if(!documents.finish(request,epoch))return;setBusy(false);if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();state("لغو شد","فایل ذخیره یا ارسال نشد.",false,false);return;}if(session==null||session.isClosed()){discard();return;}Uri uri=data.getData();final Session current=session;final int requestEpoch=epoch;
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==QR_SCAN){String expectedHost=scanHost;scanHost=null;if(result==RESULT_OK&&data!=null){String raw=data.getStringExtra(QrScanActivity.EXTRA_RESULT);try{Pairing parsed=Pairing.parse(raw);
+     if(expectedHost!=null&&!expectedHost.equals(parsed.ip)){
+       state("رایانه متفاوت است","کد QR همان رایانهٔ انتخاب‌شده را اسکن کن.",true,false);return;
+     }
+     qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(request!=UPLOAD&&request!=SAVE)return;if(!documents.finish(request,epoch))return;setBusy(false);if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();state("لغو شد","فایل ذخیره یا ارسال نشد.",false,false);return;}if(session==null||session.isClosed()){discard();return;}Uri uri=data.getData();final Session current=session;final int requestEpoch=epoch;
    if(request==UPLOAD&&current.canUpload()){dialog().setTitle("ارسال فایل منتخب؟").setMessage("فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل","منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;String name="received.bin";try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE,OpenableColumns.DISPLAY_NAME},null,null,null)){if(q!=null&&q.moveToFirst()){if(!q.isNull(0))size=q.getLong(0);if(!q.isNull(1))name=RemoteDownloadItem.safeName(q.getString(1),"received.bin");}}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size,name,progressFor(name,requestEpoch));}})).show();
    }else if(request==SAVE&&cached!=null){File f=cached;run("ذخیره فایل","در حال نوشتن در محل انتخاب‌شده…",false,()->{try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();Session.copy(in,out,f.length(),true,progressFor("ذخیره در گوشی",requestEpoch),f.length());}finally{ui(this::discard);}});}}
  private void discard(){if(cached!=null){cached.delete();cached=null;}}
@@ -457,8 +586,8 @@ public final class MainActivity extends Activity {
      if(first!=null&&!busy)first.run();
    }});}
  });}
- private void closeSessions(){stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
- @Override protected void onDestroy(){epoch++;documents.reset();initialDownloads=null;
+ private void closeSessions(){connectionHandler.removeCallbacks(checkExpiry);stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
+ @Override protected void onDestroy(){connectionHandler.removeCallbacks(checkExpiry);epoch++;documents.reset();initialDownloads=null;
    if(PlaybackService.owns(session)){
      PlaybackService.detach(session,playbackObserver);session.cancelActiveRequest();session=null;
      if(pendingSession!=null){pendingSession.close();pendingSession=null;}

@@ -35,6 +35,29 @@ internal static class VisualSmoke
                 throw new InvalidOperationException(name+" icon captions");
             if(name.StartsWith("home") && buttons.Length<20)
                 throw new InvalidOperationException(name+" home actions: "+buttons.Length);
+            if(name=="remote")
+            {
+                var sharing=Descendants<CheckBox>(w).Single(box=>Equals(box.Content,"اجازهٔ ارسال و دریافت فایل در نشست اندروید"));
+                var send=buttons.Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="انتخاب فایل برای ارسال به گوشی");
+                if(sharing.IsChecked==true || send.IsEnabled)
+                    throw new InvalidOperationException("Remote sharing must start disabled");
+                sharing.IsChecked=true;
+                if(!send.IsEnabled)
+                    throw new InvalidOperationException("Remote file chooser should be enabled after consent");
+                sharing.IsChecked=false;
+                if(send.IsEnabled)
+                    throw new InvalidOperationException("Remote file chooser stayed enabled after consent was revoked");
+                var settings=Descendants<Expander>(w).Single(e=>Equals(e.Header,"تنظیمات دریافت"));
+                settings.IsExpanded=true;
+                w.UpdateLayout();
+                if(!Descendants<CheckBox>(settings).Any(box=>Equals(box.Content,"برای نام فایل و محل ذخیره از من بپرس")) ||
+                   !Descendants<Button>(settings).Any(b=>Equals(b.Content,"انتخاب پوشهٔ پیش‌فرض")) ||
+                   !Descendants<ProgressBar>(w).Any())
+                    throw new InvalidOperationException("Remote receive settings or transfer progress missing");
+                settings.IsExpanded=false;
+                w.UpdateLayout();
+                lines.Add("PASS remote file consent, receive settings, and progress");
+            }
             var view=(FrameworkElement)w.Content;
             var bitmap=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
             bitmap.Render(view);
@@ -49,7 +72,7 @@ internal static class VisualSmoke
             home.Close();
             var wizard=new ConnectionWizard(output,_=>throw new InvalidOperationException("Unexpected launch"));
             Test(wizard,"wizard",430,510);wizard.Close();
-            var link=new LinkWindow("remote");
+            var link=Program.BuildWindow(Application.Current,"remote",false);
             Test(link,"remote",430,540);link.Close();
             var storage=new Storage();
             Test(storage,"storage",450,400);storage.Close();

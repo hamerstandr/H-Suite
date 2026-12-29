@@ -105,7 +105,7 @@ public final class PlaybackService extends Service {
                     media.setActive(true);publishState();
                 }
                 if(request==null){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}
-                getSystemService(NotificationManager.class).notify(ID,notification());
+                updateMediaNotification();
                 long remaining=request.session.remainingAudioMillis();
                 if(remaining<=0){finish("expired");return START_NOT_STICKY;}
                 main.postDelayed(deadline,remaining);
@@ -138,10 +138,15 @@ public final class PlaybackService extends Service {
             .addCustomAction(new PlaybackState.CustomAction.Builder(STOP,"توقف",android.R.drawable.ic_menu_close_clear_cancel).build())
             .setState(state,PlaybackState.PLAYBACK_POSITION_UNKNOWN,state==PlaybackState.STATE_PLAYING?1f:0f).build());
     }
+    // MediaSession notifications are exempt from the Android 13 notification permission.
+    @android.annotation.SuppressLint("NotificationPermission")
+    private void updateMediaNotification(){
+        if(media!=null)getSystemService(NotificationManager.class).notify(ID,notification());
+    }
     private void update(String state){
         Request r=request;if(r==null)return;
         r.state=state;main.removeCallbacks(pausedTimeout);if("paused".equals(state))main.postDelayed(pausedTimeout,5*60*1000L);
-        publishState();getSystemService(NotificationManager.class).notify(ID,notification());
+        publishState();updateMediaNotification();
         if(r.observer!=null)r.observer.changed(state);
     }
     private void release(String state){

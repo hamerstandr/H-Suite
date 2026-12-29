@@ -35,6 +35,10 @@ public sealed class LinkWindow:Window
     readonly string mode;
     string dropDirection="receive";
     string[] dropSelected=Array.Empty<string>();
+    string[] remoteSelected=Array.Empty<string>();
+    readonly CheckBox allowRemoteFiles=new(){Content="اجازهٔ ارسال و دریافت فایل در نشست اندروید",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly Button clearRemoteFiles=new(){Content="پاک کردن فایل‌های منتخب",Padding=new Thickness(10)};
+    readonly TextBlock remoteSelection=new(){Text="فایلی برای ارسال انتخاب نشده است.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
     ReceivePreferences receivePreferences=ReceivePreferences.Load();
     readonly Button sendAction=new(){Content="ارسال",Padding=new Thickness(10)};
     readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
@@ -80,17 +84,42 @@ public sealed class LinkWindow:Window
                 dropChoice.Text=$"ارسال به گوشی • {dropSelected.Length} فایل منتخب؛ اکنون روش اتصال را انتخاب کنید.";
             };
             receiveAction.Click+=(_,_)=>{if(server!=null)return;dropDirection="receive";dropSelected=Array.Empty<string>();dropChoice.Text="دریافت از گوشی • هر فایل پیش از ذخیره تأیید می‌شود.";};
+        }
+        if(mode=="remote"){
+            panel.Children.Add(Step("اشتراک فایل با گوشی"));
+            panel.Children.Add(allowRemoteFiles);
+            var fileActions=new StackPanel();
+            panel.Children.Add(fileActions);
+            sendAction.Content="انتخاب فایل برای ارسال به گوشی";
+            IconKit.Track(sendAction,"drop");
+            fileActions.Children.Add(sendAction);
+            fileActions.Children.Add(clearRemoteFiles);
+            fileActions.Children.Add(remoteSelection);
+            fileActions.IsEnabled=false;
+            allowRemoteFiles.Checked+=(_,_)=>fileActions.IsEnabled=true;
+            allowRemoteFiles.Unchecked+=(_,_)=>fileActions.IsEnabled=false;
+            sendAction.Click+=(_,_)=>{
+                var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=true,CheckFileExists=true,Filter="همهٔ فایل‌ها|*.*",Title="انتخاب فایل‌های ارسال به گوشی"};
+                if(pick.ShowDialog(this)!=true)return;
+                remoteSelected=RemoteTransfer.Selected(pick.FileNames).Select(f=>f.LocalPath).ToArray();
+                UpdateRemoteSelection();
+            };
+            clearRemoteFiles.Click+=(_,_)=>{remoteSelected=Array.Empty<string>();UpdateRemoteSelection();};
+        }
+        if(mode is "drop" or "remote"){
             var settingsBody=new StackPanel{Margin=new Thickness(6)};
             var folder=new TextBox{Text=receivePreferences.Folder,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,FlowDirection=FlowDirection.LeftToRight,Padding=new Thickness(8)};
-            var ask=new CheckBox{Content="برای نام فایل و محل ذخیره از من بپرس",IsChecked=receivePreferences.AskName,Margin=new Thickness(0,8,0,8)};
+            var ask=new CheckBox{Content="برای نام فایل و محل ذخیره از من بپرس",Foreground=CenterChrome.Text,IsChecked=receivePreferences.AskName,Margin=new Thickness(0,8,0,8)};
             var browse=new Button{Content="انتخاب پوشهٔ پیش‌فرض",Padding=new Thickness(8)};
             var save=new Button{Content="ذخیرهٔ تنظیمات دریافت",Padding=new Thickness(8)};
             settingsBody.Children.Add(new TextBlock{Text="محل پیش‌فرض دریافت",TextWrapping=TextWrapping.Wrap});settingsBody.Children.Add(folder);
             settingsBody.Children.Add(browse);settingsBody.Children.Add(ask);settingsBody.Children.Add(save);
             settingsBody.Children.Add(new TextBlock{Text="با خاموش‌کردن پرسش نام، نام اصلی محفوظ می‌ماند و تأیید دریافت همچنان لازم است. فایل هم‌نام با شماره ذخیره می‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)});
             browse.Click+=(_,_)=>{var pick=new Microsoft.Win32.OpenFolderDialog{Title="پوشهٔ پیش‌فرض فایل دریافتی"};if(Directory.Exists(folder.Text))pick.InitialDirectory=folder.Text;if(pick.ShowDialog(this)==true){if(ReceiveFiles.SafeDirectory(pick.FolderName,true))folder.Text=pick.FolderName;else MessageBox.Show(this,"پوشهٔ محلی معمولی را انتخاب کنید.",Title);}};
-            save.Click+=(_,_)=>{try{var next=new ReceivePreferences(folder.Text,ask.IsChecked!=false);next.Save();receivePreferences=next;dropChoice.Text="تنظیمات دریافت ذخیره شد؛ جهت ارسال یا دریافت را انتخاب کنید.";}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){MessageBox.Show(this,"ذخیرهٔ تنظیمات ممکن نشد؛ پوشهٔ محلی را بررسی کنید.",Title);}};
-            panel.Children.Add(new Expander{Header="تنظیمات دریافت",Content=settingsBody,IsExpanded=false,Margin=new Thickness(0,5,0,8)});
+            var saved=new TextBlock{TextWrapping=TextWrapping.Wrap};
+            settingsBody.Children.Add(saved);
+            save.Click+=(_,_)=>{try{var next=new ReceivePreferences(folder.Text,ask.IsChecked!=false);next.Save();receivePreferences=next;saved.Text="تنظیمات دریافت ذخیره شد.";}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){MessageBox.Show(this,"ذخیرهٔ تنظیمات ممکن نشد؛ پوشهٔ محلی را بررسی کنید.",Title);}};
+            panel.Children.Add(new Expander{Header="تنظیمات دریافت",Foreground=CenterChrome.Text,Content=settingsBody,IsExpanded=false,Margin=new Thickness(0,5,0,8)});
         }
         if(mode is "drop" or "remote"){
             panel.Children.Add(transferLabel);panel.Children.Add(transferBar);
@@ -102,18 +131,28 @@ public sealed class LinkWindow:Window
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
-            nativeStart.IsEnabled=false;start.IsEnabled=false;sendAction.IsEnabled=false;receiveAction.IsEnabled=false;
+            nativeStart.IsEnabled=false;start.IsEnabled=false;SetSharingEditable(false);
             try{if(server!=null)await Stop();else await Launch(true);}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
-            finally{nativeStart.IsEnabled=true;start.IsEnabled=true;sendAction.IsEnabled=server==null;receiveAction.IsEnabled=server==null;}
+            finally{nativeStart.IsEnabled=true;start.IsEnabled=true;SetSharingEditable(server==null);}
         };
         start.Click+=async(_,_)=>{
-            start.IsEnabled=false;nativeStart.IsEnabled=false;sendAction.IsEnabled=false;receiveAction.IsEnabled=false;
+            start.IsEnabled=false;nativeStart.IsEnabled=false;SetSharingEditable(false);
             try{if(server!=null)await Stop();else await Launch();}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
-            finally{start.IsEnabled=true;nativeStart.IsEnabled=true;sendAction.IsEnabled=server==null;receiveAction.IsEnabled=server==null;}
+            finally{start.IsEnabled=true;nativeStart.IsEnabled=true;SetSharingEditable(server==null);}
         };
         Closed+=async(_,_)=>{life.Cancel();await Stop();};
+    }
+    void UpdateRemoteSelection(){
+        remoteSelection.Text=remoteSelected.Length==0?"فایلی برای ارسال انتخاب نشده است.":
+            $"{remoteSelected.Length} فایل برای ارسال در نشست اندروید انتخاب شده است.";
+    }
+    void SetSharingEditable(bool enabled){
+        sendAction.IsEnabled=enabled;
+        receiveAction.IsEnabled=enabled;
+        allowRemoteFiles.IsEnabled=enabled;
+        clearRemoteFiles.IsEnabled=enabled;
     }
     async Task Launch(bool native=false){
         if(native){
@@ -133,12 +172,8 @@ public sealed class LinkWindow:Window
         bool remoteFilesEnabled=false;
         ManagedDownloadEntry[]? remoteDownloads=null;
         if(native && mode=="remote"){
-            if(MessageBox.Show(this,"در همین نشست، ارسال و دریافت فایل را فعال می‌کنید؟ فقط فایل‌های انتخابی شما به گوشی داده می‌شوند و برای هر فایل ورودی، مقصد را خودتان تأیید می‌کنید.",
-                Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
-                remoteFilesEnabled=true;
-                var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=true,CheckFileExists=true,Filter="همهٔ فایل‌ها|*.*",Title="انتخاب فایل‌های قابل دریافت (اختیاری)"};
-                if(pick.ShowDialog(this)==true)files=pick.FileNames;
-            }
+            remoteFilesEnabled=allowRemoteFiles.IsChecked==true;
+            if(remoteFilesEnabled)files=remoteSelected;
             if(MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
                 var snapshot=await ManagedDownloadPipe.ReadAsync(life.Token);
@@ -241,7 +276,13 @@ public sealed class LinkWindow:Window
         catch(OperationCanceledException){}
     }
     async Task Stop(){
-        transferGeneration++;sendAction.IsEnabled=true;receiveAction.IsEnabled=true;transferBar.IsIndeterminate=false;
+        transferGeneration++;SetSharingEditable(true);
+        if(mode=="remote"){
+            allowRemoteFiles.IsChecked=false;
+            remoteSelected=Array.Empty<string>();
+            UpdateRemoteSelection();
+        }
+        transferBar.IsIndeterminate=false;
         var app=server;server=null;var audio=Interlocked.Exchange(ref sharedAudio,null);var cert=Interlocked.Exchange(ref nativeCertificate,null);
         try{await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
