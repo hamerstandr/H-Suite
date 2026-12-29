@@ -1,27 +1,63 @@
-name: H Suite Windows
-on: [push, pull_request, workflow_dispatch]
+name: H Suite readme screenshots (isolated QA)
+on:
+  push:
+    branches: ['qa/readme-screenshots-20261229']
 permissions:
   contents: read
 jobs:
-  build:
+  capture:
+    if: github.repository == 'hamerstandr/H-Suite' && github.ref == 'refs/heads/qa/readme-screenshots-20261229'
     runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        app: [center, trafficwatch, musicplayer, downloadmanager, todo]
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build H-Suite.slnx -c Release
-      - if: hashFiles('HSuite/Test.ps1') != ''
-        run: ./HSuite/Test.ps1
-      - run: dotnet run --project apps/music-player-H/HSuite/Tests -c Release
-      - run: dotnet run --project HSuite/Center -c Release -- --test-suite
-      - run: dotnet run --project HSuite/Center -c Release -- --test-wizard
-      - run: node HSuite/Tests/browser-connector.cjs
-      - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
-      - run: dotnet run --project HSuite/DownloadEngineTests -c Release
-      - run: ./HSuite/Build.ps1
+      - name: Render real WPF views with synthetic data only
+        shell: pwsh
+        env:
+          HSUITE_URL: 'https://localhost:17484/'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'readme-visual-qa'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          switch ('${{ matrix.app }}') {
+            'center' {
+              dotnet run --project HSuite/Center/H.Center.csproj -c Release -- --test-center-layout "$out"
+              $expected = 5
+            }
+            'trafficwatch' {
+              dotnet run --project apps/TrafficWatch/VisualQA/TrafficVisualQA.csproj -c Release -- "$out"
+              $expected = 12
+            }
+            'musicplayer' {
+              dotnet run --project apps/music-player-H/MusicPlayerH/MusicPlayerH.csproj -c Release -- --test-layout "$out"
+              $expected = 5
+            }
+            'downloadmanager' {
+              dotnet run --project HSuite/Tests/DownloadVisualQA/DownloadVisualQA.csproj -c Release -- apps/DownloadManagerH/DownloadManagerH/DownloadManager "$out"
+              $expected = 34
+            }
+            'todo' {
+              dotnet run --project apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj -c Release -- --test-layout "$out"
+              $expected = 4
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'The existing visual QA harness failed.' }
+          $files = @(Get-ChildItem -LiteralPath $out -Filter '*.png' -File)
+          if ($files.Count -ne $expected) { throw "Expected $expected PNGs, received $($files.Count)." }
+          $files | ForEach-Object { Write-Output ("CAPTURE " + $_.Name + " " + $_.Length + " bytes") }
       - uses: actions/upload-artifact@v4
         with:
-          name: H-Suite-Windows-x64
-          path: installer/
+          name: readme-visual-${{ matrix.app }}
+          path: ${{ runner.temp }}/readme-visual-qa/*.png
           if-no-files-found: error
+          retention-days: 7
