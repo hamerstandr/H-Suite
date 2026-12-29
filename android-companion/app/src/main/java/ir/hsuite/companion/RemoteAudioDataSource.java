@@ -15,14 +15,14 @@ final class RemoteAudioDataSource extends MediaDataSource {
     private byte[] cache;
     RemoteAudioDataSource(Session session){this.session=session;}
     private void ensure(long position)throws IOException {
-        if(closed||session.isClosed())throw new IOException("Audio session closed");
+        if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
         if(cache!=null&&position>=cacheStart&&position-cacheStart<cache.length)return;
         long start=(position/AudioRange.CHUNK)*AudioRange.CHUNK;
         long end=start+AudioRange.CHUNK-1;
         HttpsURLConnection c=null;
         try {
             c=session.openAudio(start,end);active=c;
-            if(closed||session.isClosed())throw new IOException("Audio session closed");
+            if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
             int status=c.getResponseCode();
             if(status!=206)throw new ConnectionFailure.Refused(status);
             AudioRange range=AudioRange.check(c.getHeaderField("Content-Range"),c.getContentType(),
@@ -33,18 +33,18 @@ final class RemoteAudioDataSource extends MediaDataSource {
                 while(received<bytes&&(n=in.read(part,received,bytes-received))>0)received+=n;
                 if(received!=bytes||in.read()!=-1)throw new IOException("Incomplete audio range");
             }
-            if(closed||session.isClosed())throw new IOException("Audio session closed");
+            if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
             length=range.total;cache=part;cacheStart=start;
         }catch(Exception e){if(e instanceof IOException)throw (IOException)e;throw new IOException("Protected audio connection failed",e);}
         finally{if(c!=null)c.disconnect();if(active==c)active=null;}
     }
     @Override public synchronized long getSize()throws IOException {
-        if(closed||session.isClosed())throw new IOException("Audio session closed");
+        if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
         if(length<0)ensure(0);
         return length;
     }
     @Override public synchronized int readAt(long position,byte[] buffer,int offset,int size)throws IOException {
-        if(closed||session.isClosed())throw new IOException("Audio session closed");
+        if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
         if(position<0||offset<0||size<0||offset>buffer.length-size)throw new IOException("Invalid read");
         if(size==0)return 0;
         if(position>=getSize())return -1;

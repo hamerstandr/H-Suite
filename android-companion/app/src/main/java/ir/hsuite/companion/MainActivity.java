@@ -27,14 +27,16 @@ public final class MainActivity extends Activity {
  private ScrollView pendingScroll;
  private TextView status,statusTitle,statusMark,wizardStep,audioState;
  private Button audioToggle;
- private RemoteAudioPlayer audioPlayer;
+ private JSONObject audioInfo;
+ private String audioTitle;
+ private final PlaybackService.Observer playbackObserver=this::renderAudioState;
  private ProgressBar spinner,transferProgress;
  private TextView transferDetails;
  private EditText qr,clip;
  private final ArrayList<View> actions=new ArrayList<>();
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private Session session,pendingSession;
- private volatile int epoch; private int audioGeneration;
+ private volatile int epoch;
  private volatile boolean busy;
  private File cached;
  private final DocumentFlow documents=new DocumentFlow();
@@ -48,8 +50,12 @@ public final class MainActivity extends Activity {
    super.onCreate(b);light=getPreferences(MODE_PRIVATE).getBoolean("light",false);
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-   home();
-   if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(session!=null||busy)home();else finish();});}catch(RuntimeException e){reportStartup(e);}});
+   PlaybackService.Request playing=PlaybackService.current();
+   if(playing!=null&&!playing.session.isClosed()){
+     session=playing.session;
+     try{tools(playing.info);}catch(RuntimeException e){reportStartup(e);home();}
+   }else home();
+   if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(PlaybackService.owns(session))moveTaskToBack(true);else if(session!=null||busy)home();else finish();});}catch(RuntimeException e){reportStartup(e);}});
  }
  private void palette(){
    background=light?0xffeef4f7:0xff0c162b;surface=light?0xfffbfdff:0xff18273a;raised=light?0xffe5f1f3:0xff213749;
@@ -262,11 +268,13 @@ public final class MainActivity extends Activity {
      if(info.optBoolean("audio",false)){
        String name=info.optString("audioName","آهنگ انتخاب‌شده").replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();
        if(name.length()>140)name=name.substring(0,140);
-       text(stream,name.isEmpty()?"آهنگ انتخاب‌شده":name,14,ink,true);
-       audioState=text(stream,"پخش فقط در همین نشست؛ بدون کپی دائمی فایل.",13,muted,false);
+       audioInfo=info;audioTitle=name.isEmpty()?"آهنگ انتخاب‌شده":name;
+       text(stream,audioTitle,14,ink,true);
+       audioState=text(stream,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
        audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
        audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
-       text(stream,"پخش گوشی مستقل است؛ هنگام دریافت یا ارسال فایل ادامه دارد. دکمه‌های رایانه فقط پخش روی رایانه را تغییر می‌دهند.",12,muted,false);
+       PlaybackService.attach(session,playbackObserver);
+       text(stream,"با خروج به صفحهٔ اصلی گوشی یا قفل صفحه، پخش ادامه دارد. از اعلان موسیقی مکث یا توقف کن. قطع اتصال پخش را پایان می‌دهد.",12,muted,false);
      }else text(stream,"هنوز صوتی انتخاب نشده است. در H Center فایل صوتی موردنظر را انتخاب و دوباره متصل شو.",13,muted,false);
      LinearLayout downloads=card(body,surface);text(downloads,"مدیریت دانلود رایانه",17,ink,true);
      iconPair(downloads,"توقف موقت","pause",()->control(5,"توقف دانلودها"),"ادامه","play",()->control(6,"ادامه دانلودها"));
@@ -354,26 +362,32 @@ public final class MainActivity extends Activity {
    catch(RuntimeException e){documents.reset();setBusy(false);if(request==SAVE)discard();state("انتخاب فایل ممکن نیست","مدیر فایل سیستم را بررسی کنید.",true,false);}
  }
  private void toggleAudio(){
-   if(session==null||session.isClosed()||audioState==null)return;
-   if(audioPlayer!=null){audioPlayer.toggle();return;}
-   int requestEpoch=epoch;int generation=++audioGeneration;Session current=session;
-   audioToggle.setEnabled(false);audioState.setText("در حال آماده‌سازی پخش امن...");
-   audioPlayer=new RemoteAudioPlayer(current,state->ui(()->{
-     if(epoch!=requestEpoch||generation!=audioGeneration||session!=current||audioPlayer==null||audioState==null)return;
-     switch(state){
-       case "playing":audioState.setText("در حال پخش روی گوشی");audioToggle.setText("مکث پخش گوشی");icon(audioToggle,"pause",true);audioToggle.setEnabled(true);break;
-       case "paused":audioState.setText("پخش موقتاً متوقف است");audioToggle.setText("ادامهٔ پخش گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(true);break;
-       case "finished":stopAudio("پخش به پایان رسید.");break;
-       case "error":stopAudio("پخش ممکن نشد. ارتباط یا فایل انتخاب‌شده را بررسی کن.");break;
-     }
-   }));audioPlayer.start();
+   if(session==null||session.isClosed()||audioState==null||audioInfo==null)return;
+   if(PlaybackService.owns(session)){PlaybackService.toggle(session);return;}
+   PlaybackService.start(this,session,audioInfo,audioTitle,playbackObserver);
+ }
+ private void renderAudioState(String state){
+   if(isDestroyed()||audioState==null||audioToggle==null)return;
+   String message=switch(state){
+     case "preparing"->"در حال آماده‌سازی پخش امن...";
+     case "playing"->"در حال پخش روی گوشی؛ حتی در پس‌زمینه";
+     case "paused"->"پخش موقتاً متوقف است";
+     case "finished"->"پخش به پایان رسید.";
+     case "expired"->"نشست امن پایان یافت؛ دوباره متصل شو.";
+     case "error"->"پخش ممکن نشد. ارتباط یا فایل انتخاب‌شده را بررسی کن.";
+     default->"پخش گوشی متوقف شد.";
+   };
+   audioState.setText(message);
+   audioToggle.setText("playing".equals(state)?"مکث پخش گوشی":"paused".equals(state)?"ادامهٔ پخش گوشی":"پخش روی گوشی");
+   icon(audioToggle,"playing".equals(state)?"pause":"play",true);
+   audioToggle.setEnabled(!"preparing".equals(state));
  }
  private void stopAudio(String message){
-   audioGeneration++;RemoteAudioPlayer p=audioPlayer;audioPlayer=null;if(p!=null)p.close();
+   PlaybackService.stop(session);
    if(audioState!=null)audioState.setText(message);
    if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(true);}
  }
- @Override protected void onStop(){super.onStop();if(!documents.pending())stopAudio("پخش هنگام خروج از برنامه متوقف شد.");}
+ @Override public void onBackPressed(){if(PlaybackService.owns(session))moveTaskToBack(true);else super.onBackPressed();}
  private void control(int id,String label){run(label,"در حال ارسال فرمان محدود به H Suite…",false,()->session.post("/control/"+id,""));}
  private void fetchManaged(RemoteDownloadItem item){
    if(item.canReceive())fetch(item.id,item.name,false,item);
@@ -443,6 +457,11 @@ public final class MainActivity extends Activity {
      if(first!=null&&!busy)first.run();
    }});}
  });}
- private void closeSessions(){stopAudio("");audioState=null;audioToggle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
- @Override protected void onDestroy(){epoch++;documents.reset();initialDownloads=null;closeSessions();worker.shutdownNow();discard();super.onDestroy();}
+ private void closeSessions(){stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
+ @Override protected void onDestroy(){epoch++;documents.reset();initialDownloads=null;
+   if(PlaybackService.owns(session)){
+     PlaybackService.detach(session,playbackObserver);session.cancelActiveRequest();session=null;
+     if(pendingSession!=null){pendingSession.close();pendingSession=null;}
+   }else closeSessions();
+   worker.shutdownNow();discard();super.onDestroy();}
 }

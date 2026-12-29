@@ -6,6 +6,9 @@ import org.json.*;
 final class Session {
  static final int LIMIT=268435456;
  final Pairing pairing;
+ private final long createdNanos=System.nanoTime();
+ long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,System.nanoTime());}
+ void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
  private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
  Session(Pairing p){pairing=p;}
@@ -50,7 +53,7 @@ final class Session {
  boolean isClosed(){return closed;}
  HttpsURLConnection openAudio(long start,long end)throws Exception{
    String credential=cookie;
-   if(closed||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||
+   if(closed||remainingAudioMillis()<=0||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||
       start<0||end<start||end-start>=AudioRange.CHUNK||end>=((long)LIMIT+AudioRange.CHUNK))throw new IOException("Audio session unavailable");
    HttpsURLConnection c=pairing.connect("/audio");c.setRequestMethod("GET");c.setRequestProperty("Cookie",credential);
    c.setRequestProperty("Range","bytes="+start+"-"+end);c.setRequestProperty("Accept-Encoding","identity");
