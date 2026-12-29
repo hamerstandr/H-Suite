@@ -351,8 +351,11 @@ public sealed class LinkWindow:Window
         }
         if((mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled))app.MapGet("/file/{id:int}",IResult (int id)=>{
             if(id<0||id>=remoteFiles.Length)return Results.NotFound();
+            if(mode=="drop"&&Interlocked.CompareExchange(ref busy,1,0)!=0)return Results.Conflict();
             var stream=RemoteTransfer.Open(remoteFiles[id]);
-            return stream==null?Results.NotFound():Results.Stream(Track(stream,remoteFiles[id].Name),"application/octet-stream",remoteFiles[id].Name,enableRangeProcessing:true);
+            if(stream==null){if(mode=="drop")Interlocked.Exchange(ref busy,0);return Results.NotFound();}
+            Stream outgoing=mode=="drop"?new ProgressReadStream(stream,remoteFiles[id].Name,update=>{Report(update);if(update.Phase is "sent" or "partial")Interlocked.Exchange(ref busy,0);}):Track(stream,remoteFiles[id].Name);
+            return Results.Stream(outgoing,"application/octet-stream",remoteFiles[id].Name,enableRangeProcessing:true);
         });
         if(downloadsEnabled){
             app.MapGet("/downloads",()=>Results.Json(completed.Select((entry,id)=>new{id,name=entry.Name,size=entry.Size,state="completed"}).ToArray()));
