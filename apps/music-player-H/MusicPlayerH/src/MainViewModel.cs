@@ -35,6 +35,64 @@ namespace MusicPlayerH.Services
         [ObservableProperty]
         private bool _isPlaying;
         private bool _allowAutoAdvance;
+        private int lastSpu=-1;
+        [RelayCommand]
+        private void LoadSubtitle()
+        {
+            if(CurrentTrack==null || !IsVideoTrack){PlaybackStatus=GetLocalizedString("SubtitleNoVideo");return;}
+            var dialog=new Microsoft.Win32.OpenFileDialog{Title=GetLocalizedString("LoadSubtitle"),Filter="SubRip UTF-8 (*.srt)|*.srt",Multiselect=false,CheckFileExists=true};
+            if(dialog.ShowDialog()==true && !AttachSubtitle(dialog.FileName))
+                PlaybackStatus=GetLocalizedString("SubtitleError");
+        }
+        internal static bool TrySubtitle(string file,out string local)
+        {
+            local="";
+            try
+            {
+                if(string.IsNullOrWhiteSpace(file)|| !Path.IsPathFullyQualified(file)||file.Length<4||!char.IsAsciiLetter(file[0])||file[1]!=':'||file[2]!='\\'||file.AsSpan(2).Contains(':'))return false;
+                string full=Path.GetFullPath(file);
+                if(!Path.GetExtension(full).Equals(".srt",StringComparison.OrdinalIgnoreCase)||!MediaHandoff.IsDirectLocal(full))return false;
+                var info=new FileInfo(full);
+                if(info.Length is <1 or >2097152)return false;
+                using var stream=File.OpenRead(full);
+                var bytes=new byte[(int)info.Length];stream.ReadExactly(bytes);
+                string text=new System.Text.UTF8Encoding(false,true).GetString(bytes);
+                if(!text.Contains("-->")||text.Contains('\0'))return false;
+                local=full;return true;
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
+        }
+        internal bool AttachSubtitle(string file)
+        {
+            if(CurrentTrack==null||!IsVideoTrack||!TrySubtitle(file,out var local))return false;
+            if(!_mediaPlayer.IsPlaying && _mediaPlayer.State!=VLCState.Paused)
+            {
+                CurrentTrack.SubtitlePath=local;
+                PlaybackStatus=GetLocalizedString("SubtitleReady");
+                return true;
+            }
+            if(!_mediaPlayer.AddSlave(MediaSlaveType.Subtitle,new Uri(local).AbsoluteUri,true))return false;
+            CurrentTrack.SubtitlePath=local;
+            PlaybackStatus=GetLocalizedString("SubtitleReady");
+            return true;
+        }
+        [RelayCommand]
+        private void ToggleSubtitle()
+        {
+            if(CurrentTrack==null||!IsVideoTrack||_mediaPlayer.SpuCount<=1){PlaybackStatus=GetLocalizedString("SubtitleNoTrack");return;}
+            if(_mediaPlayer.Spu>=0)
+            {
+                lastSpu=_mediaPlayer.Spu;
+                if(!_mediaPlayer.SetSpu(-1))PlaybackStatus=GetLocalizedString("SubtitleError");
+            }
+            else
+            {
+                var tracks=_mediaPlayer.SpuDescription.Where(x=>x.Id>=0).ToArray();
+                if(tracks.Length==0){PlaybackStatus=GetLocalizedString("SubtitleNoTrack");return;}
+                int id=tracks.Any(x=>x.Id==lastSpu)?lastSpu:tracks[0].Id;
+                if(!_mediaPlayer.SetSpu(id))PlaybackStatus=GetLocalizedString("SubtitleError");
+            }
+        }
         [ObservableProperty] private int _repeatMode = 1;
         [ObservableProperty] private string _playbackStatus = "";
         public string RepeatModeText => GetLocalizedString(RepeatMode switch {0=>"RepeatOff",1=>"RepeatList",_=>"RepeatOne"});
@@ -238,7 +296,11 @@ namespace MusicPlayerH.Services
 
             PlaybackStatus="";
             if(!MediaHandoff.TryLocal(track.FilePath,out var validated)){Stop();PlaybackStatus=GetLocalizedString("CannotPlay");return;}
+            lastSpu=-1;
             using var media = new Media(_libVLC, validated, FromType.FromPath);
+            media.AddOption(":subsdec-encoding=UTF-8");
+            if(track.SubtitlePath!=null && TrySubtitle(track.SubtitlePath,out var sub))
+                media.AddSlave(MediaSlaveType.Subtitle,4,new Uri(sub).AbsoluteUri);
             if(!_mediaPlayer.Play(media)){_allowAutoAdvance=false;IsPlaying=false;PlaybackStatus=GetLocalizedString("CannotPlay");}
         }
 

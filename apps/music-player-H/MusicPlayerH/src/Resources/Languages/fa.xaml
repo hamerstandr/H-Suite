@@ -65,4 +65,10 @@
 <sys:String x:Key="RepeatList">تکرار فهرست</sys:String>
 <sys:String x:Key="RepeatOne">تکرار آهنگ</sys:String>
 <sys:String x:Key="CannotPlay">فایل در دسترس نیست یا پخش آن ممکن نیست.</sys:String>
+<sys:String x:Key="LoadSubtitle">افزودن زیرنویس</sys:String>
+<sys:String x:Key="ToggleSubtitle">نمایش/پنهان زیرنویس</sys:String>
+<sys:String x:Key="SubtitleNoVideo">ابتدا یک فیلم انتخاب کنید.</sys:String>
+<sys:String x:Key="SubtitleError">فایل زیرنویس نامعتبر است یا قابل بارگذاری نیست.</sys:String>
+<sys:String x:Key="SubtitleReady">زیرنویس انتخاب شد.</sys:String>
+<sys:String x:Key="SubtitleNoTrack">زیرنویسی موجود نیست.</sys:String>
 </ResourceDictionary>

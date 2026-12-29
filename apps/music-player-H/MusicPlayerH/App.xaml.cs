@@ -100,8 +100,65 @@ namespace MusicPlayerH
             catch(Exception e){File.AppendAllText(reportPath,e.ToString());window?.Close();Shutdown(1);}
         }
 
+        private async Task TestFilms(string folder,string reportPath)
+        {
+            MainWindow? window=null;
+            try
+            {
+                window=new MainWindow(false,true);
+                MainWindow=window;window.ShowInTaskbar=false;
+                window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-10000;window.Top=-10000;
+                window.Show();
+                var vm=(Services.MainViewModel)window.DataContext;
+                vm.Volume=0;vm.RepeatMode=0;
+                var files=Directory.GetFiles(folder).Where(x=>MediaHandoff.VideoExtensions.Contains(Path.GetExtension(x),StringComparer.OrdinalIgnoreCase)).OrderBy(x=>x).ToArray();
+                var sub=Path.Combine(folder,"persian.srt");
+                if(files.Length==0||!Services.MainViewModel.TrySubtitle(sub,out _)||vm.AttachSubtitle(sub))throw new InvalidOperationException("Subtitle validation");
+                var junction=Path.Combine(folder,"junction");
+                if(Directory.Exists(junction) && (MediaHandoff.TryLocal(Path.Combine(junction,"h264.mp4"),out _) || Services.MainViewModel.TrySubtitle(Path.Combine(junction,"persian.srt"),out _)))throw new InvalidOperationException("Reparse ancestor accepted");
+                await vm.Import(files,false);
+                using(var report=new StreamWriter(reportPath))
+                {
+                    report.WriteLine("PASS valid UTF-8 SRT, no-video rejection, explicit import; reparse ancestor fixture="+Directory.Exists(junction));
+                    foreach(var track in vm.Playlist)
+                    {
+                        vm.PlayTrackCommand.Execute(track);
+                        bool played=false;
+                        for(var i=0;i<80;i++)
+                        {
+                            if(vm.IsPlaying && vm.MediaPlayer.Time>200 && vm.MediaPlayer.VoutCount>0 && vm.MediaPlayer.VideoTrack>=0){played=true;break;}
+                            await Task.Delay(100);
+                        }
+                        if(!played)throw new InvalidOperationException("Video decode failed: "+track.FileName+" "+vm.PlaybackStatus);
+                        report.WriteLine("PASS "+track.FileName+" time="+vm.MediaPlayer.Time+" outputs="+vm.MediaPlayer.VoutCount+" track="+vm.MediaPlayer.VideoTrack);report.Flush();
+                        if(track.FileName.StartsWith("h264",StringComparison.Ordinal))
+                        {
+                            if(!vm.AttachSubtitle(sub))throw new InvalidOperationException("Persian SRT attachment");
+                            for(int i=0;i<40 && (vm.MediaPlayer.SpuCount<=1 || vm.MediaPlayer.Spu<0);i++)await Task.Delay(100);
+                            if(vm.MediaPlayer.SpuCount<=1||vm.MediaPlayer.Spu<0)throw new InvalidOperationException("SRT track unavailable");
+                            int id=vm.MediaPlayer.Spu;
+                            vm.ToggleSubtitleCommand.Execute(null);
+                            if(vm.MediaPlayer.Spu!=-1)throw new InvalidOperationException("SRT hide");
+                            vm.ToggleSubtitleCommand.Execute(null);
+                            if(vm.MediaPlayer.Spu!=id)throw new InvalidOperationException("SRT restore");
+                            report.WriteLine("PASS Persian SRT attached, selected track="+id+", count="+vm.MediaPlayer.SpuCount+", hide/restore");
+                            await Task.Delay(300);
+                            report.WriteLine("Snapshot requested="+vm.MediaPlayer.TakeSnapshot(0,Path.Combine(folder,"subtitles-frame.png"),320,180));report.Flush();
+                        }
+                        vm.StopCommand.Execute(null);await Task.Delay(400);
+                    }
+                }
+                await Task.Delay(500);window.Close();
+            }
+            catch(Exception e){File.AppendAllText(reportPath,e.ToString());window?.Close();Shutdown(1);}
+        }
+
         private async void OnStart(object sender, StartupEventArgs e)
         {
+            if(e.Args.Length==3 && e.Args[0]=="--test-films")
+            {
+                _=TestFilms(e.Args[1],e.Args[2]);return;
+            }
             if(e.Args.Length==3 && e.Args[0]=="--test-codecs")
             {
                 _=TestCodecs(e.Args[1],e.Args[2]);return;
