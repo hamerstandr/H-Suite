@@ -33,6 +33,15 @@ public sealed class LinkWindow:Window
     LanDiscovery? discovery;
     WebApplication? server;
     readonly string mode;
+    string dropDirection="receive";
+    string[] dropSelected=Array.Empty<string>();
+    ReceivePreferences receivePreferences=ReceivePreferences.Load();
+    readonly Button sendAction=new(){Content="ارسال",Padding=new Thickness(10)};
+    readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
+    readonly TextBlock dropChoice=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
+    readonly TextBlock transferLabel=new(){Text="آمادهٔ انتقال",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,4)};
+    readonly ProgressBar transferBar=new(){Height=14,Minimum=0,Maximum=100,Value=0};
+    int transferGeneration;
     readonly Func<string>? summary;
     public LinkWindow(string name,Func<string>? snapshot=null){
         summary=snapshot;
@@ -47,13 +56,45 @@ public sealed class LinkWindow:Window
         panel.Children.Add(CenterChrome.Heading(name=="dashboard"?"server":name,Title,23));
         panel.Children.Add(new TextBlock{Text="ارتباط خصوصی و رمزنگاری‌شده • ۱۵ دقیقه\n"+(name switch{
             "dashboard"=>"نمایش وضعیت برنامه‌های متصل؛ بدون دسترسی به فایل یا کنترل.",
-            "drop"=>"فقط فایل‌های انتخابی؛ برای دریافت فایل در رایانه، مقصد را تأیید کنید.",
+            "drop"=>"ارسال یا دریافت را انتخاب کنید. هر دریافت به تأیید شما نیاز دارد.",
             "remote"=>"پخش رسانه و دانلودها را کنترل کنید و با اجازهٔ جداگانه فایل یا موسیقی به اشتراک بگذارید.",
             "clipboard"=>"هر تبادل متن به تأیید شما در رایانه نیاز دارد.",
             _=>"فقط عکس‌های انتخابی؛ دریافت‌کننده می‌تواند یک نسخه ذخیره کند."
         }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});
         url.Text=Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
         TextBlock Step(string caption)=>new(){Text=caption,FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6),TextWrapping=TextWrapping.Wrap};
+        if(mode=="drop"){
+            IconKit.Track(sendAction,"drop");IconKit.Track(receiveAction,"downloads");
+            var choices=new Grid{Margin=new Thickness(0,4,0,5)};
+            choices.ColumnDefinitions.Add(new ColumnDefinition());choices.ColumnDefinitions.Add(new ColumnDefinition());
+            choices.Children.Add(sendAction);Grid.SetColumn(receiveAction,1);choices.Children.Add(receiveAction);
+            panel.Children.Add(Step("چه کاری می‌خواهید انجام دهید؟"));panel.Children.Add(choices);panel.Children.Add(dropChoice);
+            dropChoice.Text="دریافت از گوشی • برای ارسال، فایل‌ها را انتخاب کنید.";
+            sendAction.Click+=(_,_)=>{
+                if(server!=null)return;
+                var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=true,CheckFileExists=true,Filter="همهٔ فایل‌ها|*.*",Title="انتخاب فایل‌های ارسال"};
+                if(pick.ShowDialog(this)!=true)return;
+                var selected=RemoteTransfer.Selected(pick.FileNames);
+                if(selected.Length==0){dropChoice.Text="فایل قابل ارسال پیدا نشد.";return;}
+                dropSelected=selected.Select(f=>f.LocalPath).ToArray();dropDirection="send";
+                dropChoice.Text=$"ارسال به گوشی • {dropSelected.Length} فایل منتخب؛ اکنون روش اتصال را انتخاب کنید.";
+            };
+            receiveAction.Click+=(_,_)=>{if(server!=null)return;dropDirection="receive";dropSelected=Array.Empty<string>();dropChoice.Text="دریافت از گوشی • هر فایل پیش از ذخیره تأیید می‌شود.";};
+            var settingsBody=new StackPanel{Margin=new Thickness(6)};
+            var folder=new TextBox{Text=receivePreferences.Folder,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,FlowDirection=FlowDirection.LeftToRight,Padding=new Thickness(8)};
+            var ask=new CheckBox{Content="برای نام فایل و محل ذخیره از من بپرس",IsChecked=receivePreferences.AskName,Margin=new Thickness(0,8,0,8)};
+            var browse=new Button{Content="انتخاب پوشهٔ پیش‌فرض",Padding=new Thickness(8)};
+            var save=new Button{Content="ذخیرهٔ تنظیمات دریافت",Padding=new Thickness(8)};
+            settingsBody.Children.Add(new TextBlock{Text="محل پیش‌فرض دریافت",TextWrapping=TextWrapping.Wrap});settingsBody.Children.Add(folder);
+            settingsBody.Children.Add(browse);settingsBody.Children.Add(ask);settingsBody.Children.Add(save);
+            settingsBody.Children.Add(new TextBlock{Text="با خاموش‌کردن پرسش نام، نام اصلی محفوظ می‌ماند و تأیید دریافت همچنان لازم است. فایل هم‌نام با شماره ذخیره می‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)});
+            browse.Click+=(_,_)=>{var pick=new Microsoft.Win32.OpenFolderDialog{Title="پوشهٔ پیش‌فرض فایل دریافتی"};if(Directory.Exists(folder.Text))pick.InitialDirectory=folder.Text;if(pick.ShowDialog(this)==true){if(ReceiveFiles.SafeDirectory(pick.FolderName,true))folder.Text=pick.FolderName;else MessageBox.Show(this,"پوشهٔ محلی معمولی را انتخاب کنید.",Title);}};
+            save.Click+=(_,_)=>{try{var next=new ReceivePreferences(folder.Text,ask.IsChecked!=false);next.Save();receivePreferences=next;dropChoice.Text="تنظیمات دریافت ذخیره شد؛ جهت ارسال یا دریافت را انتخاب کنید.";}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){MessageBox.Show(this,"ذخیرهٔ تنظیمات ممکن نشد؛ پوشهٔ محلی را بررسی کنید.",Title);}};
+            panel.Children.Add(new Expander{Header="تنظیمات دریافت",Content=settingsBody,IsExpanded=false,Margin=new Thickness(0,5,0,8)});
+        }
+        if(mode is "drop" or "remote"){
+            panel.Children.Add(transferLabel);panel.Children.Add(transferBar);
+        }
         panel.Children.Add(Step("مرحله ۱ • شبکهٔ مطمئن و نشانی رایانه"));
         panel.Children.Add(url);
         panel.Children.Add(Step("مرحله ۲ • انتخاب روش اتصال"));
@@ -61,16 +102,16 @@ public sealed class LinkWindow:Window
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
-            nativeStart.IsEnabled=false;start.IsEnabled=false;
+            nativeStart.IsEnabled=false;start.IsEnabled=false;sendAction.IsEnabled=false;receiveAction.IsEnabled=false;
             try{if(server!=null)await Stop();else await Launch(true);}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
-            finally{nativeStart.IsEnabled=true;start.IsEnabled=true;}
+            finally{nativeStart.IsEnabled=true;start.IsEnabled=true;sendAction.IsEnabled=server==null;receiveAction.IsEnabled=server==null;}
         };
         start.Click+=async(_,_)=>{
-            start.IsEnabled=false;nativeStart.IsEnabled=false;
+            start.IsEnabled=false;nativeStart.IsEnabled=false;sendAction.IsEnabled=false;receiveAction.IsEnabled=false;
             try{if(server!=null)await Stop();else await Launch();}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
-            finally{start.IsEnabled=true;nativeStart.IsEnabled=true;}
+            finally{start.IsEnabled=true;nativeStart.IsEnabled=true;sendAction.IsEnabled=server==null;receiveAction.IsEnabled=server==null;}
         };
         Closed+=async(_,_)=>{life.Cancel();await Stop();};
     }
@@ -105,10 +146,13 @@ public sealed class LinkWindow:Window
                 else remoteDownloads=RemoteTransfer.Snapshot(snapshot);
             }
         }
-        if(mode is "gallery" or "drop"){
-            var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter=mode=="gallery"?"تصاویر|*.jpg;*.jpeg;*.png;*.webp":"همهٔ فایل‌ها|*.*"};
-            if(pick.ShowDialog(this)==true)files=pick.FileNames;
-            else if(mode=="gallery")return;
+        if(mode=="gallery"){
+            var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="تصاویر|*.jpg;*.jpeg;*.png;*.webp"};
+            if(pick.ShowDialog(this)==true)files=pick.FileNames;else return;
+        }
+        if(mode=="drop"&&dropDirection=="send"){
+            files=dropSelected;
+            if(files.Length==0){dropChoice.Text="ابتدا فایل‌های ارسال را انتخاب کنید.";return;}
         }
         // Optional stream: the desktop user explicitly selects exactly one track.
         // No selected file = desktop playback controls only.
@@ -135,7 +179,9 @@ public sealed class LinkWindow:Window
             if(cert==null || address.Port!=17484)throw new InvalidOperationException("گواهی HTTPS و پورت 17484 تنظیم نشده است.");
         }else if(address.IsLoopback) throw new InvalidOperationException("برای اتصال از مرورگر، نشانی خصوصی و گواهی HTTPS معتبر تنظیم کنید؛ یا روش جفت‌سازی امن اندروید را انتخاب کنید.");
         var key=Token();
-        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,sharedAudio,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads);
+        var generation=++transferGeneration;
+        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,sharedAudio,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,
+            dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
@@ -195,6 +241,7 @@ public sealed class LinkWindow:Window
         catch(OperationCanceledException){}
     }
     async Task Stop(){
+        transferGeneration++;sendAction.IsEnabled=true;receiveAction.IsEnabled=true;transferBar.IsIndeterminate=false;
         var app=server;server=null;var audio=Interlocked.Exchange(ref sharedAudio,null);var cert=Interlocked.Exchange(ref nativeCertificate,null);
         try{await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
@@ -204,6 +251,34 @@ public sealed class LinkWindow:Window
         }
         }finally{audio?.Dispose();cert?.Dispose();}
     }
+    void PublishProgress(int generation,TransferUpdate update){
+        if(Dispatcher.HasShutdownStarted||life.IsCancellationRequested)return;
+        _=Dispatcher.InvokeAsync(()=>{
+            if(generation!=transferGeneration)return;
+            transferBar.IsIndeterminate=update.Phase=="waiting";
+            transferBar.Value=update.Total>0?Math.Min(100.0,100.0*update.Bytes/update.Total):0;
+            string phase=update.Phase switch{"waiting"=>"منتظر تأیید","transfer"=>"در حال انتقال","received"=>"ذخیره شد","sent"=>"ارسال از رایانه تمام شد","partial"=>"ارسال ناقص یا بخشی از فایل","denied"=>"دریافت رد شد",_=>"انتقال ناموفق"};
+            transferLabel.Text=(update.Direction=="send"?"ارسال":"دریافت")+" • "+update.Name+"\n"+phase+" • "+update.Bytes.ToString("N0")+" / "+update.Total.ToString("N0")+" بایت";
+        });
+    }
+    Task<string?> ApproveUpload(IncomingFile file)=>Dispatcher.InvokeAsync<string?>(()=>{
+        if(server==null||life.IsCancellationRequested)return null;
+        var prefs=receivePreferences;
+        if(!ReceiveFiles.SafeDirectory(prefs.Folder,false)){MessageBox.Show(this,"پوشهٔ پیش‌فرض دریافت معتبر نیست؛ تنظیمات را بررسی کنید.",Title);return null;}
+        string name=ReceiveFiles.SafeName(file.Name);
+        if(prefs.AskName){
+            try{Directory.CreateDirectory(prefs.Folder);}catch(Exception e) when(e is IOException or UnauthorizedAccessException){return null;}
+            if(!ReceiveFiles.SafeDirectory(prefs.Folder,true))return null;
+            var dlg=new Microsoft.Win32.SaveFileDialog{FileName=name,Title="ذخیرهٔ فایل دریافتی • "+file.Size.ToString("N0")+" بایت",OverwritePrompt=false,AddExtension=false};
+            if(Directory.Exists(prefs.Folder))dlg.InitialDirectory=prefs.Folder;
+            else {var parent=Path.GetDirectoryName(prefs.Folder);if(parent!=null&&Directory.Exists(parent))dlg.InitialDirectory=parent;}
+            if(dlg.ShowDialog(this)!=true)return null;
+            return ReceiveFiles.SafeTarget(dlg.FileName)?dlg.FileName:null;
+        }
+        if(MessageBox.Show(this,"فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) در پوشهٔ پیش‌فرض ذخیره شود؟",Title,
+            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return null;
+        try{return ReceiveFiles.NextPath(prefs.Folder,name);}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return null;}
+    }).Task;
     Task<string?> Approve(string action,string value)=>Dispatcher.InvokeAsync<string?>(()=>{
         if(server==null || life.IsCancellationRequested)return null;
         if(action=="file"){
@@ -223,7 +298,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -250,11 +325,15 @@ public sealed class LinkWindow:Window
         app.MapGet("/",()=>Results.Content(page,"text/html; charset=utf-8"));
         bool audioEnabled=mode=="remote"&&audio!=null&&confirmPair!=null;
         bool filesEnabled=mode=="drop" || (mode=="remote"&&confirmPair!=null&&remoteFilesEnabled);
+        bool uploadEnabled=filesEnabled&&(mode!="drop"||dropDirection!="send");
+        bool selectedEnabled=(mode=="gallery"||filesEnabled)&&(mode!="drop"||dropDirection!="receive");
+        void Report(TransferUpdate update){try{progress?.Invoke(update);}catch(InvalidOperationException){}}
+        Stream Track(Stream stream,string name)=>progress==null?stream:new ProgressReadStream(stream,name,Report);
         bool downloadsEnabled=mode=="remote"&&confirmPair!=null&&completedDownloads!=null;
-        var remoteFiles=mode=="remote"&&filesEnabled?RemoteTransfer.Selected(files):Array.Empty<ManagedDownloadEntry>();
+        var remoteFiles=(mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled)?RemoteTransfer.Selected(files):Array.Empty<ManagedDownloadEntry>();
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
-        IResult SessionInfo()=>Results.Json(new{mode,names=mode=="remote"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?audio!.Name:null,filesEnabled,downloadsEnabled});
+        IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
+            audio=audioEnabled,audioName=audioEnabled?audio!.Name:null,filesEnabled,downloadsEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
         app.MapGet("/session",SessionInfo);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             if(ctx.Request.Headers["X-Code"]!=key || Interlocked.Exchange(ref paired,1)!=0)return Results.Unauthorized();
@@ -262,19 +341,18 @@ public sealed class LinkWindow:Window
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
             return SessionInfo();
         });
-        if(mode is "gallery" or "drop"){
+        if(mode=="gallery"){
             app.MapGet("/file/{id:int}",IResult (int id)=>{
                 if(id<0 || id>=files.Length)return Results.NotFound();
                 var f=files[id];
-                if(mode=="drop")return Results.File(f,"application/octet-stream",Path.GetFileName(f),enableRangeProcessing:true);
                 string? type=Path.GetExtension(f).ToLowerInvariant() switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".webp"=>"image/webp",_=>null};
                 return type==null?Results.NotFound():Results.File(f,type);
             });
         }
-        if(mode=="remote"&&filesEnabled)app.MapGet("/file/{id:int}",IResult (int id)=>{
+        if((mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled))app.MapGet("/file/{id:int}",IResult (int id)=>{
             if(id<0||id>=remoteFiles.Length)return Results.NotFound();
             var stream=RemoteTransfer.Open(remoteFiles[id]);
-            return stream==null?Results.NotFound():Results.Stream(stream,"application/octet-stream",remoteFiles[id].Name,enableRangeProcessing:true);
+            return stream==null?Results.NotFound():Results.Stream(Track(stream,remoteFiles[id].Name),"application/octet-stream",remoteFiles[id].Name,enableRangeProcessing:true);
         });
         if(downloadsEnabled){
             app.MapGet("/downloads",()=>Results.Json(completed.Select((entry,id)=>new{id,name=entry.Name,size=entry.Size,state="completed"}).ToArray()));
@@ -289,27 +367,36 @@ public sealed class LinkWindow:Window
                     if(stream==null)return Results.NotFound();
                     var approval=await confirm("download",entry.Name+" • "+entry.Size+" بایت");
                     if(approval==null||ctx.RequestAborted.IsCancellationRequested)return Results.StatusCode(403);
-                    var response=Results.Stream(stream,"application/octet-stream",entry.Name);
+                    var response=Results.Stream(Track(stream,entry.Name),"application/octet-stream",entry.Name);
                     stream=null; // Results.Stream owns the stream through response completion.
                     return response;
                 }finally{stream?.Dispose();Interlocked.Exchange(ref busy,0);}
             });
         }
-        if(filesEnabled)app.MapPost("/upload",async Task<IResult> (HttpContext ctx)=>{
+        if(uploadEnabled)app.MapPost("/upload",async Task<IResult> (HttpContext ctx)=>{
             var n=ctx.Request.ContentLength;
             if(n is null or <=0 or >268435456 || Interlocked.Exchange(ref busy,1)!=0)return Results.BadRequest();
+            var supplied=ctx.Request.Headers["X-HSuite-File-Name"];
+            var file=new IncomingFile(ReceiveFiles.HeaderName(supplied.Count==1?supplied[0]:null),n.Value);
+            long count=0;
             try{
-                var target=await confirm("file",n.ToString()!);
-                if(target==null || ctx.RequestAborted.IsCancellationRequested)return Results.StatusCode(403);
+                Report(new("receive",file.Name,0,file.Size,"waiting"));
+                var target=receiveApproval==null?await confirm("file",n.ToString()!):await receiveApproval(file);
+                if(target==null||ctx.RequestAborted.IsCancellationRequested||!ReceiveFiles.SafeTarget(target)){
+                    Report(new("receive",file.Name,0,file.Size,"denied"));return Results.StatusCode(403);
+                }
                 string tmp=target+"."+Guid.NewGuid().ToString("N")+".part";
                 try{
                     await using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
-                        await ctx.Request.Body.CopyToAsync(stream,ctx.RequestAborted);
-                        if(stream.Length!=n)return Results.BadRequest();
+                        Report(new("receive",file.Name,0,file.Size,"transfer"));
+                        count=await ReceiveFiles.Copy(ctx.Request.Body,stream,file.Size,bytes=>{count=bytes;Report(new("receive",file.Name,bytes,file.Size,"transfer"));},ctx.RequestAborted);
                     }
+                    if(!ReceiveFiles.SafeDirectory(Path.GetDirectoryName(target),true))throw new IOException("Destination changed");
                     File.Move(tmp,target,false);
-                    return Results.Ok();
+                    Report(new("receive",Path.GetFileName(target),count,file.Size,"received"));return Results.Ok();
                 }finally{if(File.Exists(tmp))File.Delete(tmp);}
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or OperationCanceledException){
+                Report(new("receive",file.Name,count,file.Size,"error"));return Results.BadRequest();
             }finally{Interlocked.Exchange(ref busy,0);}
         });
         if(mode=="clipboard")app.MapPost("/clip/{action}",async Task<IResult> (string action,HttpContext ctx)=>{

@@ -11,6 +11,7 @@ namespace H.Center;
 internal static class Smoke
 {
  internal static async Task Run(){
+    await DropFlowSmoke.Run();
     await RemoteTransferSmoke.Run();
     if(Environment.GetEnvironmentVariable("HSUITE_REMOTE_TRANSFER_SMOKE_ONLY")=="1")return;
     await SharedAudioSmoke.Run();

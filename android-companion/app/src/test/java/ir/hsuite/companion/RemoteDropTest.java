@@ -28,6 +28,17 @@ public class RemoteDropTest {
         assertEquals("fallback",RemoteDownloadItem.safeName("..","fallback"));
         assertEquals("a_b",RemoteDownloadItem.safeName("a\u202Eb","fallback"));
     }
+    @Test public void progressReportsExactBytesAndRejectsShortTransfer() throws Exception {
+        byte[] bytes=new byte[243005];
+        java.util.Arrays.fill(bytes,(byte)23);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        java.util.ArrayList<Long> updates=new java.util.ArrayList<>();
+        Session.copy(new java.io.ByteArrayInputStream(bytes),out,bytes.length,true,(done,total)->{assertEquals(bytes.length,total);updates.add(done);},bytes.length);
+        assertArrayEquals(bytes,out.toByteArray());
+        assertFalse(updates.isEmpty());assertEquals(bytes.length,updates.get(updates.size()-1).longValue());
+        try{Session.copy(new java.io.ByteArrayInputStream(new byte[3]),new java.io.ByteArrayOutputStream(),7,true,null,7);fail("short transfer accepted");}catch(java.io.IOException expected){}
+        try{Session.copy(new java.io.ByteArrayInputStream(new byte[8]),new java.io.ByteArrayOutputStream(),7,true,null,7);fail("oversized transfer accepted");}catch(java.io.IOException expected){}
+    }
     @Test public void onlyPairedDocumentFlowMayKeepPlayback() {
         DocumentFlow f=new DocumentFlow();
         assertFalse(f.pending());
