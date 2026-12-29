@@ -19,8 +19,8 @@ final class RemoteAudioPlayer {
     private MediaPlayer player;
     private boolean prepared;
     private final PlaybackPolicy.Intent desired=new PlaybackPolicy.Intent();
-    RemoteAudioPlayer(Context context,Session session,Listener listener){
-        this.context=context.getApplicationContext();source=new RemoteAudioDataSource(session);this.listener=listener;
+    RemoteAudioPlayer(Context context,Session session,int track,Listener listener){
+        this.context=context.getApplicationContext();source=new RemoteAudioDataSource(session,track);this.listener=listener;
         thread=new HandlerThread("H-Suite-audio");thread.start();handler=new Handler(thread.getLooper());
     }
     private void changed(String state){if(!closed)listener.changed(state);}

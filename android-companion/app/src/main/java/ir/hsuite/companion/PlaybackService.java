@@ -15,9 +15,9 @@ public final class PlaybackService extends Service {
     private static final int ID=2706;
     interface Observer { void changed(String state); }
     static final class Request {
-        final Session session; final JSONObject info; final String title;
+        final Session session; final JSONObject info; String title; int track;
         String state="preparing"; Observer observer;
-        Request(Session s,JSONObject i,String t,Observer o){session=s;info=i;title=t;observer=o;}
+        Request(Session s,JSONObject i,int track,Observer o){session=s;info=i;this.track=track;title=titleAt(i,track);observer=o;}
     }
     // Main-thread only: a single active stream, no retained activity after detach.
     private static Request active;
@@ -26,9 +26,23 @@ public final class PlaybackService extends Service {
     static boolean owns(Session s){return active!=null&&active.session==s;}
     static void attach(Session s,Observer o){if(owns(s)){active.observer=o;o.changed(active.state);}}
     static void detach(Session s,Observer o){if(owns(s)&&active.observer==o)active.observer=null;}
-    static void start(Context c,Session s,JSONObject i,String title,Observer o){
+    static int trackCount(JSONObject info){
+        org.json.JSONArray tracks=info.optJSONArray("audioTracks");
+        return tracks==null || tracks.length()>48 ? 0 : tracks.length();
+    }
+    static String titleAt(JSONObject info,int track){
+        String name=track>=0?info.optJSONArray("audioTracks").optString(track):info.optString("audioName");
+        name=name.replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();
+        if(name.length()>140)name=name.substring(0,140);
+        return name.isEmpty()?"آهنگ":name;
+    }
+    static void start(Context c,Session s,JSONObject i,int track,Observer o){
+        if(owns(s)&&instance!=null&&instance.request==active){
+            instance.playTrack(track);
+            return;
+        }
         if(active!=null||s==null||s.isClosed()||s.remainingAudioMillis()<=0){o.changed("error");return;}
-        Request r=new Request(s,i,title,o);active=r;o.changed("preparing");
+        Request r=new Request(s,i,track,o);active=r;o.changed("preparing");
         try{c.startForegroundService(new Intent(c,PlaybackService.class).setAction(START));}
         catch(RuntimeException e){if(active==r)active=null;o.changed("error");}
     }
@@ -41,6 +55,7 @@ public final class PlaybackService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private Request request;
     private RemoteAudioPlayer player;
+    private long playbackGeneration;
     private MediaSession media;
     private AudioManager manager;
     private AudioFocusRequest focus;
@@ -100,8 +115,7 @@ public final class PlaybackService extends Service {
                         @Override public void onStop(){finish("stopped");}
                         @Override public void onCustomAction(String action,Bundle extras){if(STOP.equals(action))finish("stopped");}
                     },main);
-                    media.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,request.title)
-                        .putString(MediaMetadata.METADATA_KEY_ARTIST,"H Suite").build());
+                    updateMetadata();
                     media.setActive(true);publishState();
                 }
                 if(request==null){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}
@@ -110,16 +124,37 @@ public final class PlaybackService extends Service {
                 if(remaining<=0){finish("expired");return START_NOT_STICKY;}
                 main.postDelayed(deadline,remaining);
                 if(!obtainFocus()){finish("error");return START_NOT_STICKY;}
-                Request r=request;player=new RemoteAudioPlayer(this,r.session,state->main.post(()->{
-                    if(request!=r)return;
-                    if("finished".equals(state)||"error".equals(state))finish(state);else update(state);
-                }));
-                player.start();
+                playTrack(request.track);
             }catch(RuntimeException e){finish("error");}
         }else if(request!=null){
             if(PLAY.equals(a))playPlayback();else if(PAUSE.equals(a))pausePlayback();else if(STOP.equals(a))finish("stopped");
         }else stopSelf();
         return START_NOT_STICKY;
+    }
+    private void updateMetadata(){
+        if(media==null||request==null)return;
+        media.setMetadata(new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE,request.title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST,"H Suite").build());
+    }
+    private void playTrack(int track){
+        Request current=request;
+        if(current==null)return;
+        if(current.session.isClosed()||current.session.remainingAudioMillis()<=0){finish("expired");return;}
+        if(!obtainFocus()){finish("error");return;}
+        if(player!=null)player.close();
+        current.track=track;
+        current.title=titleAt(current.info,track);
+        updateMetadata();
+        long generation=++playbackGeneration;
+        player=new RemoteAudioPlayer(this,current.session,track,state->main.post(()->{
+            if(request!=current||playbackGeneration!=generation)return;
+            if("finished".equals(state)&&track>=0&&track+1<trackCount(current.info))playTrack(track+1);
+            else if("finished".equals(state)||"error".equals(state))finish(state);
+            else update(state);
+        }));
+        update("preparing");
+        player.start();
     }
     private boolean obtainFocus(){if(focused)return true;focused=manager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;return focused;}
     private void abandon(){if(focused){focused=false;manager.abandonAudioFocusRequest(focus);}}

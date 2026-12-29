@@ -9,11 +9,12 @@ import javax.net.ssl.HttpsURLConnection;
  */
 final class RemoteAudioDataSource extends MediaDataSource {
     private final Session session;
+    private final int track;
     private volatile HttpsURLConnection active;
     private volatile boolean closed;
     private long length=-1, cacheStart=-1;
     private byte[] cache;
-    RemoteAudioDataSource(Session session){this.session=session;}
+    RemoteAudioDataSource(Session session,int track){this.session=session;this.track=track;}
     private void ensure(long position)throws IOException {
         if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
         if(cache!=null&&position>=cacheStart&&position-cacheStart<cache.length)return;
@@ -21,7 +22,7 @@ final class RemoteAudioDataSource extends MediaDataSource {
         long end=start+AudioRange.CHUNK-1;
         HttpsURLConnection c=null;
         try {
-            c=session.openAudio(start,end);active=c;
+            c=session.openAudio(track,start,end);active=c;
             if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
             int status=c.getResponseCode();
             if(status!=206)throw new ConnectionFailure.Refused(status);

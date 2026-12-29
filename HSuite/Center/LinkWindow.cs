@@ -26,7 +26,11 @@ public sealed class LinkWindow:Window
     readonly Button start=new(){Content="شروع نشست خصوصی",Padding=new Thickness(12)};
     readonly CancellationTokenSource life=new();
     X509Certificate2? nativeCertificate;
-    SharedAudio? sharedAudio;
+    SharedAudio[] sharedPlaylist=Array.Empty<SharedAudio>();
+    readonly CheckBox allowPlaylist=new(){
+        Content="اشتراک فهرست پخش Music Player H با گوشی",
+        Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)
+    };
     readonly Button nativeStart=new(){Content="جفت‌سازی امن اندروید",Padding=new Thickness(12)};
     readonly TextBox nativeCode=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
     readonly TextBox manualDetails=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed,FlowDirection=FlowDirection.LeftToRight,Padding=new Thickness(10)};
@@ -130,6 +134,7 @@ public sealed class LinkWindow:Window
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         panel.Children.Add(manageTrust);
+        if(mode=="remote")panel.Children.Add(allowPlaylist);
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
@@ -155,6 +160,7 @@ public sealed class LinkWindow:Window
         sendAction.IsEnabled=enabled;
         receiveAction.IsEnabled=enabled;
         allowRemoteFiles.IsEnabled=enabled;
+        allowPlaylist.IsEnabled=enabled;
         clearRemoteFiles.IsEnabled=enabled;
     }
     async Task Launch(bool native=false){
@@ -192,14 +198,20 @@ public sealed class LinkWindow:Window
             files=dropSelected;
             if(files.Length==0){dropChoice.Text="ابتدا فایل‌های ارسال را انتخاب کنید.";return;}
         }
-        // Optional stream: the desktop user explicitly selects exactly one track.
-        // No selected file = desktop playback controls only.
-        if(native && mode=="remote" && MessageBox.Show(this,
-            "می‌خواهید یک آهنگ محلی را برای شنیدن روی گوشی به اشتراک بگذارید؟ فقط همان فایل، تا پایان این اتصال در دسترس است.",
-            Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
-            var pick=new Microsoft.Win32.OpenFileDialog{Multiselect=false,CheckFileExists=true,
-                Filter="فایل صوتی|*.mp3;*.wav;*.flac;*.ogg;*.oga;*.m4a;*.m4b;*.aac"};
-            if(pick.ShowDialog(this)==true)sharedAudio=SharedAudio.Select(pick.FileName);
+        if(native && mode=="remote" && allowPlaylist.IsChecked==true){
+            var playlist=await ManagedDownloadPipe.ReadPlaylistAsync(life.Token);
+            if(life.IsCancellationRequested)return;
+            var tracks=new System.Collections.Generic.List<SharedAudio>();
+            foreach(var entry in playlist ?? Array.Empty<ManagedDownloadEntry>()){
+                try{
+                    if(!RemoteTransfer.OrdinaryLocal(entry.LocalPath))continue;
+                    var track=SharedAudio.Select(entry.LocalPath);
+                    if(track.Length!=entry.Size || File.GetLastWriteTimeUtc(entry.LocalPath).Ticks!=entry.LastWriteUtcTicks)
+                        track.Dispose();
+                    else tracks.Add(track);
+                }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){}
+            }
+            sharedPlaylist=tracks.ToArray();
         }
         var lan=Environment.GetEnvironmentVariable("HSUITE_LAN_IP");
         var ip=native?IPAddress.Parse(address.Host):string.IsNullOrEmpty(lan)?IPAddress.Loopback:IPAddress.Parse(lan);
@@ -218,7 +230,7 @@ public sealed class LinkWindow:Window
         }else if(address.IsLoopback) throw new InvalidOperationException("برای اتصال از مرورگر، نشانی خصوصی و گواهی HTTPS معتبر تنظیم کنید؛ یا روش جفت‌سازی امن اندروید را انتخاب کنید.");
         var key=Token();
         var generation=++transferGeneration;
-        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,sharedAudio,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,
+        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,
             confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
         server=app;
         await app.StartAsync(life.Token);
@@ -239,7 +251,9 @@ public sealed class LinkWindow:Window
         start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
         status.Text=native?"در گوشی «یافتن رایانه‌های نزدیک» را بزنید و این رایانه را انتخاب کنید. فقط اگر نشان دو دستگاه یکسان است، اتصال را تأیید کنید.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
         if(native)status.Text+=discovery!=null?"\nنشانی این رایانه در اسکن خودکار قابل شناسایی است.":"\nاسکن خودکار در این شبکه در دسترس نیست؛ از QR یا ورود دستی استفاده کنید.";
-        if(sharedAudio!=null)status.Text+="\nآهنگ انتخاب‌شده برای گوشی: "+sharedAudio.Name;
+        if(native && mode=="remote" && allowPlaylist.IsChecked==true)
+            status.Text+=sharedPlaylist.Length>0?$"\n{sharedPlaylist.Length} آهنگ از فهرست پخش در این نشست در دسترس است.":
+                "\nآهنگ قابل پخش پیدا نشد. در Music Player H فایل صوتی محلی به فهرست اضافه کنید و نشست تازه‌ای بسازید.";
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
         if(remoteDownloads!=null)status.Text+="\nدانلودهای کامل قابل نمایش: "+remoteDownloads.Length+"؛ هر دریافت با اجازهٔ رایانه.";
         _=Expire(app);
@@ -363,18 +377,19 @@ public sealed class LinkWindow:Window
         transferGeneration++;SetSharingEditable(true);
         if(mode=="remote"){
             allowRemoteFiles.IsChecked=false;
+            allowPlaylist.IsChecked=false;
             remoteSelected=Array.Empty<string>();
             UpdateRemoteSelection();
         }
         transferBar.IsIndeterminate=false;
-        var app=server;server=null;var audio=Interlocked.Exchange(ref sharedAudio,null);var cert=Interlocked.Exchange(ref nativeCertificate,null);
+        var app=server;server=null;var audio=Interlocked.Exchange(ref sharedPlaylist,Array.Empty<SharedAudio>());var cert=Interlocked.Exchange(ref nativeCertificate,null);
         try{await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
             using var limit=new CancellationTokenSource(1200);
             try{await app.StopAsync(limit.Token);}catch(OperationCanceledException){}
             await app.DisposeAsync();
         }
-        }finally{audio?.Dispose();cert?.Dispose();}
+        }finally{foreach(var track in audio)track.Dispose();cert?.Dispose();}
     }
     void PublishProgress(int generation,TransferUpdate update){
         if(Dispatcher.HasShutdownStarted||life.IsCancellationRequested)return;
@@ -423,7 +438,7 @@ public sealed class LinkWindow:Window
         if(!read)Clipboard.SetText(text);
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -448,7 +463,8 @@ public sealed class LinkWindow:Window
             await next();
         });
         app.MapGet("/",()=>Results.Content(page,"text/html; charset=utf-8"));
-        bool audioEnabled=mode=="remote"&&audio!=null&&confirmPair!=null;
+        var tracks=playlist ?? (audio==null ? Array.Empty<SharedAudio>() : new[]{audio});
+        bool audioEnabled=mode=="remote"&&tracks.Length>0&&confirmPair!=null;
         bool filesEnabled=mode=="drop" || (mode=="remote"&&confirmPair!=null&&remoteFilesEnabled);
         bool uploadEnabled=filesEnabled&&(mode!="drop"||dropDirection!="send");
         bool selectedEnabled=(mode=="gallery"||filesEnabled)&&(mode!="drop"||dropDirection!="receive");
@@ -458,7 +474,7 @@ public sealed class LinkWindow:Window
         var remoteFiles=(mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled)?RemoteTransfer.Selected(files):Array.Empty<ManagedDownloadEntry>();
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?audio!.Name:null,filesEnabled,downloadsEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
+            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
         app.MapGet("/session",SessionInfo);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
@@ -557,12 +573,16 @@ public sealed class LinkWindow:Window
             }finally{Interlocked.Exchange(ref busy,0);}
         });
         if(mode=="dashboard" && snapshot!=null)app.MapGet("/status",()=>Results.Text(snapshot()));
-        if(audioEnabled)app.MapGet("/audio",IResult ()=>{
-            // Explicitly selected local file only; standard range support, same cookie guard.
-            // No path or URL is accepted from a remote client.
-            try{return Results.Stream(audio!.OpenRange(),audio.ContentType,enableRangeProcessing:true);}
-            catch(Exception e) when(e is IOException or ObjectDisposedException or UnauthorizedAccessException){return Results.NotFound();}
-        });
+        if(audioEnabled){
+            IResult TrackAudio(int index){
+                if(index<0 || index>=tracks.Length)return Results.NotFound();
+                var track=tracks[index];
+                try{return Results.Stream(track.OpenRange(),track.ContentType,enableRangeProcessing:true);}
+                catch(Exception e) when(e is IOException or ObjectDisposedException or UnauthorizedAccessException){return Results.NotFound();}
+            }
+            app.MapGet("/audio",()=>TrackAudio(0));
+            app.MapGet("/audio/{index:int}",(int index)=>TrackAudio(index));
+        }
         if(mode=="remote")app.MapPost("/control/{id:int}",async Task<IResult> (int id)=>{
             if(id<1||id>6)return Results.BadRequest();
             return await Bus.Send((ActionCode)id)?Results.Ok():Results.Conflict();

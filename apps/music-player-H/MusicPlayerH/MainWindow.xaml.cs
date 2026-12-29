@@ -1,3 +1,6 @@
+using System.IO;
+using System.Linq;
+using H.Core;
 using System.Windows;
 using LibVLCSharp.WPF;
 using MusicPlayerH.Services;
@@ -47,7 +50,28 @@ namespace MusicPlayerH
             H.UI.Glass.Attach(this,true);
             var life=new System.Threading.CancellationTokenSource();
             Closed+=(_,_)=>life.Cancel();
-            if(!isolated) _ = Meter(life.Token);
+            if(!isolated){
+                _ = Meter(life.Token);
+                var playlistPipe=ManagedDownloadPipe.PublishPlaylist(async cancellation=>{
+                    var paths=await Dispatcher.InvokeAsync(() => _viewModel.Playlist
+                        .Select(track=>track.FilePath).Take(512).ToArray(),
+                        System.Windows.Threading.DispatcherPriority.Background,cancellation);
+                    var items=new System.Collections.Generic.List<ManagedDownloadEntry>();
+                    foreach(string path in paths){
+                        cancellation.ThrowIfCancellationRequested();
+                        if(!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\",System.StringComparison.Ordinal) ||
+                            Path.GetExtension(path).ToLowerInvariant() is not
+                                (".mp3" or ".wav" or ".flac" or ".ogg" or ".oga" or ".m4a" or ".m4b" or ".aac"))continue;
+                        try{
+                            var file=new FileInfo(path);
+                            if(!file.Exists || (file.Attributes&FileAttributes.ReparsePoint)!=0)continue;
+                            items.Add(new ManagedDownloadEntry(file.Name,file.Length,file.FullName,file.LastWriteTimeUtc.Ticks));
+                        }catch(System.Exception e) when(e is IOException or System.UnauthorizedAccessException or System.ArgumentException){}
+                    }
+                    return items.ToArray();
+                });
+                Closed+=(_,_)=>playlistPipe.Dispose();
+            }
             if (!isolated) _=H.Core.Bus.Listen(true,code=>{
                 if(_viewModel.Playlist.Count==0) return false;
                 switch(code){

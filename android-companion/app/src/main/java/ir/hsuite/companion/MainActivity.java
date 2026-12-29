@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
  private final Handler connectionHandler=new Handler(Looper.getMainLooper());
  private final Runnable checkExpiry=this::checkSessionExpiry;
  private JSONObject audioInfo;
- private String audioTitle;
+ private TextView audioTitle;
  private final PlaybackService.Observer playbackObserver=this::renderAudioState;
  private ProgressBar spinner,transferProgress;
  private TextView transferDetails;
@@ -424,7 +424,7 @@ public final class MainActivity extends Activity {
    if(page==Page.MUSIC){
      LinearLayout stream=card(body,surface);
      if(info.optBoolean("audio",false))buildPlayer(stream,info,true);
-     else text(stream,"در H Center یک فایل صوتی را برای این نشست انتخاب کن.",14,muted,false);
+     else text(stream,"در H.Remote اشتراک فهرست پخش را فعال کن و یک نشست تازه بساز.",14,muted,false);
    }
    if(page==Page.DOWNLOADS){
      LinearLayout downloads=card(body,surface);text(downloads,"مدیریت دانلود رایانه",17,ink,true);
@@ -478,15 +478,28 @@ public final class MainActivity extends Activity {
    }
  }
  private void buildPlayer(LinearLayout stream,JSONObject info,boolean expanded){
-       String name=info.optString("audioName","آهنگ انتخاب‌شده").replaceAll("[\\p{Cntrl}/\\\\]"," ").trim();
-       if(name.length()>140)name=name.substring(0,140);
-       audioInfo=info;audioTitle=name.isEmpty()?"آهنگ انتخاب‌شده":name;
-       text(stream,audioTitle,14,ink,true);
+       int tracks=PlaybackService.trackCount(info);
+       audioInfo=info;
+       audioTitle=text(stream,PlaybackService.titleAt(info,tracks>0?0:-1),14,ink,true);
        audioState=text(stream,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
        audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
        if(expanded)audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
        PlaybackService.attach(session,playbackObserver);
-       if(expanded)text(stream,"با خروج به صفحهٔ اصلی گوشی یا قفل صفحه، پخش ادامه دارد. از اعلان موسیقی مکث یا توقف کن. قطع اتصال پخش را پایان می‌دهد.",12,muted,false);
+       if(expanded&&tracks>0){
+         LinearLayout playlist=card(body,surface);
+         text(playlist,"فهرست پخش رایانه",17,ink,true);
+         ArrayList<View> rows=new ArrayList<>();
+         ArrayList<String> names=new ArrayList<>();
+         search(playlist,"جست‌وجوی آهنگ",rows,names);
+         for(int index=0;index<tracks;index++){
+           int selected=index;
+           String name=PlaybackService.titleAt(info,index);
+           rows.add(iconButton(playlist,name,"play",false,
+               ()->PlaybackService.start(this,session,info,selected,playbackObserver)));
+           names.add(name);
+         }
+       }
+       if(expanded)text(stream,"پخش گوشی در پس‌زمینه ادامه دارد و با قطع اتصال پایان می‌یابد.",12,muted,false);
  }
  private void refreshDownloads(LinearLayout host){
    final Session current=session;final int requestEpoch=epoch;
@@ -534,9 +547,11 @@ public final class MainActivity extends Activity {
  private void toggleAudio(){
    if(session==null||session.isClosed()||audioState==null||audioInfo==null)return;
    if(PlaybackService.owns(session)){PlaybackService.toggle(session);return;}
-   PlaybackService.start(this,session,audioInfo,audioTitle,playbackObserver);
+   PlaybackService.start(this,session,audioInfo,PlaybackService.trackCount(audioInfo)>0?0:-1,playbackObserver);
  }
  private void renderAudioState(String state){
+   PlaybackService.Request playing=PlaybackService.current();
+   if(audioTitle!=null&&playing!=null&&playing.session==session)audioTitle.setText(playing.title);
    if(isDestroyed()||audioState==null||audioToggle==null)return;
    String message=switch(state){
      case "preparing"->"در حال آماده‌سازی پخش امن...";

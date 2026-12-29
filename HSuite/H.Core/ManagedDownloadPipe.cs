@@ -19,6 +19,7 @@ public sealed class ManagedDownloadPipe : IDisposable
     const int MaxManifest=512*1024;
     static readonly byte[] Request=Encoding.ASCII.GetBytes("HSUITE_COMPLETED_FILES_1");
     static string DefaultName=>"HSuite.Completed.v1."+WindowsIdentity.GetCurrent().User!.Value;
+    static string PlaylistName=> "HSuite.Playlist.v1."+WindowsIdentity.GetCurrent().User!.Value;
     readonly string name;
     readonly CancellationTokenSource stop=new();
     readonly Task loop;
@@ -26,6 +27,12 @@ public sealed class ManagedDownloadPipe : IDisposable
 
     public ManagedDownloadPipe(Func<CancellationToken,Task<ManagedDownloadEntry[]>> snapshot)
         :this(snapshot,DefaultName,()=>Bus.Enabled){}
+
+    public static ManagedDownloadPipe PublishPlaylist(Func<CancellationToken,Task<ManagedDownloadEntry[]>> snapshot)
+        =>new(snapshot,PlaylistName,()=>true);
+
+    public static Task<ManagedDownloadEntry[]?> ReadPlaylistAsync(CancellationToken cancellation)
+        =>ReadCore(cancellation,PlaylistName,()=>true);
 
     ManagedDownloadPipe(Func<CancellationToken,Task<ManagedDownloadEntry[]>> snapshot,string name,Func<bool> enabled)
     {

@@ -74,9 +74,12 @@ Start secure Android pairing on the PC. On the phone, tap «یافتن رایا�
 
 On UDP 17485 a scoped, rate-limited unicast reply to `HSUITE_DISCOVER_2` contains `HSUITE_FOUND_2|IPv4|17484|SHA256` with the public certificate fingerprint. Discovery carries no pairing secret, token, or files. Version 1 queries still receive the address-only reply. QR and manual pairing remain available for older peers or networks blocking broadcast.
 
-### H.Remote: stream one selected local track
-Start native Android pairing in a private H.Remote window, choose whether to share one supported audio file (MP3, WAV, FLAC, OGG, M4A or AAC up to 256 MiB), then approve the phone. Phone playback of that file is independent; to hear the same song as the PC, choose that song on the PC and in the H.Remote picker. This is not a recording or a broadcast of the PC's system audio and is not synchronized to its playback position. The existing remote play/pause, next, previous and stop commands still control Music Player H through the central bus. No other tracks, library paths or microphone data are exposed.
-The HTTPS session returns only the audio file basename and availability; authenticated same-session GET /audio supports byte ranges and keeps the originally selected file read-only for that session. Closing the window/expiry closes the file. If no file is selected, the session is not H.Remote, or it is not native pairing with desktop approval, /audio is unavailable. The phone must still validate the pairing certificate, complete nearby or QR/manual pairing, and receive desktop approval.
+### H.Remote و فهرست پخش موسیقی
+
+در Music Player H فایل‌های صوتی محلی را به فهرست پخش اضافه کنید. در H.Remote «اشتراک فهرست پخش Music Player H با گوشی» را فعال کنید و نشست اندروید را آغاز کنید. در صفحهٔ موسیقی گوشی آهنگ را انتخاب کنید. پخش با ترتیب فهرست ادامه پیدا می‌کند و پخش روی رایانه مستقل است.
+
+هر نشست حداکثر ۴۸ فایل صوتی سازگار از همان فهرست را در اختیار گوشی جفت‌شده می‌گذارد. برای دیدن تغییرات فهرست در رایانه، نشست تازه‌ای بسازید. گوشی نام فایل‌ها را می‌بیند و با شمارهٔ آهنگ درخواست پخش می‌فرستد. نشست هنگام قطع ارتباط یا پایان مهلت بسته می‌شود.
+
 QA: --test-suite also exercises a synthetic local PCM silence fixture over paired loopback HTTPS and verifies complete/parallel byte ranges, denied unauthorized/cross-site/out-of-range access, exact H.Drop download/upload bytes and upload approval. Set HSUITE_MEDIA_SMOKE_ONLY=1 to run just this isolated media/file test on ephemeral loopback ports (no firewall changes, existing LAN service unaffected).
 ## نصب و راه‌اندازی مرحله‌ای (Windows + Android)
 

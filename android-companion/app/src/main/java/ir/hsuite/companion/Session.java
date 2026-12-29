@@ -70,11 +70,11 @@ final class Session {
    }finally{c.disconnect();}
  }
  boolean isClosed(){return closed;}
- HttpsURLConnection openAudio(long start,long end)throws Exception{
+ HttpsURLConnection openAudio(int track,long start,long end)throws Exception{
    String credential=cookie;
    if(closed||remainingAudioMillis()<=0||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||
       start<0||end<start||end-start>=AudioRange.CHUNK||end>=((long)LIMIT+AudioRange.CHUNK))throw new IOException("Audio session unavailable");
-   HttpsURLConnection c=pairing.connect("/audio");c.setRequestMethod("GET");c.setRequestProperty("Cookie",credential);
+   HttpsURLConnection c=pairing.connect(track<0?"/audio":"/audio/"+track);c.setRequestMethod("GET");c.setRequestProperty("Cookie",credential);
    c.setRequestProperty("Range","bytes="+start+"-"+end);c.setRequestProperty("Accept-Encoding","identity");
    c.setReadTimeout(15000);
    if(closed){c.disconnect();throw new IOException("Session closed");}

@@ -35,6 +35,11 @@ internal static class SharedAudioSmoke
             var wav=SilentWav();var data=Enumerable.Range(0,200000).Select(i=>(byte)(i%251)).ToArray();
             await File.WriteAllBytesAsync(music,wav);await File.WriteAllBytesAsync(sent,data);
             using var audio=SharedAudio.Select(music);
+            string nextPath=Path.Combine(folder.FullName,"silent-next.wav");
+            var nextWav=wav.ToArray();
+            nextWav[^2]=1;
+            await File.WriteAllBytesAsync(nextPath,nextWav);
+            using var next=SharedAudio.Select(nextPath);
             Check(audio.Name=="silent.wav"&&audio.Length==wav.LongLength&&audio.ContentType=="audio/wav","selected metadata");
             try{using var bad=SharedAudio.Select(sent);throw new Exception("Unsupported audio accepted");}catch(IOException){}
             string empty=Path.Combine(folder.FullName,"empty.mp3");await File.WriteAllBytesAsync(empty,Array.Empty<byte>());
@@ -53,7 +58,7 @@ internal static class SharedAudioSmoke
                 int port=AvailablePort();
                 await using var app=LinkWindow.Create(mode,mode=="drop"?new[]{sent}:Array.Empty<string>(),key,IPAddress.Loopback,cert,
                     (action,len)=>Task.FromResult<string?>(action=="file"&&len==data.Length.ToString()?received:null),
-                    confirmPair:native?()=>{approvals++;return Task.FromResult(true);}:null,audio:selection,port:port);
+                    confirmPair:native?()=>{approvals++;return Task.FromResult(true);}:null,audio:selection,port:port,playlist:selection==null?null:new[]{selection,next});
                 await app.StartAsync();
                 try{
                     using var handler=new HttpClientHandler{UseCookies=true,CookieContainer=new CookieContainer(),AllowAutoRedirect=false,
@@ -62,6 +67,7 @@ internal static class SharedAudioSmoke
                     using var client=new HttpClient(handler){BaseAddress=new Uri("https://127.0.0.1:"+port)};
                     client.DefaultRequestHeaders.Add("X-HSuite","1");
                     using(var forbidden=await client.GetAsync("/audio"))Check(forbidden.StatusCode==HttpStatusCode.Forbidden,"unpaired audio denied");
+                    using(var forbidden=await client.GetAsync("/audio/1"))Check(forbidden.StatusCode==HttpStatusCode.Forbidden,"unpaired playlist denied");
                     client.DefaultRequestHeaders.Add("X-Code",key);
                     using(var pair=await client.PostAsync("/pair",null)){
                         Check(pair.StatusCode==HttpStatusCode.OK,"pair approved");
@@ -71,6 +77,15 @@ internal static class SharedAudioSmoke
                     }
                     client.DefaultRequestHeaders.Remove("X-Code");
                     if(native&&mode=="remote"&&selection!=null){
+                        using(var info=JsonDocument.Parse(await client.GetStringAsync("/session"))){
+                            var names=info.RootElement.GetProperty("audioTracks").EnumerateArray().Select(e=>e.GetString());
+                            Check(names.SequenceEqual(new[]{"silent.wav","silent-next.wav"}),"ordered playlist");
+                        }
+                        using(var second=await client.GetAsync("/audio/1")){
+                            Check(second.IsSuccessStatusCode && (await second.Content.ReadAsByteArrayAsync()).SequenceEqual(nextWav),
+                                "indexed playlist bytes");
+                        }
+                        using(var missing=await client.GetAsync("/audio/2"))Check(missing.StatusCode==HttpStatusCode.NotFound,"unknown track");
                         using(var whole=await client.GetAsync("/audio")){
                             Check(whole.StatusCode==HttpStatusCode.OK&&whole.Content.Headers.ContentType?.MediaType=="audio/wav"&&whole.Content.Headers.ContentLength==wav.Length,"stream headers");
                             Check((await whole.Content.ReadAsByteArrayAsync()).SequenceEqual(wav),"whole audio bytes");
@@ -109,7 +124,7 @@ internal static class SharedAudioSmoke
             }
             await Test("remote",audio);await Test("remote",null);await Test("drop",audio);await Test("remote",audio,false);
             Check(approvals==3,"desktop confirmations");
-            Console.WriteLine("Media/file QA PASS: paired HTTPS full and parallel ranges; invalid/cross-site/unpaired denied; exact 200000-byte drop download and approved upload; no path lookup.");
+            Console.WriteLine("Media/file QA PASS: paired HTTPS playlist, full and parallel ranges; invalid/cross-site/unpaired denied; exact 200000-byte drop download and approved upload; no path lookup.");
         }finally{foreach(var f in folder.GetFiles())f.Delete();folder.Delete(false);}
     }
 }

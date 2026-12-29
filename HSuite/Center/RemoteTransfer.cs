@@ -11,7 +11,7 @@ namespace H.Center;
 // FileShare.Read locks against concurrent writes/deletion during transfer.
 internal static class RemoteTransfer
 {
-    static bool OrdinaryLocal(string path)
+    internal static bool OrdinaryLocal(string path)
     {
         if(!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\",StringComparison.Ordinal))return false;
         string root=Path.GetPathRoot(path)!;
