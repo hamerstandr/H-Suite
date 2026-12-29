@@ -41,6 +41,8 @@ final class SuiteIcon extends Drawable {
                 rect(c,4,5,20,22);rect(c,8,2,16,7);line(c,8,12,16,12);line(c,8,17,16,17);break;
             case "file":
                 line(c,5,2,15,2);line(c,15,2,21,8);line(c,21,8,21,22);line(c,21,22,5,22);line(c,5,22,5,2);line(c,15,2,15,8);line(c,15,8,21,8);line(c,8,13,17,13);break;
+            case "clear":
+                line(c,6,6,18,18);line(c,18,6,6,18);break;
             case "search":
                 c.drawCircle(10,10,6,paint);line(c,15,15,21,21);break;
             case "lock":
