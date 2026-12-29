@@ -119,6 +119,12 @@ try{
  if(!MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out var launch,out _)||launch==null||launch.UseShellExecute||
     launch.FileName!=dummyPlayer||!launch.ArgumentList.SequenceEqual(new[]{"--open-media",Path.Combine(mediaFixture.SavePath,mediaFixture.FileName)}))
     throw new Exception("Explicit media handoff arguments invalid");
+ foreach(var ext in new[]{".mp2",".oga",".m4b",".alac",".ape",".wv",".amr",".ac3",".eac3",".dts",".flv",".ts",".m2ts",".3gp",".ogv"})
+ {
+   mediaFixture.FileName="supported"+ext;File.WriteAllBytes(Path.Combine(mediaFixture.SavePath,mediaFixture.FileName),data);
+   if(!MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Player handoff format not admitted: "+ext);
+ }
+ Console.WriteLine("PASS expanded player handoff extension compatibility (15 additional formats)");
  mediaFixture.Status=DownloadStatus.Pending;
  if(MediaPlayerHandoff.TryCreateStartInfo(mediaFixture,downloaderFolder,out _,out _))throw new Exception("Incomplete accepted for playback");
  mediaFixture.Status=DownloadStatus.Completed;mediaFixture.FileName="archive.exe";

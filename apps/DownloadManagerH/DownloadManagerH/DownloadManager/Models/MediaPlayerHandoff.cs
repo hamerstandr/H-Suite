@@ -11,8 +11,8 @@ public static class MediaPlayerHandoff
 {
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp4",".m4v",".mkv",".webm",".mov",".avi",".wmv",".mpg",".mpeg",".mp3",".wav",".flac",".m4a",
-        ".aac",".ogg",".opus",".wma",".aif",".aiff"
+        ".mp3",".wav",".flac",".aac",".ogg",".oga",".opus",".wma",".m4a",".m4b",".aiff",".aif",".alac",".ape",".wv",".amr",".ac3",".eac3",".dts",".mp2",
+        ".mp4",".avi",".mkv",".mov",".wmv",".flv",".webm",".mpg",".mpeg",".m4v",".ts",".m2ts",".3gp",".ogv"
     };
 
     public static bool IsEligibleName(DownloadItem? item) =>
