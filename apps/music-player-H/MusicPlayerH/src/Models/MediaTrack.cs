@@ -9,5 +9,6 @@ namespace MusicPlayerH.Models
         public string Album { get; set; } = "Unknown Album";
         public string Duration { get; set; } = "Unknown";
         public string? CoverArtPath { get; set; }
+        public string? SubtitlePath { get; set; }
     }
 }

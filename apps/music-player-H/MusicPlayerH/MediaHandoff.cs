@@ -19,13 +19,34 @@ internal static class MediaHandoff
         {
             if(string.IsNullOrWhiteSpace(file) || !Path.IsPathFullyQualified(file) || file.StartsWith(@"\\",StringComparison.Ordinal) || file.Length<4 || !char.IsAsciiLetter(file[0]) || file[1]!=':' || file[2]!='\\' || file.AsSpan(2).Contains(':')) return false;
             var full=Path.GetFullPath(file);
-            if(!IsMedia(full) || !File.Exists(full) || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0) return false;
+            if(!IsMedia(full) || !IsDirectLocal(full)) return false;
             path=full;
             return true;
         }
         catch(ArgumentException) { return false; }
         catch(IOException) { return false; }
         catch(UnauthorizedAccessException) { return false; }
+    }
+    // Check the volume and every ancestor before touching the selected leaf.
+    internal static bool IsDirectLocal(string full)
+    {
+        try
+        {
+            string? root=Path.GetPathRoot(full);
+            if(root==null || root.Length!=3 || !char.IsAsciiLetter(root[0]) || root[1]!=':' || root[2]!='\\')return false;
+            var drive=new DriveInfo(root);
+            if(drive.DriveType is DriveType.Network or DriveType.NoRootDirectory or DriveType.Unknown)return false;
+            if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)return false;
+            var parts=full[root.Length..].Split(Path.DirectorySeparatorChar,StringSplitOptions.RemoveEmptyEntries);
+            string cursor=root;
+            foreach(var part in parts)
+            {
+                cursor=Path.Combine(cursor,part);
+                if((File.GetAttributes(cursor)&FileAttributes.ReparsePoint)!=0)return false;
+            }
+            return File.Exists(full);
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
     static string Name => "HSuite.MediaHandoff.v1."+WindowsIdentity.GetCurrent().User!.Value;
     internal static async Task<bool> SendAsync(string path)

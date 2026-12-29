@@ -65,4 +65,10 @@
 <sys:String x:Key="RepeatList">تكرار القائمة</sys:String>
 <sys:String x:Key="RepeatOne">تكرار المقطع</sys:String>
 <sys:String x:Key="CannotPlay">تعذر تشغيل الملف.</sys:String>
+<sys:String x:Key="LoadSubtitle">إضافة ترجمة</sys:String>
+<sys:String x:Key="ToggleSubtitle">إظهار/إخفاء الترجمة</sys:String>
+<sys:String x:Key="SubtitleNoVideo">اختر الفيديو أولاً.</sys:String>
+<sys:String x:Key="SubtitleError">تعذر تحميل الترجمة.</sys:String>
+<sys:String x:Key="SubtitleReady">تم اختيار الترجمة.</sys:String>
+<sys:String x:Key="SubtitleNoTrack">لا توجد ترجمة.</sys:String>
 </ResourceDictionary>
