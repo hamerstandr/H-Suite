@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MusicPlayerH</AssemblyName>
     <RootNamespace>MusicPlayerH</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Authors>Music Player H Team</Authors>
     <Description>Professional Music and Video Player with TrafficWatch Integration</Description>
   </PropertyGroup>
@@ -23,6 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="../../../HSuite/Center/icons/player.ico" Link="Assets/player.ico"/>
+    <Resource Include="../../../HSuite/Center/icons/player.png" Link="Assets/player.png"/>
     <None Update="Assets\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

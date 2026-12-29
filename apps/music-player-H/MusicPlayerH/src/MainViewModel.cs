@@ -19,8 +19,9 @@ namespace MusicPlayerH.Services
         private readonly LibVLC _libVLC;
         private readonly MediaPlayer _mediaPlayer;
         private readonly DispatcherTimer _positionTimer = new(DispatcherPriority.Background);
-        private readonly CompanionStatus.Publisher _publisher;
+        private readonly CompanionStatus.Publisher? _publisher;
         private bool _syncing, _disposed;
+        private Action? _detachMediaEvents;
         [ObservableProperty]
         private bool _isTrafficWatchConnected;
         private readonly LanguageService _languageService;
@@ -80,7 +81,7 @@ namespace MusicPlayerH.Services
         // Expose MediaPlayer for VideoView
         public MediaPlayer MediaPlayer => _mediaPlayer;
 
-        public MainViewModel()
+        public MainViewModel(bool isolated = false)
         {
             // Initialize Language Service
             _languageService = LanguageService.Instance;
@@ -94,14 +95,27 @@ namespace MusicPlayerH.Services
 
             var ui = Dispatcher.CurrentDispatcher;
             void Post(Action action) => ui.InvokeAsync(() => { if (!_disposed) action(); });
-            _mediaPlayer.Playing += (_, _) => Post(() => { if (_allowAutoAdvance) IsPlaying = true; });
-            _mediaPlayer.Paused += (_, _) => Post(() => IsPlaying = false);
-            _mediaPlayer.Stopped += (_, _) => Post(() => IsPlaying = false);
-            _mediaPlayer.EndReached += (_, _) => Post(() => { if (_allowAutoAdvance && CurrentTrack != null) PlayNext(); });
-            _mediaPlayer.LengthChanged += (_, e) =>
+            EventHandler<EventArgs> playing = (_, _) => Post(() => { if (_allowAutoAdvance) IsPlaying = true; });
+            EventHandler<EventArgs> paused = (_, _) => Post(() => IsPlaying = false);
+            EventHandler<EventArgs> stopped = (_, _) => Post(() => IsPlaying = false);
+            EventHandler<EventArgs> ended = (_, _) => Post(() => { if (_allowAutoAdvance && CurrentTrack != null) PlayNext(); });
+            EventHandler<MediaPlayerLengthChangedEventArgs> length = (_, e) =>
             {
                 double seconds = e.Length / 1000.0;
                 Post(() => { if (CurrentTrack != null) { Duration = seconds; TotalTime = FormatTime(seconds); } });
+            };
+            _mediaPlayer.Playing += playing;
+            _mediaPlayer.Paused += paused;
+            _mediaPlayer.Stopped += stopped;
+            _mediaPlayer.EndReached += ended;
+            _mediaPlayer.LengthChanged += length;
+            _detachMediaEvents = () =>
+            {
+                _mediaPlayer.Playing -= playing;
+                _mediaPlayer.Paused -= paused;
+                _mediaPlayer.Stopped -= stopped;
+                _mediaPlayer.EndReached -= ended;
+                _mediaPlayer.LengthChanged -= length;
             };
             _mediaPlayer.Volume = (int)Volume;
             _positionTimer.Interval = TimeSpan.FromMilliseconds(400);
@@ -118,7 +132,7 @@ namespace MusicPlayerH.Services
             };
             _positionTimer.Start();
             UpdateUiTexts();
-            _publisher = new CompanionStatus.Publisher("music-player", () => (int)Position,
+            if (!isolated) _publisher = new CompanionStatus.Publisher("music-player", () => (int)Position,
                 connected => { IsTrafficWatchConnected = connected; UpdateUiTexts(); });
         }
 
@@ -357,8 +371,12 @@ namespace MusicPlayerH.Services
         {
             if (_disposed) return;
             _disposed = true;
-            _publisher.Dispose();
+            _publisher?.Dispose();
             _positionTimer.Stop();
+            _allowAutoAdvance = false;
+            _detachMediaEvents?.Invoke();
+            _detachMediaEvents = null;
+            _mediaPlayer.Stop();
             _mediaPlayer.Dispose();
             _libVLC.Dispose();
         }

@@ -151,3 +151,12 @@ sc start TrafficWatch
 
 ---
 **توسعه یافته با ❤️ توسط تیم Music Player H**
+
+## 2.1.0 - Player visual and Windows taskbar update
+
+- Consistent original 16-256px application icon, shared with the H Suite launcher; high-resolution visual asset for the main and Studio windows.
+- Compact glass surfaces, visible toolbar labels, responsive split/stacked layout and improved transport controls.
+- Native WPF taskbar thumbnail commands: previous, play/pause, stop and next; state-based enablement, track tooltip and progress bar. Commands use the same player, not a second media engine.
+- Studio equalizer sliders have a vertical native template and accessible frequency labels. Playback shutdown cancels the meter and disconnects video and media callbacks before disposal.
+- QA: Windows self-contained build; five layout sizes (480x480 to 1200x720), native taskbar model states and twice-repeated isolated LibVLC playback with a local silent WAV, including pause/next/previous/stop and Studio opening/closing. No real shell-thumbnail click or public installer certification is claimed.
+- Reproduce layout: `MusicPlayerH.exe --test-layout <new-output-dir>`; isolated playback: `MusicPlayerH.exe --test-playback <local-silent-wav> <report-file>`. The latter disables suite bus and companion publishing.

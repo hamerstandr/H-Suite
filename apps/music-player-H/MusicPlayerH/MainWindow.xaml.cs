@@ -12,20 +12,29 @@ namespace MusicPlayerH
         public MainWindow() : this(false) { }
 
         // Layout-only instance avoids LibVLC, media playback, Bus listeners and user state.
-        internal MainWindow(bool layoutOnly)
+        internal MainWindow(bool layoutOnly, bool isolated = false)
         {
             InitializeComponent();
             ApplyResponsiveLayout(Width);
             SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
             if (layoutOnly) return;
 
-            _viewModel = new MainViewModel();
+            _viewModel = new MainViewModel(isolated);
             DataContext = _viewModel;
+            var taskbar = PlayerChrome.CreateTaskbar(_viewModel.PlayPreviousCommand, _viewModel.PlayPauseCommand, _viewModel.StopCommand, _viewModel.PlayNextCommand);
+            TaskbarItemInfo = taskbar;
+            void RefreshTaskbar() => PlayerChrome.Update(taskbar, _viewModel.Playlist.Count > 0, _viewModel.CurrentTrack != null, _viewModel.IsPlaying, _viewModel.Position, _viewModel.NowPlayingText);
+            System.ComponentModel.PropertyChangedEventHandler change = (_, _) => RefreshTaskbar();
+            System.Collections.Specialized.NotifyCollectionChangedEventHandler playlistChange = (_, _) => RefreshTaskbar();
+            _viewModel.PropertyChanged += change;
+            _viewModel.Playlist.CollectionChanged += playlistChange;
+            Closed += (_, _) => { _viewModel.PropertyChanged -= change; _viewModel.Playlist.CollectionChanged -= playlistChange; };
+            RefreshTaskbar();
             H.UI.Glass.Attach(this,true);
             var life=new System.Threading.CancellationTokenSource();
             Closed+=(_,_)=>life.Cancel();
             _ = Meter(life.Token);
-            _=H.Core.Bus.Listen(true,code=>{
+            if (!isolated) _=H.Core.Bus.Listen(true,code=>{
                 if(_viewModel.Playlist.Count==0) return false;
                 switch(code){
                     case H.Core.ActionCode.Toggle: _viewModel.PlayPauseCommand.Execute(null); break;
@@ -40,22 +49,32 @@ namespace MusicPlayerH
             // Initialize VideoView for video playback
             InitializeVideoView();
 
-            Closed += (_, _) => { if (_videoView != null) _videoView.MediaPlayer = null; _viewModel.Dispose(); };
+            Closing += (_, _) =>
+            {
+                life.Cancel();
+                _viewModel.StopCommand.Execute(null);
+                if (_videoView != null)
+                {
+                    _videoView.MediaPlayer = null;
+                    VideoView.Content = null;
+                    (_videoView as IDisposable)?.Dispose();
+                    _videoView = null;
+                }
+            };
+            Closed += (_, _) => { _viewModel.Dispose(); life.Dispose(); };
         }
 
         internal void ApplyResponsiveLayout(double width)
         {
             var narrow = width < 690;
             var compact = width < 560;
-            StudioCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            AddFilesCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            AddFolderCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            ClearCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            // Keep action labels readable at minimum width; WrapPanel handles wrapping.
+            StudioCaption.Visibility = AddFilesCaption.Visibility = AddFolderCaption.Visibility = ClearCaption.Visibility = Visibility.Visible;
             NowPlayingCard.Padding = compact ? new Thickness(7) : new Thickness(12);
             PlaylistCard.Padding = compact ? new Thickness(7) : new Thickness(12);
             NowColumn.Width = new GridLength(narrow ? 1 : 2, GridUnitType.Star);
             ListColumn.Width = narrow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
-            NowRow.Height = narrow ? new GridLength(compact ? 90 : 112) : new GridLength(1, GridUnitType.Star);
+            NowRow.Height = narrow ? new GridLength(compact ? 80 : 112) : new GridLength(1, GridUnitType.Star);
             ListRow.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             System.Windows.Controls.Grid.SetRow(PlaylistCard, narrow ? 1 : 0);
             System.Windows.Controls.Grid.SetColumn(PlaylistCard, narrow ? 0 : 1);
@@ -109,7 +128,7 @@ namespace MusicPlayerH
         private void OpenStudio(object sender,RoutedEventArgs args)
         {
             if(studio!=null){ studio.Activate(); return; }
-            studio=new Studio(_viewModel){Owner=this};
+            studio=new Studio(_viewModel){Owner=this, Icon=Icon};
             studio.Closed+=(_,_)=>studio=null;
             studio.Show();
         }
