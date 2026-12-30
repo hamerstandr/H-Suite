@@ -3,6 +3,13 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Net.Http;
+using System.Threading.Tasks;
+using System.Linq;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 namespace H.Center;
 internal static class ReconnectSmoke
 {
@@ -37,5 +44,35 @@ internal static class ReconnectSmoke
         Check(flood.Issue(now)==null,"rate bound");Check(flood.Issue(now.AddSeconds(60))!=null,"rate recovery");
         var grant=new ReconnectGrant(new string('A',64),host.ToString(),"synthetic-adapter",true,true,false,Guid.NewGuid().ToString("N"));
         Check(grant!=grant with {Generation=Guid.NewGuid().ToString("N")},"revoked and re-enrolled generation differs");
+        RunCngTls().GetAwaiter().GetResult();
+    }
+    // Ephemeral key only, with the same no-export/signing policy as production.
+    // This checks the actual Kestrel HTTPS stack after the CNG wrappers are disposed.
+    static async Task RunCngTls(){
+        X509Certificate2 cert;
+        using(var cng=CngKey.Create(CngAlgorithm.Rsa,null,new CngKeyCreationParameters{
+            Provider=CngProvider.MicrosoftSoftwareKeyStorageProvider,ExportPolicy=CngExportPolicies.None,KeyUsage=CngKeyUsages.Signing}))
+        using(var rsa=new RSACng(cng)){cert=LinkWindow.CreateCertificate(IPAddress.Loopback,rsa);}
+        using(cert){
+            if(!cert.HasPrivateKey)throw new InvalidOperationException("CNG certificate missing private key");
+            var pin=ReconnectGrant.KeyPin(cert);
+            var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(o=>o.Listen(IPAddress.Loopback,0,p=>p.UseHttps(cert)));
+            await using var app=builder.Build();
+            app.MapGet("/probe",()=>Results.Text("trusted-test"));
+            await app.StartAsync();
+            try {
+                using var handler=new HttpClientHandler{
+                    ServerCertificateCustomValidationCallback=(request,presented,chain,errors)=>
+                        presented!=null&&ReconnectGrant.KeyPin(presented)==pin&&
+                        (errors&System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch)==0
+                };
+                using var client=new HttpClient(handler);
+                client.Timeout=TimeSpan.FromSeconds(10);
+                if(await client.GetStringAsync(app.Urls.Single()+"/probe")!="trusted-test")
+                    throw new InvalidOperationException("CNG TLS probe failed");
+            }finally{await app.StopAsync();}
+        }
     }
 }
