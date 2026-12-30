@@ -7,6 +7,7 @@ namespace TrafficWatch.View
         public WelcomeWindow() { InitializeComponent(); }
         internal void Fail(bool timedOut)
         {
+            Title = timedOut ? "TrafficWatch | Startup timed out" : "TrafficWatch | Startup failed";
             StartupProgress.Visibility = Visibility.Collapsed;
             StatusText.Text = timedOut
                 ? "آماده‌سازی پس از ۱۵ ثانیه تکمیل نشد. برای جلوگیری از نمایش آمار نادرست، پایش شروع نشد. از برنامه خارج شوید و دوباره اجرا کنید؛ در صورت تکرار، وضعیت Npcap و کارت شبکه را بررسی کنید."

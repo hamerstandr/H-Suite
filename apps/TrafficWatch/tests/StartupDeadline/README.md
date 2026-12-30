@@ -23,3 +23,11 @@ confirm the startup window is closable, confirm real traffic appears when a vali
 is available, and confirm exit does not leave a process running. With the driver unavailable,
 confirm the error state rather than endless loading; do not disable the system driver just
 to execute this test.
+Startup writes a small diagnostic to %LOCALAPPDATA%/TrafficWatch/startup-status.txt.
+It contains timestamp, elapsed milliseconds, phase, final result and numeric counts or
+error category; it never includes packet contents, addresses, interface names, or exception messages.
+A final timeout/failure cannot be overwritten by a late worker. Npcap address/mask data now
+avoids redundant Windows interface scanning in the ordinary IPv4 case; firmware/drivers
+that omit usable address information fall back to the existing Windows API. Known disconnected
+and loopback devices are skipped, unknown status remains eligible. No driver change or
+privilege escalation is attempted.

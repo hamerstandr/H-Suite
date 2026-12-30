@@ -47,6 +47,7 @@ namespace TrafficWatch
         private View.WelcomeWindow welcomeWindow;
         private readonly CancellationTokenSource startupCancellation = new CancellationTokenSource();
         private bool startupComplete, exiting;
+        private readonly StartupStatus startupStatus = new StartupStatus();
         private CompanionStatus.Publisher? publisher;
         internal string CompanionSummary {get;private set;} = "H Suite • آفلاین";
         
@@ -77,6 +78,7 @@ namespace TrafficWatch
             welcomeWindow = new View.WelcomeWindow();
             welcomeWindow.Closed += (_, _) => { if (!startupComplete) TryToExit(); };
             welcomeWindow.Show();
+            startupStatus.Phase("window-shown");
             var token = startupCancellation.Token;
             try
             {
@@ -84,30 +86,38 @@ namespace TrafficWatch
                 // cancellation prevents a late result from ever creating another UI or capture session.
                 var result = await StartupDeadline.RunAsync(() =>
                 {
-                    if (!captureManager.InitAndStart(token))
+                    if (!captureManager.InitAndStart(token, startupStatus))
                         throw new InvalidOperationException("Capture device initialization unavailable.");
                     token.ThrowIfCancellationRequested();
-                    DashboardAddonService.Instance.Initialize();
+                    startupStatus.Phase("dashboard-addons");
+                    try { DashboardAddonService.Instance.Initialize(); } catch (Exception ex) { startupStatus.Error(ex.GetType().Name); throw; }
                     token.ThrowIfCancellationRequested();
                 }, TimeSpan.FromSeconds(15), startupCancellation);
                 if (exiting) return;
                 if (result != StartupDeadline.Result.Ready)
                 {
+                    startupStatus.Finish(result.ToString());
                     StopCaptureInBackground();
                     welcomeWindow.Fail(result == StartupDeadline.Result.TimedOut);
                     return;
                 }
+                startupStatus.Phase("main-view");
                 InitViewAndNeedClosedResourcees();
+                startupStatus.Phase("companion");
                 publisher = new CompanionStatus.Publisher("traffic",()=>1,
                     online=>CompanionSummary=online?"H Suite | Online":"H Suite | Offline");
+                startupStatus.Phase("local-server");
                 _Server = new Server();
                 if (Settings.Default.WebServerEnabled) _Server.Start();
+                startupStatus.Finish("Ready");
                 startupComplete = true;
                 MainWindow = mainWindow;
                 welcomeWindow.Close();
             }
             catch (Exception ex)
             {
+                startupStatus.Error(ex.GetType().Name);
+                startupStatus.Finish("Failed");
                 Trace.TraceError("TrafficWatch startup: {0}", ex.GetType().Name);
                 startupCancellation.Cancel();
                 timer.Stop();
@@ -211,6 +221,7 @@ namespace TrafficWatch
         {
             if (exiting) return;
             exiting = true;
+            startupStatus.Finish("Cancelled");
             startupCancellation.Cancel();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
             SystemParameters.StaticPropertyChanged -= SystemParameters_StaticPropertyChanged;

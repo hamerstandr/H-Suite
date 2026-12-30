@@ -26,7 +26,7 @@ namespace TrafficWatch.Services.Detail
         /// Start the capture threads. This function cost several minutes.
         /// </summary>
         /// <returns>True, success. False, maybe need Winpcap.</returns>
-        public bool InitAndStart(CancellationToken token = default)
+        internal bool InitAndStart(CancellationToken token, StartupStatus status)
         {
             lock (lockDevices)
             {
@@ -34,20 +34,24 @@ namespace TrafficWatch.Services.Detail
                 try
                 {
                     token.ThrowIfCancellationRequested();
+                    status.Phase("npcap-enumeration");
                     devices = CaptureDeviceList.Instance;
                     token.ThrowIfCancellationRequested();
-                    if (devices == null) return false;
+                    if (devices == null) throw new InvalidOperationException("No capture device list.");
+                    status.Phase("network-addresses", $"enumerated={devices.Count}");
                     RefreshNetworkStructure();
                     token.ThrowIfCancellationRequested();
-                    RestartDevices(token);
+                    RestartDevices(token, status);
                     token.ThrowIfCancellationRequested();
                     if (openedDevices.Count == 0) return false;
+                    status.Phase("capture-ready", $"opened={openedDevices.Count}");
                     started = true;
                     NetworkChange.NetworkAddressChanged += NetworkChange_NetworkAddressChanged;
                     return true;
                 }
                 catch (Exception ex)
                 {
+                    status.Error(ErrorCategory(ex));
                     System.Diagnostics.Trace.TraceError("TrafficWatch capture initialization: {0}", ex.GetType().Name);
                     StopLocked();
                     return false;
@@ -77,23 +81,51 @@ namespace TrafficWatch.Services.Detail
                 delayRunManager.RunAfter(RefreshDeviceList, 5000);
         }
 
-        private void RestartDevices(CancellationToken token = default)
+        private static string ErrorCategory(Exception ex)
         {
-            foreach (ICaptureDevice device in devices)
+            // Derive conventional error categories in memory; never record messages.
+            return ex switch
+            {
+                UnauthorizedAccessException => "access-denied",
+                DllNotFoundException => "native-library-not-found",
+                BadImageFormatException => "native-library-invalid",
+                _ when ex.Message.Contains("access denied", StringComparison.OrdinalIgnoreCase) ||
+                       ex.Message.Contains("permission denied", StringComparison.OrdinalIgnoreCase) => "access-denied",
+                _ when ex.Message.Contains("no such device", StringComparison.OrdinalIgnoreCase) => "device-unavailable",
+                _ => ex.GetType().Name
+            };
+        }
+
+        private static bool Disconnected(uint flags) => (flags & 0x30u) == 0x20u; // PCAP_IF_CONNECTION_STATUS_DISCONNECTED
+
+        private void RestartDevices(CancellationToken token = default, StartupStatus? status = null)
+        {
+            int skipped = 0, attempted = 0, failures = 0;
+            string lastError = "";
+            var available = devices.OfType<LibPcapLiveDevice>().ToArray();
+            // PCAP connection status explicitly disconnected is safe to skip.
+            // Unknown status remains eligible (older WinPcap/Npcap versions may omit the flag).
+            var eligible = available.Where(d => !d.Loopback && !Disconnected(d.Flags))
+                                    .OrderByDescending(d => d.Addresses.Any(a => a.Addr?.ipAddress?.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+                                    .ToArray();
+            skipped = available.Length - eligible.Length;
+            foreach (var device in eligible)
             {
                 token.ThrowIfCancellationRequested();
                 if (Volatile.Read(ref stopRequested) != 0) break;
-                if (device is not LibPcapLiveDevice) continue;
-                try { StartDevice(device, token); }
+                attempted++;
+                status?.Phase("adapter-open", $"total={available.Length};skipped={skipped};attempted={attempted};opened={openedDevices.Count};failed={failures}");
+                try { StartDevice(device, token, status); }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
                 {
-                    // A disabled/unusable adapter must not discard working adapters.
-                    System.Diagnostics.Trace.TraceWarning("TrafficWatch adapter unavailable: {0}", ex.GetType().Name);
+                    failures++;
+                    lastError = ErrorCategory(ex);
+                    System.Diagnostics.Trace.TraceWarning("TrafficWatch adapter unavailable: {0}", lastError);
                 }
             }
+            status?.Phase("adapter-results", $"total={available.Length};skipped={skipped};attempted={attempted};opened={openedDevices.Count};failed={failures};last_error={lastError}");
         }
-
         private void RefreshDeviceList()
         {
             lock (lockDevices)
@@ -113,35 +145,40 @@ namespace TrafficWatch.Services.Detail
         private void RefreshNetworkStructure()
         {
             List<Network> networks = new List<Network>();
-            NetworkInterface[] networkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
-            foreach (NetworkInterface adapter in networkInterfaces)
+            // Use the address and mask already returned by pcap_findalldevs; a
+            // second Windows interface enumeration can block and is not required.
+            foreach (var device in devices.OfType<LibPcapLiveDevice>().Where(d => !d.Loopback && !Disconnected(d.Flags)))
             {
-                if (adapter.Supports(NetworkInterfaceComponent.IPv4))
+                foreach (var address in device.Addresses)
                 {
-                    IPInterfaceProperties properties = adapter.GetIPProperties();
-                    if (properties.UnicastAddresses.Count > 0)
+                    var ip = address.Addr?.ipAddress;
+                    var mask = address.Netmask?.ipAddress;
+                    if (ip?.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                        mask?.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                     {
-                        foreach (UnicastIPAddressInformation oneAddress in properties.UnicastAddresses)
-                        {
-                            if (oneAddress.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                            {
-                                if (oneAddress.IPv4Mask != null)
-                                {
-                                    networks.Add(new Network(oneAddress.Address, oneAddress.IPv4Mask));
-                                    Console.WriteLine(adapter.Name);
-                                    Console.WriteLine(oneAddress.Address);
-
-                                    uint d = BitConverter.ToUInt32(oneAddress.IPv4Mask.GetAddressBytes(), 0);
-                                    Console.WriteLine(oneAddress.IPv4Mask + " " + d + " " + BitConverter.ToString(BitConverter.GetBytes(d)) + "\n");
-                                }
-                            }
-                        }
+                        networks.Add(new Network(ip, mask));
                     }
                 }
             }
+            // Some driver versions omit masks. Preserve the existing OS-based fallback,
+            // but only when pcap returned no usable network definitions.
+            if (networks.Count == 0)
+            {
+                foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback || adapter.OperationalStatus != OperationalStatus.Up ||
+                        !adapter.Supports(NetworkInterfaceComponent.IPv4)) continue;
+                    foreach (var address in adapter.GetIPProperties().UnicastAddresses)
+                    {
+                        if (address.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                            address.IPv4Mask != null)
+                            networks.Add(new Network(address.Address, address.IPv4Mask));
+                    }
+                }
+            }
+            if (networks.Count == 0) throw new InvalidOperationException("No usable IPv4 network definitions.");
             networkStructure.RefreshNetworkStructure(networks);
         }
-
         private void StopDevice(ICaptureDevice device)
         {
             device.OnPacketArrival -= I_OnPacketArrival;
@@ -152,12 +189,13 @@ namespace TrafficWatch.Services.Detail
             openedDevices.Remove(device);
         }
 
-        private void StartDevice(ICaptureDevice device, CancellationToken token)
+        private void StartDevice(ICaptureDevice device, CancellationToken token, StartupStatus? status)
         {
             if (openedDevices.Contains(device)) return;
             try
             {
                 device.Open(DeviceModes.None);
+                status?.Phase("adapter-start");
                 token.ThrowIfCancellationRequested();
                 if (Volatile.Read(ref stopRequested) != 0) throw new OperationCanceledException();
                 device.OnPacketArrival += I_OnPacketArrival;

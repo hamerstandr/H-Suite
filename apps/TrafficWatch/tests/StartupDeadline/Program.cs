@@ -41,3 +41,18 @@ Assert(await pending == Result.Cancelled, "window exit cancels promptly");
 release.Set();
 Assert(closed.Wait(TimeSpan.FromSeconds(2)), "cancelled worker can return safely");
 Console.WriteLine("Startup deadline tests complete. Native driver not invoked.");
+var statusPath = Path.Combine(Path.GetTempPath(), "traffic-startup-test-" + Guid.NewGuid().ToString("N") + ".txt");
+try
+{
+    var status = new StartupStatus(statusPath);
+    status.Phase("npcap-enumeration", "enumerated=2");
+    status.Error("access-denied");
+    status.Finish("Failed");
+    var report = File.ReadAllText(statusPath);
+    Assert(report.Contains("phase=npcap-enumeration") && report.Contains("result=Failed") &&
+        report.Contains("detail=enumerated=2;error=access-denied"), "diagnostic keeps failed phase and allowlisted category");
+    status.Phase("late-driver-return", "opened=1");
+    status.Finish("Ready");
+    Assert(File.ReadAllText(statusPath) == report, "final status cannot be overwritten by late worker");
+}
+finally { File.Delete(statusPath); }
