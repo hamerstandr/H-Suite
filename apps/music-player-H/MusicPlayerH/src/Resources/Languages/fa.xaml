@@ -71,4 +71,5 @@
 <sys:String x:Key="SubtitleError">فایل زیرنویس نامعتبر است یا قابل بارگذاری نیست.</sys:String>
 <sys:String x:Key="SubtitleReady">زیرنویس انتخاب شد.</sys:String>
 <sys:String x:Key="SubtitleNoTrack">زیرنویسی موجود نیست.</sys:String>
+    <sys:String x:Key="PlaylistEmptyHint">برای شروع یک فایل یا پوشهٔ موسیقی اضافه کنید.</sys:String>
 </ResourceDictionary>

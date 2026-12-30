@@ -40,6 +40,7 @@ namespace ToDoHWork2
                 {
                     w.Width=size.Width; w.Height=size.Height; w.UpdateLayout();
                     w.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));w.UpdateLayout();
+                    if(Grid.GetRow(w.HeaderActions)!=(size.Width<560?1:0)||w.HeaderActions.ActualWidth<100)throw new InvalidOperationException("Responsive header "+size);
                     if(w.WorkList.SelectedItem is not TabItem {Content: Page p} || p.List1.ActualHeight<70 || p.Text1.ActualWidth<80 || w.Icon==null || w.TaskbarItemInfo.ThumbButtonInfos.Count!=1 || Math.Abs(w.TaskbarItemInfo.ProgressValue-.5)>.01) throw new InvalidOperationException("Layout or taskbar " + size);
                     var root=w.LayoutRoot;
                     var png=new RenderTargetBitmap((int)root.ActualWidth,(int)root.ActualHeight,96,96,PixelFormats.Pbgra32);

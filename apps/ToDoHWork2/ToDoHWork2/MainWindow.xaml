@@ -3,14 +3,14 @@
  <Grid x:Name="LayoutRoot" Margin="12">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border Style="{StaticResource Card}" Margin="0,0,0,9">
-   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel VerticalAlignment="Center">
      <Border Width="38" Height="38" CornerRadius="10" Background="#245D65" Margin="0,0,10,0">
       <Path Data="M3 3 H20 V21 H3 Z M7 11 L10 14 L16 7" Stroke="#A8FFF3" StrokeThickness="1.8" Stretch="Uniform" Width="22" Height="22" FlowDirection="LeftToRight"/>
      </Border>
      <StackPanel><TextBlock Text="کارهای من" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="فهرست‌ها و برنامه‌ریزی" Foreground="{StaticResource TaskMuted}" FontSize="11"/></StackPanel>
     </DockPanel>
-    <WrapPanel Grid.Column="1" VerticalAlignment="Center"><Button Click="CalendarImport_Click" Content="ورود تقویم" ToolTip="ورود رویداد تقویم" Margin="0,0,5,0"/><Button Click="Add_Click" Background="#62DECE" Foreground="#092C3C" AutomationProperties.Name="فهرست جدید" ToolTip="فهرست جدید">
+    <WrapPanel x:Name="HeaderActions" Grid.Column="1" VerticalAlignment="Center"><Button Click="CalendarImport_Click" Content="ورود تقویم" ToolTip="ورود رویداد تقویم" Margin="0,0,5,0"/><Button Click="Add_Click" Background="#62DECE" Foreground="#092C3C" AutomationProperties.Name="فهرست جدید" ToolTip="فهرست جدید">
      <StackPanel Orientation="Horizontal"><Path Data="M4 10 H16 M10 4 V16" Stroke="#092C3C" StrokeThickness="2" Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0"/><TextBlock Text="فهرست جدید"/></StackPanel>
     </Button></WrapPanel>
    </Grid>

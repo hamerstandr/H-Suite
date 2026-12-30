@@ -170,6 +170,16 @@ namespace MusicPlayerH
             studio.Closed+=(_,_)=>studio=null;
             studio.Show();
         }
+        private void PlaylistKeyDown(object sender,System.Windows.Input.KeyEventArgs e)
+        {
+            if(_viewModel!=null&&e.Key==System.Windows.Input.Key.Enter&&e.OriginalSource is not System.Windows.Controls.Button&&PlaylistList.SelectedItem is MusicPlayerH.Models.MediaTrack track&&
+                _viewModel.PlayTrackCommand.CanExecute(track))
+            {
+                _viewModel.PlayTrackCommand.Execute(track);
+                e.Handled=true;
+            }
+        }
+
         private void PlaySelected(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (sender is System.Windows.Controls.ListBox { SelectedItem: MusicPlayerH.Models.MediaTrack track })

@@ -17,6 +17,8 @@ namespace ToDoHWork2
             _database = fixture == null ? new Database() : null;
             _book = fixture ?? Database.Data;
             InitializeComponent();
+            LayoutHeader(Width);
+            SizeChanged += (_,e)=>LayoutHeader(e.NewSize.Width);
             H.UI.Glass.Attach(this,true);
             Title = "H Suite  •  " + Title;
             WorkList.SelectionChanged += (_, e) => { if(e.Source == WorkList) RefreshTaskbar(); };
@@ -35,6 +37,14 @@ namespace ToDoHWork2
             }
             foreach (var tasks in _book.Works) AddWorkBook(new Page { Tasks = tasks });
             RefreshTaskbar();
+        }
+        internal void LayoutHeader(double width)
+        {
+            bool narrow=width<560;
+            Grid.SetRow(HeaderActions,narrow?1:0);
+            Grid.SetColumn(HeaderActions,narrow?0:1);
+            Grid.SetColumnSpan(HeaderActions,narrow?2:1);
+            HeaderActions.Margin=narrow?new Thickness(0,6,0,0):new Thickness(0);
         }
         private void AddWorkBook(Page page)
         {

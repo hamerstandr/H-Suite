@@ -219,6 +219,10 @@ namespace MusicPlayerH
                         using(var f=File.Create(Path.Combine(e.Args[1],$"layout-{size.Width}.png"))) png.Save(f);
                         report.WriteLine($"PASS {size}: playlist {window.PlaylistList.ActualWidth:0}x{window.PlaylistList.ActualHeight:0}; footer {window.Footer.ActualHeight:0}");
                     }
+                    if(window.PlaylistEmptyHint.IsVisible)throw new InvalidOperationException("Empty hint shown with tracks");
+                    window.DataContext=null;window.UpdateLayout();
+                    window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    if(!window.PlaylistEmptyHint.IsVisible)throw new InvalidOperationException("Empty playlist hint missing");
                     window.Close();
                     Shutdown(0);
                 }

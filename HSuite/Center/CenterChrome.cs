@@ -42,6 +42,7 @@ internal static class CenterChrome
         border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
         var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);
+        presenter.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);
         presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
         border.AppendChild(presenter);
         var template=new ControlTemplate(typeof(Button)){VisualTree=border};
@@ -66,6 +67,9 @@ internal static class CenterChrome
         textboxes.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(10)));
         textboxes.Setters.Add(new Setter(TextBox.CaretBrushProperty,Text));
         textboxes.Setters.Add(new Setter(Control.MinHeightProperty,40d));
+        var focused=new Trigger{Property=UIElement.IsKeyboardFocusWithinProperty,Value=true};
+        focused.Setters.Add(new Setter(Control.BorderBrushProperty,High?SystemColors.HighlightBrush:ColorBrush("#8AF7EC")));
+        textboxes.Triggers.Add(focused);
         app.Resources[typeof(TextBox)]=textboxes;
     }
 

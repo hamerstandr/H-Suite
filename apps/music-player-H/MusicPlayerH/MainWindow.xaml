@@ -150,7 +150,7 @@
                             <StackPanel Orientation="Horizontal"><Path Style="{StaticResource VectorIcon}" Data="{StaticResource ClearIcon}"/><TextBlock x:Name="ClearCaption" Text="{DynamicResource ClearAllButton}" Margin="5,0,0,0"/></StackPanel>
                         </Button>
                     </WrapPanel>
-                    <ListBox x:Name="PlaylistList" Grid.Row="2" ItemsSource="{Binding Playlist}" SelectedItem="{Binding CurrentTrack, Mode=OneWay}" MouseDoubleClick="PlaySelected"
+                    <ListBox x:Name="PlaylistList" Grid.Row="2" ItemsSource="{Binding Playlist}" SelectedItem="{Binding CurrentTrack, Mode=OneWay}" MouseDoubleClick="PlaySelected" KeyDown="PlaylistKeyDown"
                              VirtualizingPanel.VirtualizationMode="Recycling" ItemContainerStyle="{StaticResource PlaylistItemStyle}" Background="Transparent" BorderThickness="0"
                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <ListBox.ItemTemplate>
@@ -172,6 +172,9 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock x:Name="PlaylistEmptyHint" Grid.Row="2" Text="{DynamicResource PlaylistEmptyHint}" TextWrapping="Wrap" MaxWidth="250" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="12" Foreground="{StaticResource UiMuted}" IsHitTestVisible="False">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding ElementName=PlaylistList,Path=HasItems}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
                 </Grid>
             </Border>
         </Grid>

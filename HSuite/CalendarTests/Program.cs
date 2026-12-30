@@ -98,6 +98,26 @@ var ui = new System.Threading.Thread(()=>
         titleBox.Text="در حال ویرایش";noteBox.Text="یادداشت ذخیره نشده";
         typeof(CalendarWindow).GetMethod("Render",flags|System.Reflection.BindingFlags.DeclaredOnly,null,[typeof(bool)],null)!.Invoke(win,[true]);
         if(titleBox.Text!="در حال ویرایش"||noteBox.Text!="یادداشت ذخیره نشده")throw new Exception("Refresh cleared draft editor");
+        var national=(System.Windows.Controls.CheckBox)typeof(CalendarWindow).GetField("national",flags)!.GetValue(win)!;
+        national.IsChecked=false;national.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if(titleBox.Text!="در حال ویرایش"||noteBox.Text!="یادداشت ذخیره نشده")throw new Exception("Occasion filter cleared draft editor");
+        if(!(bool)typeof(CalendarWindow).GetMethod("HasDraft",flags)!.Invoke(win,null)!)throw new Exception("Unsaved draft not detected");
+        var export=Environment.GetEnvironmentVariable("HSUITE_CALENDAR_LAYOUT_OUTPUT");
+        if(!string.IsNullOrEmpty(export))
+        {
+            Directory.CreateDirectory(export);
+            foreach(var width in new[]{440,940})
+            {
+                win.SetResponsiveLayout(width);
+                content.Measure(new System.Windows.Size(width-20,510));
+                content.Arrange(new System.Windows.Rect(0,0,width-20,510));content.UpdateLayout();
+                var image=new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth,(int)content.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                image.Render(content);
+                var png=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+                using var f=File.Create(Path.Combine(export,$"layout-{width}.png"));png.Save(f);
+            }
+        }
         win.Close(); app.Shutdown();
     }
     catch(Exception ex){layoutError=ex;}

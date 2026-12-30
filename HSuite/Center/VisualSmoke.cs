@@ -41,6 +41,9 @@ internal static class VisualSmoke
             {
                 var sharing=Descendants<CheckBox>(w).Single(box=>Equals(box.Content,"اجازهٔ ارسال و دریافت فایل در نشست اندروید"));
                 var send=buttons.Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="انتخاب فایل برای ارسال به گوشی");
+                if(!SystemParameters.HighContrast &&
+                   !Descendants<TextBlock>(sharing).Any(t=>t.TextWrapping==TextWrapping.Wrap))
+                    throw new InvalidOperationException("Remote checkbox text does not wrap");
                 if(sharing.IsChecked==true || send.IsEnabled)
                     throw new InvalidOperationException("Remote sharing must start disabled");
                 sharing.IsChecked=true;

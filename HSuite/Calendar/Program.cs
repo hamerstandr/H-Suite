@@ -103,8 +103,8 @@ public sealed class CalendarWindow : Window
         var nav=new DockPanel{Margin=new Thickness(0,0,0,5)};header.FontSize=21;header.VerticalAlignment=VerticalAlignment.Center;
         var prev=Btn("ماه قبل",()=>Move(-1));var next=Btn("ماه بعد",()=>Move(1));
         DockPanel.SetDock(prev,Dock.Right);DockPanel.SetDock(next,Dock.Left);nav.Children.Add(prev);nav.Children.Add(next);nav.Children.Add(header);
-        var filters=new WrapPanel();filters.Children.Add(Btn("امروز",()=>{selected=now=DateTime.Today;(year,month,_)=CalendarData.Parts(now);Render();}));
-        filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render();religious.Click+=(_,_)=>Render();
+        var filters=new WrapPanel();filters.Children.Add(Btn("امروز",()=>{if(selected!=DateTime.Today&&!CanLeaveDraft())return;bool same=selected==DateTime.Today;selected=now=DateTime.Today;(year,month,_)=CalendarData.Parts(now);Render(same);}));
+        filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render(true);religious.Click+=(_,_)=>Render(true);
         var calendar=new StackPanel();calendar.Children.Add(nav);calendar.Children.Add(filters);
         var weekdays=new UniformGrid{Columns=7};
         foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"}){var weekday=Label(day,13,true);weekday.FontWeight=FontWeights.SemiBold;weekday.TextAlignment=TextAlignment.Center;weekdays.Children.Add(weekday);}
@@ -143,7 +143,7 @@ public sealed class CalendarWindow : Window
         finally{syncing=false;if(!closed&&refreshButton!=null)refreshButton.IsEnabled=true;}
     }
     IEnumerable<Occasion> VisibleEvents(int y,int m,int d)=>DayEvents(y,m,d).Where(x=>x.Religious?religious.IsChecked==true:national.IsChecked==true);
-    void Move(int direction){var d=CalendarData.Date(year,month,1).AddDays(direction<0?-1:CalendarData.Days(year,month));var p=CalendarData.Parts(d);if(p.Year<1300||p.Year>1578)return;year=p.Year;month=p.Month;selected=CalendarData.Date(year,month,1);Render();}
+    void Move(int direction){var d=CalendarData.Date(year,month,1).AddDays(direction<0?-1:CalendarData.Days(year,month));var p=CalendarData.Parts(d);if(p.Year<1300||p.Year>1578||!CanLeaveDraft())return;year=p.Year;month=p.Month;selected=CalendarData.Date(year,month,1);Render();}
     void Render(bool preserveEditor=false)
     {
         header.Text=CalendarData.Months[month-1]+" "+CalendarData.Fa(year);
@@ -156,7 +156,8 @@ public sealed class CalendarWindow : Window
             var date=CalendarData.Date(year,month,d);var ev=VisibleEvents(year,month,d).ToList();var cnt=entries.Count(x=>x.Day==date);
             var holiday=DayEvents(year,month,d).Any(x=>x.Holiday)||date.DayOfWeek==DayOfWeek.Friday;
             bool isSelected=date==selected,isToday=date==now;
-            var b=Btn(CalendarData.Fa(d),()=>{selected=date;Render();},isSelected);
+            var b=Btn(CalendarData.Fa(d),()=>SelectDay(date),isSelected);
+            b.Tag=date;
             b.MinWidth=28;b.MinHeight=43;b.Padding=new Thickness(2);b.Margin=new Thickness(2);
             b.SetResourceReference(Control.BackgroundProperty,CalendarVisuals.DayBackground(isSelected,isToday,holiday));
             b.SetResourceReference(Control.ForegroundProperty,CalendarVisuals.DayInk(isSelected,holiday));
@@ -169,6 +170,22 @@ public sealed class CalendarWindow : Window
             b.ToolTip=tooltip;AutomationProperties.SetName(b,tooltip);cards.Children.Add(b);
         }
         RenderDetails(preserveEditor);
+    }
+    bool HasDraft()
+    {
+        if(editing is Guid id && entries.FirstOrDefault(e=>e.Id==id) is CalendarEntry item)
+            return title.Text!=item.Title||note.Text!=item.Note||(isNote.IsChecked==true)!=item.IsNote;
+        return !string.IsNullOrWhiteSpace(title.Text)||!string.IsNullOrWhiteSpace(note.Text)||isNote.IsChecked==true;
+    }
+    bool CanLeaveDraft()=>!HasDraft()||MessageBox.Show(this,"تغییرات ذخیره نشده‌اند. بدون ذخیره ادامه می‌دهید؟","تغییر روز",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+    void SelectDay(DateTime date)
+    {
+        if(date==selected)return;
+        if(!CanLeaveDraft())return;
+        bool restoreFocus=cards.IsKeyboardFocusWithin;
+        selected=date;Render();
+        if(restoreFocus)
+            Dispatcher.BeginInvoke(new Action(()=>cards.Children.OfType<Button>().FirstOrDefault(b=>Equals(b.Tag,date))?.Focus()),System.Windows.Threading.DispatcherPriority.Input);
     }
     void RenderDetails(bool preserveEditor=false)
     {

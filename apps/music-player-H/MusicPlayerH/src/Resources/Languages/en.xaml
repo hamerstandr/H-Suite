@@ -71,4 +71,5 @@
 <sys:String x:Key="SubtitleError">Invalid or unavailable subtitle file.</sys:String>
 <sys:String x:Key="SubtitleReady">Subtitle selected.</sys:String>
 <sys:String x:Key="SubtitleNoTrack">No subtitle track available.</sys:String>
+    <sys:String x:Key="PlaylistEmptyHint">Add a music file or folder to get started.</sys:String>
 </ResourceDictionary>

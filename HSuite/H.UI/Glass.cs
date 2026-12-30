@@ -23,7 +23,13 @@ public static class Glass
     static readonly Lazy<System.Windows.Controls.ControlTemplate> SwitchTemplate=new(()=>
         (System.Windows.Controls.ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:sys="clr-namespace:System;assembly=mscorlib" TargetType="CheckBox">
+          <ControlTemplate.Resources>
+            <DataTemplate DataType="{x:Type sys:String}">
+              <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+            </DataTemplate>
+          </ControlTemplate.Resources>
           <Border x:Name="Focus" BorderThickness="1" CornerRadius="7" Padding="2" Background="Transparent">
             <DockPanel>
               <Border x:Name="Track" Background="#536478" Width="38" Height="22" CornerRadius="11" VerticalAlignment="Center">
@@ -80,12 +86,13 @@ public static class Glass
         if(attached.TryGetValue(window,out _))return;
         attached.Add(window,new object());
         bool native=Native(window,dark);
-        bool? last=null;
+        (bool Violet,bool HighContrast)? last=null;
         void Paint()
         {
             var violet=Bus.Violet;
-            if(last==violet) return;
-            last=violet;
+            var high=SystemParameters.HighContrast;
+            if(last==(violet,high)) return;
+            last=(violet,high);
             var fill=Surface(dark,violet).Clone();
             if(native)fill.Opacity=.79;
             if(!window.AllowsTransparency && !SystemParameters.HighContrast)
@@ -93,9 +100,14 @@ public static class Glass
                 window.SetCurrentValue(Window.BackgroundProperty,fill);
                 window.SetCurrentValue(Window.ForegroundProperty,dark?Brushes.White:Brushes.MidnightBlue);
             }
-            window.Resources["SuiteCard"]=new SolidColorBrush(Color.FromArgb(48,255,255,255));
-            window.Resources["SuiteRim"]=new SolidColorBrush(Color.FromArgb(100,255,255,255));
-            window.Resources["PrimaryBrush"]=new SolidColorBrush(violet?Color.FromRgb(193,149,255):Color.FromRgb(50,207,194));
+            if(high && !window.AllowsTransparency)
+            {
+                window.SetCurrentValue(Window.BackgroundProperty,SystemColors.WindowBrush);
+                window.SetCurrentValue(Window.ForegroundProperty,SystemColors.WindowTextBrush);
+            }
+            window.Resources["SuiteCard"]=high?SystemColors.WindowBrush:new SolidColorBrush(Color.FromArgb(48,255,255,255));
+            window.Resources["SuiteRim"]=high?SystemColors.WindowTextBrush:new SolidColorBrush(Color.FromArgb(100,255,255,255));
+            window.Resources["PrimaryBrush"]=high?SystemColors.HighlightBrush:new SolidColorBrush(violet?Color.FromRgb(193,149,255):Color.FromRgb(50,207,194));
         }
         window.SourceInitialized+=(_,_)=>{native=Native(window,dark);last=null;Paint();};
         Paint();

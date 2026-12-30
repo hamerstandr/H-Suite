@@ -71,4 +71,5 @@
 <sys:String x:Key="SubtitleError">تعذر تحميل الترجمة.</sys:String>
 <sys:String x:Key="SubtitleReady">تم اختيار الترجمة.</sys:String>
 <sys:String x:Key="SubtitleNoTrack">لا توجد ترجمة.</sys:String>
+    <sys:String x:Key="PlaylistEmptyHint">أضف ملف موسيقى أو مجلدًا للبدء.</sys:String>
 </ResourceDictionary>
