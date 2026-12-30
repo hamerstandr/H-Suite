@@ -142,7 +142,7 @@ public sealed class LinkWindow:Window
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         panel.Children.Add(manageTrust);
         if(mode=="remote"){panel.Children.Add(allowPlaylist);panel.Children.Add(allowDownloadCenter);panel.Children.Add(rememberReconnect);panel.Children.Add(phoneDownloads);
-            panel.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. فایل‌های منتخب، کلیپ‌بورد و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
+            panel.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. اگر کلیپ‌بورد را جداگانه فعال کنید، هر تبادل نیازمند تأیید رایانه است. فایل‌های منتخب و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
@@ -185,7 +185,7 @@ public sealed class LinkWindow:Window
         if(restore){
             reconnectGrant=ReconnectGrant.Load();
             if(reconnectGrant==null||!reconnectGrant.Active())return;
-            rememberReconnect.IsChecked=true;allowDownloadCenter.IsChecked=reconnectGrant.Downloads;phoneDownloads.IsChecked=reconnectGrant.PhoneDownloads;
+            rememberReconnect.IsChecked=true;allowDownloadCenter.IsChecked=reconnectGrant.Downloads;phoneDownloads.IsChecked=reconnectGrant.PhoneDownloads;allowRemoteClipboard.IsChecked=reconnectGrant.Clipboard;
             url.Text="https://"+reconnectGrant.Ip+":17484/";
         }else reconnectGrant=null;
         bool reusable=native&&mode=="remote"&&rememberReconnect.IsChecked==true;
@@ -264,7 +264,7 @@ public sealed class LinkWindow:Window
         var key=Token();
         var generation=++transferGeneration;
         bool directDownloads=reusable&&remoteDownloadCenterEnabled&&phoneDownloads.IsChecked==true;
-        bool remoteClipboardEnabled=!reusable&&native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
+        bool remoteClipboardEnabled=native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
         var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,remoteClipboardEnabled:remoteClipboardEnabled,
             confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update),remoteDownloadCenterEnabled:remoteDownloadCenterEnabled,
             reconnect:reusable?()=>reconnectGrant:null,
@@ -274,9 +274,9 @@ public sealed class LinkWindow:Window
                 return await Dispatcher.InvokeAsync(()=>{
                     var network=ReconnectGrant.NetworkAt(ip);
                     if(device==null||network==null||ct.IsCancellationRequested||server==null)return false;
-                    if(MessageBox.Show(this,"نشان گوشی را با این نشان تطبیق دهید: "+mark+"\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟ "+(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. " + (directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه بدون تأیید رایانه؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است.") + "":"فقط فرمان رسانه و صف دانلودها."),
+                    if(MessageBox.Show(this,"نشان گوشی را با این نشان تطبیق دهید: "+mark+"\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟ "+(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. " + (directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه بدون تأیید رایانه؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است.") + "":"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است."),
                         Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes||ct.IsCancellationRequested)return false;
-                    var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,Guid.NewGuid().ToString("N"));
+                    var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));
                     grant.Save();reconnectGrant=grant;return true;
                 }).Task;
             }:null);
@@ -526,7 +526,7 @@ public sealed class LinkWindow:Window
             return MessageBox.Show(this,message+"\n\n"+value,Title,
                 MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes&&server!=null?"OK":null;
         }
-        if(action is not ("read" or "write"))return null;
+        if(action is not ("read" or "write") || (reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         bool read=action=="read";
         string text;
         try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){return null;}
@@ -545,7 +545,7 @@ public sealed class LinkWindow:Window
         actions.Children.Add(deny);actions.Children.Add(allow);DockPanel.SetDock(actions,Dock.Bottom);layout.Children.Add(actions);
         var preview=new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8),AcceptsReturn=true};
         layout.Children.Add(preview);dialog.Content=CenterChrome.Card(layout);dialog.Loaded+=(_,_)=>deny.Focus();
-        if(dialog.ShowDialog()!=true||server==null||life.IsCancellationRequested)return null;
+        if(dialog.ShowDialog()!=true||server==null||life.IsCancellationRequested||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){return null;}
         return read?text:"OK";
     }).Task;
@@ -702,7 +702,7 @@ public sealed class LinkWindow:Window
                 var value=await reader.ReadToEndAsync(ctx.RequestAborted);
                 if(value.Length>8192 || action=="write" && value.Length==0 || action=="read" && value.Length!=0)return Results.BadRequest();
                 var response=await confirm(action,value);
-                return response==null?Results.StatusCode(403):Results.Text(response);
+                return response==null||(reconnect!=null&&!TrustedValid())?Results.StatusCode(403):Results.Text(response);
             }finally{Interlocked.Exchange(ref busy,0);}
         });
         if(mode=="dashboard" && snapshot!=null)app.MapGet("/status",()=>Results.Text(snapshot()));

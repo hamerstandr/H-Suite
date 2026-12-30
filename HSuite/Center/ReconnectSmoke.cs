@@ -35,7 +35,7 @@ internal static class ReconnectSmoke
         string late=issued.Issue(now)!;Check(!issued.Consume(late,now.AddSeconds(60)),"challenge expiry");
         var flood=new ReconnectChallenge();for(int i=0;i<64;i++)Check(flood.Issue(now)!=null,"bounded challenge");
         Check(flood.Issue(now)==null,"rate bound");Check(flood.Issue(now.AddSeconds(60))!=null,"rate recovery");
-        var grant=new ReconnectGrant(new string('A',64),host.ToString(),"synthetic-adapter",true,true,Guid.NewGuid().ToString("N"));
+        var grant=new ReconnectGrant(new string('A',64),host.ToString(),"synthetic-adapter",true,true,false,Guid.NewGuid().ToString("N"));
         Check(grant!=grant with {Generation=Guid.NewGuid().ToString("N")},"revoked and re-enrolled generation differs");
     }
 }
