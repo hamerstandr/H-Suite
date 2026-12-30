@@ -1,10 +1,10 @@
 name: H Suite developer packages and source prerelease
 on:
   push:
-    tags: ['v1.2.11']
+    tags: ['v1.2.11', 'v1.2.12']
 permissions: {}
 concurrency:
-  group: hsuite-publication-v1.2.11
+  group: hsuite-publication-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +32,7 @@ jobs:
           if-no-files-found: error
 
   packages:
+    if: github.ref_name == 'v1.2.11'
     needs: verify
     runs-on: windows-latest
     permissions:
@@ -72,10 +73,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = 'refs/tags/v1.2.11'
-          test -s docs/releases/v1.2.11.md
-          if gh release view v1.2.11 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          case "$GITHUB_REF_NAME" in v1.2.11|v1.2.12) ;; *) exit 1 ;; esac
+          test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; leaving unchanged."
           else
-            gh release create v1.2.11 --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "H Suite 1.2.11 (source prerelease)" --notes-file docs/releases/v1.2.11.md
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "H Suite ${GITHUB_REF_NAME#v} (source prerelease)" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
           fi

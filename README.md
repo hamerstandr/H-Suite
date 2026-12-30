@@ -6,11 +6,11 @@
 
 ## دانلود و نصب
 
-**نسخهٔ ۱.۲.۱۱، پیش‌انتشار سورس برای ویندوز ۱۰/۱۱ x64** است (توضیحات: [v1.2.11](docs/releases/v1.2.11.md)). نصب‌کنندهٔ عمومی با امضای مورد اعتماد هنوز منتشر نشده است. بستهٔ محلی QA و خروجی‌های CI آزمایشی‌اند و جایگزین انتشار عمومی نیستند.
+**نسخهٔ ۱.۲.۱۲، پیش‌انتشار سورس برای ویندوز ۱۰/۱۱ x64** است (توضیحات: [v1.2.12](docs/releases/v1.2.12.md)). نصب‌کنندهٔ عمومی با امضای مورد اعتماد هنوز منتشر نشده است. بستهٔ محلی QA و خروجی‌های CI آزمایشی‌اند و جایگزین انتشار عمومی نیستند.
 
 ### دریافت نسخهٔ آزموده‌شده برای توسعه
 
-1. به [Releases](https://github.com/hamerstandr/H-Suite/releases) بروید و نسخهٔ `v1.2.11` را انتخاب کنید. از Assets، گزینهٔ Source code (zip) را بگیرید؛ یا از Git استفاده کنید.
+1. به [Releases](https://github.com/hamerstandr/H-Suite/releases) بروید و نسخهٔ `v1.2.12` را انتخاب کنید. از Assets، گزینهٔ Source code (zip) را بگیرید؛ یا از Git استفاده کنید.
 2. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) را از Microsoft نصب کنید. برای پایش شبکه در TrafficWatch، [Npcap رسمی](https://npcap.com/#download) لازم است؛ فقط با تأیید خودتان نصب کنید.
 3. فایل ZIP را استخراج کنید. در PowerShell داخل پوشه اجرا کنید:
 
@@ -20,7 +20,7 @@ dotnet build H-Suite.slnx -c Release
 dotnet run --project HSuite/Center -c Release
 ```
 
-برای ساخت از Git: `git clone --branch v1.2.11 https://github.com/hamerstandr/H-Suite.git` و سپس همان مراحل. در اجرای سورس، برنامه‌های جانبی را می‌توانید جداگانه از پروژهٔ خود اجرا کنید.
+برای ساخت از Git: `git clone --branch v1.2.12 https://github.com/hamerstandr/H-Suite.git` و سپس همان مراحل. در اجرای سورس، برنامه‌های جانبی را می‌توانید جداگانه از پروژهٔ خود اجرا کنید.
 
 ### نصب نسخهٔ عمومی، هنگامی که فایل نصب امضاشده منتشر شد
 
