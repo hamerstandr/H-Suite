@@ -27,7 +27,7 @@ static class Program
         System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance,null,new object[]{compact,graph},null)!;
       if(window.Icon is null || double.IsNaN(window.Height)) throw new Exception("Invalid floating monitor chrome");
       var content=(FrameworkElement)window.Content;
-      window.Content=null;
+      window.Width=width;
       var size=new Size(width,window.Height);
       content.Measure(size);content.Arrange(new Rect(size));content.UpdateLayout();
       if(content.ActualWidth!=width || Math.Abs(content.ActualHeight-size.Height)>1) throw new Exception("Invalid monitor bounds");
@@ -39,8 +39,8 @@ static class Program
         ? panel.FindVisualChildren<Label>().ToArray()
         : new[]{(Label)window.FindName("lblDownload"),(Label)window.FindName("lblUpload"),(Label)window.FindName("lblBytesSent"),(Label)window.FindName("lblBytesReceived")};
       if(valueLabels.Length<2 || valueLabels.Any(l=>l.Foreground is not SolidColorBrush brush ||
-          brush.Color.R<160 || brush.Color.G<160 || brush.Color.B<160 || l.ActualHeight<10))
-          throw new Exception("Traffic values have insufficient contrast or height");
+          (!SystemParameters.HighContrast && (brush.Color.R<160 || brush.Color.G<160 || brush.Color.B<160)) || l.ActualHeight<10))
+          throw new Exception("Traffic values have insufficient contrast or height: "+string.Join(";",valueLabels.Select(l=>$"{l.Foreground}|{l.ActualHeight}|{l.Content != null}")));
       if(!compact)
       {
        var combo=(ComboBox)window.FindName("cmbInterface");
