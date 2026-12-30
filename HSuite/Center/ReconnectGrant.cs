@@ -46,12 +46,19 @@ internal sealed record ReconnectGrant(string Device, string Ip, string Network, 
         return (System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(a)&mask)==(System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(b)&mask);
     }
     public bool Active()=>Equals(Load()) && IPAddress.TryParse(Ip,out var ip) && NetworkAt(ip)==Network;
+    internal static CngKeyCreationParameters KeyParameters(){
+        var parameters=new CngKeyCreationParameters{Provider=CngProvider.MicrosoftSoftwareKeyStorageProvider,
+            ExportPolicy=CngExportPolicies.None,KeyUsage=CngKeyUsages.Signing};
+        parameters.Parameters.Add(new CngProperty("Length",BitConverter.GetBytes(2048),CngPropertyOptions.None));
+        return parameters;
+    }
     public static X509Certificate2 Certificate(IPAddress ip){
         const string name="H Suite reconnect TLS v1";
         using var key=CngKey.Exists(name,CngProvider.MicrosoftSoftwareKeyStorageProvider)
             ? CngKey.Open(name,CngProvider.MicrosoftSoftwareKeyStorageProvider)
-            : CngKey.Create(CngAlgorithm.Rsa,name,new CngKeyCreationParameters{Provider=CngProvider.MicrosoftSoftwareKeyStorageProvider,ExportPolicy=CngExportPolicies.None,KeyUsage=CngKeyUsages.Signing});
+            : CngKey.Create(CngAlgorithm.Rsa,name,KeyParameters());
         using var rsa=new RSACng(key);
+        if(key.ExportPolicy!=CngExportPolicies.None||rsa.KeySize<2048)throw new CryptographicException("Invalid persistent key policy");
         return LinkWindow.CreateCertificate(ip,rsa);
     }
     public static string KeyPin(X509Certificate2 cert){

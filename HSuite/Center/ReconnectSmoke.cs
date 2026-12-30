@@ -50,9 +50,11 @@ internal static class ReconnectSmoke
     // This checks the actual Kestrel HTTPS stack after the CNG wrappers are disposed.
     static async Task RunCngTls(){
         X509Certificate2 cert;
-        using(var cng=CngKey.Create(CngAlgorithm.Rsa,null,new CngKeyCreationParameters{
-            Provider=CngProvider.MicrosoftSoftwareKeyStorageProvider,ExportPolicy=CngExportPolicies.None,KeyUsage=CngKeyUsages.Signing}))
-        using(var rsa=new RSACng(cng)){cert=LinkWindow.CreateCertificate(IPAddress.Loopback,rsa);}
+        using(var cng=CngKey.Create(CngAlgorithm.Rsa,null,ReconnectGrant.KeyParameters()))
+        using(var rsa=new RSACng(cng)){
+            if(cng.ExportPolicy!=CngExportPolicies.None||rsa.KeySize<2048)throw new InvalidOperationException("Nonexportable RSA-2048 policy missing");
+            cert=LinkWindow.CreateCertificate(IPAddress.Loopback,rsa);
+        }
         using(cert){
             if(!cert.HasPrivateKey)throw new InvalidOperationException("CNG certificate missing private key");
             var pin=ReconnectGrant.KeyPin(cert);
