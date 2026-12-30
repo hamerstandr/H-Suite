@@ -28,6 +28,29 @@ namespace DownloadManagerH
         //private DownloadManager? _downloadManager;
         protected override void OnStartup(StartupEventArgs e)
         {
+            if (e.Args is ["--test-layout"])
+            {
+                // Exercise the published WPF entry point without connecting to a user's queue or shell.
+
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                appName = "HSuite-LayoutQA-" + Guid.NewGuid().ToString("N");
+                Settings.MonitorClipboard = Settings.BrowserBridgeEnabled = false;
+                H.UI.Glass.Install();
+                base.OnStartup(e);
+                InitializeThemeManager();
+                var probe = new Windows.MainWindow(isolated: true)
+                {
+                    ShowInTaskbar = false, Opacity = 0, Width = 760, Height = 480
+                };
+                probe.Show();
+                probe.UpdateLayout();
+                bool valid = probe.Icon != null && probe.TaskbarItemInfo?.ThumbButtonInfos.Count == 3
+                    && probe.EmptyQueue.IsVisible && probe.btnAdd.ActualHeight >= 32;
+                probe.Close();
+                Shutdown(valid ? 0 : 1);
+                return;
+            }
+            StartupUri = new Uri("Windows/MainWindow.xaml", UriKind.Relative);
             Settings.Load(); H.UI.Glass.Install();
             base.OnStartup(e);
             

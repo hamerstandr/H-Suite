@@ -262,24 +262,17 @@ namespace DownloadManager.Controls
         {
             if (PercentageText == null) return;
 
-            // اگر درصد کم است، متن را تیره کن
-            if (percentage < 30)
+            // Keep the percentage legible when the bar crosses the label.
+            PercentageText.FlowDirection = FlowDirection.LeftToRight;
+            PercentageText.Background = SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White;
+            PercentageText.Foreground = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Brushes.Black;
+            PercentageText.Effect = null;
+            if (!SystemParameters.HighContrast && ReadLocalValue(TextColorProperty) != DependencyProperty.UnsetValue)
             {
-                PercentageText.Foreground = new SolidColorBrush(Colors.Black);
-                PercentageText.Effect = new DropShadowEffect
-                {
-                    Color = Colors.White,
-                    BlurRadius = 2,
-                    ShadowDepth = 1,
-                    Opacity = 0.7
-                };
-            }
-            else
-            {
+                PercentageText.Background = Brushes.Transparent;
                 PercentageText.Foreground = TextColor;
                 PercentageText.Effect = TextEffect;
             }
-
             PercentageText.FontSize = TextFontSize;
         }
 

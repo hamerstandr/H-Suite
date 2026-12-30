@@ -20,6 +20,9 @@ activeLarge.IsLengthUnknown=true;
 if(QueuePresentation.Taskbar(states,activeLarge).State!=System.Windows.Shell.TaskbarItemProgressState.Indeterminate || QueuePresentation.Taskbar(new[]{completedView},completedView).State!=System.Windows.Shell.TaskbarItemProgressState.None)throw new Exception("unknown/completed taskbar states failed");
 Console.WriteLine("PASS queue search/status filtering, taskbar aggregate progress, unknown/paused/completed states and selection safety");
 if(ClipboardMonitor.FilterClipboardText("http://127.0.0.1:24682/")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/article")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/archive.zip?token=abc")!="" || ClipboardMonitor.FilterClipboardText("https://example.com/archive.zip")!="https://example.com/archive.zip" || ClipboardMonitor.FilterClipboardText("https://example.com/a.zip\nhttps://example.com/b.pdf").Split(Environment.NewLine).Length!=2) throw new Exception("clipboard navigation filter failed");
+foreach(var rejected in new[]{"https://example.com/a.zip#private","https://example.internal/a.zip","https://example.com/a%2fb.zip","https://example.com/a.zip\nnot a link","https://user@example.com/a.zip"})
+    if(ClipboardMonitor.FilterClipboardText(rejected)!="")throw new Exception("Clipboard rejected sample");
+if(ClipboardMonitor.FilterClipboardText("HTTPS://EXAMPLE.COM/file.ZIP\nhttps://example.com/file.ZIP")!="https://example.com/file.ZIP")throw new Exception("Clipboard canonical duplicate");
 Console.WriteLine("PASS opt-in clipboard recognized public file links only; navigation and token URLs ignored");
 string sampleExt="abcdefghijklmnopabcdefghijklmnop";
 if(!NativeBrowserRegistration.ValidId("chrome",sampleExt)||NativeBrowserRegistration.ValidId("edge","*")||NativeBrowserRegistration.ValidId("firefox","wrong@id"))throw new Exception("registration ID validation failed");

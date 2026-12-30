@@ -15,7 +15,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System;
-using System.Text.RegularExpressions;
+
 using System.Collections.Generic;
 
 namespace DownloadManagerH.Windows
@@ -26,7 +26,7 @@ namespace DownloadManagerH.Windows
     public partial class MainWindow : Window, INotifyPropertyChanged
     {
         //public DownloadManager Getmanager() { return (DownloadManager)DataContext; }
-        internal readonly Models.DownloadManager manager = new();
+        internal readonly Models.DownloadManager manager;
         private CompanionStatus.Publisher? statusPublisher;
         private readonly ObservableCollection<DownloadItem> downloadList;
         private NativeMessagingHost? nativeMessagingHost;
@@ -52,8 +52,11 @@ namespace DownloadManagerH.Windows
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
 
-        public MainWindow()
+        public MainWindow() : this(false) { }
+
+        internal MainWindow(bool isolated)
         {
+            manager = isolated ? new(Models.Logging.LoggerFactory.CreateMemoryLogger()) : new();
             InitializeComponent();
             H.UI.Glass.Attach(this,false);
             Title = "H Suite  ·  " + Title;
@@ -62,42 +65,45 @@ namespace DownloadManagerH.Windows
             downloadList = new ObservableCollection<DownloadItem>(manager.Downloads);
             dgDownloads.ItemsSource = downloadList;
             CollectionViewSource.GetDefaultView(downloadList).Filter = MatchesQueueView;
-            var lifetime = new System.Threading.CancellationTokenSource();
-            Closed += (_, _) => lifetime.Cancel();
-            _ = H.Core.Bus.Listen(false, command =>
+            if (!isolated)
             {
-                bool accepted = false;
-                foreach (var item in downloadList.ToArray())
+                var lifetime = new System.Threading.CancellationTokenSource();
+                Closed += (_, _) => lifetime.Cancel();
+                _ = H.Core.Bus.Listen(false, command =>
                 {
-                    if (command == H.Core.ActionCode.PauseQueue && item.Status == DownloadStatus.Downloading && item.CanResume)
+                    bool accepted = false;
+                    foreach (var item in downloadList.ToArray())
                     {
-                        manager.PauseDownload(item);
-                        accepted = true;
+                        if (command == H.Core.ActionCode.PauseQueue && item.Status == DownloadStatus.Downloading && item.CanResume)
+                        {
+                            manager.PauseDownload(item);
+                            accepted = true;
+                        }
+                        else if (command == H.Core.ActionCode.ResumeQueue && item.Status == DownloadStatus.Paused && item.CanResume)
+                        {
+                            _ = ResumeFromSuiteAsync(item);
+                            accepted = true;
+                        }
                     }
-                    else if (command == H.Core.ActionCode.ResumeQueue && item.Status == DownloadStatus.Paused && item.CanResume)
-                    {
-                        _ = ResumeFromSuiteAsync(item);
-                        accepted = true;
-                    }
-                }
-                return accepted;
-            }, lifetime.Token);
-            statusPublisher = new CompanionStatus.Publisher("download-manager", () => downloadList.Count);
-            // A same-user named pipe returns a bounded snapshot of managed completed
-            // rows only. The Center asks for it after explicit desktop opt-in.
-            var completedBridge = new H.Core.ManagedDownloadPipe(async cancel =>
-                await Dispatcher.InvokeAsync(() => downloadList
-                    .Where(item => item.Status == DownloadStatus.Completed && item.TotalBytes > 0 &&
-                        item.TotalBytes == item.DownloadedBytes &&
-                        H.Core.ManagedDownloadPipe.ValidName(item.FileName) &&
-                        !string.IsNullOrWhiteSpace(item.SavePath) && Path.IsPathFullyQualified(item.SavePath))
-                    .Select(item => new H.Core.ManagedDownloadEntry(item.FileName,item.TotalBytes,Path.Combine(item.SavePath,item.FileName)))
-                    .Take(H.Core.ManagedDownloadPipe.MaxEntries).ToArray(),
-                    System.Windows.Threading.DispatcherPriority.Background,cancel).Task);
-            Closed += (_,_) => completedBridge.Dispose();
-            var downloadCenterBridge=new H.Core.DownloadCenterPipe(async(q,ct)=>
-                await Dispatcher.InvokeAsync(()=>HandleCenterDownload(q,ct),System.Windows.Threading.DispatcherPriority.Background,ct).Task);
-            Closed += (_,_)=>downloadCenterBridge.Dispose();
+                    return accepted;
+                }, lifetime.Token);
+                statusPublisher = new CompanionStatus.Publisher("download-manager", () => downloadList.Count);
+                // A same-user named pipe returns a bounded snapshot of managed completed
+                // rows only. The Center asks for it after explicit desktop opt-in.
+                var completedBridge = new H.Core.ManagedDownloadPipe(async cancel =>
+                    await Dispatcher.InvokeAsync(() => downloadList
+                        .Where(item => item.Status == DownloadStatus.Completed && item.TotalBytes > 0 &&
+                            item.TotalBytes == item.DownloadedBytes &&
+                            H.Core.ManagedDownloadPipe.ValidName(item.FileName) &&
+                            !string.IsNullOrWhiteSpace(item.SavePath) && Path.IsPathFullyQualified(item.SavePath))
+                        .Select(item => new H.Core.ManagedDownloadEntry(item.FileName,item.TotalBytes,Path.Combine(item.SavePath,item.FileName)))
+                        .Take(H.Core.ManagedDownloadPipe.MaxEntries).ToArray(),
+                        System.Windows.Threading.DispatcherPriority.Background,cancel).Task);
+                Closed += (_,_) => completedBridge.Dispose();
+                var downloadCenterBridge=new H.Core.DownloadCenterPipe(async(q,ct)=>
+                    await Dispatcher.InvokeAsync(()=>HandleCenterDownload(q,ct),System.Windows.Threading.DispatcherPriority.Background,ct).Task);
+                Closed += (_,_)=>downloadCenterBridge.Dispose();
+            }
 
             // اضافه کردن event handlers
             manager.DownloadAdded += Manager_DownloadAdded;
@@ -113,7 +119,7 @@ namespace DownloadManagerH.Windows
             RefreshList();
             RefreshGroupMenuItems(); // عملی و داینامیک
             this.DataContext = this;
-            this.Closing += MainWindow_Closing;
+            if (!isolated) this.Closing += MainWindow_Closing;
             // Taskbar thumbnails never act on an unselected or ineligible transfer.
             var taskbarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
             taskbarTimer.Tick += (_, _) => { RefreshTaskbar(); RefreshQueueIfNeeded(); };
@@ -831,7 +837,10 @@ namespace DownloadManagerH.Windows
         {
             Dispatcher.Invoke(() =>
             {
-                var urls = ParseLinksFromBody(text);
+                var known = manager.Downloads.Select(item => item.Url).ToHashSet(StringComparer.Ordinal);
+                var urls = text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(url => !known.Contains(url)).ToList();
+                if (urls.Count == 0) return;
                 
                 if (urls.Count == 1)
                 {
@@ -922,8 +931,7 @@ namespace DownloadManagerH.Windows
             
             
             // افزودن به لیست اصلی
-            manager.AddDownload(item);
-            downloadList.Add(item);
+            manager.AddDownload(item); // Manager_DownloadAdded updates downloadList.
             manager.SaveDownloads();
             OnPropertyChanged(nameof(DownloadCount));
             OnPropertyChanged(nameof(AverageSpeed));
@@ -945,62 +953,6 @@ namespace DownloadManagerH.Windows
             if (group.Downloads.All(d => d.Url != item.Url))
                 group.Downloads.Add(item);
             File.WriteAllText(groupsFile, System.Text.Json.JsonSerializer.Serialize(groups));
-        }
-
-        // استخراج لینک‌ها از متن (لینک تکی، آرایه، متن چند خطی، HTML، JSON)
-        private System.Collections.Generic.List<string> ParseLinksFromBody(string body)
-        {
-            var links = new System.Collections.Generic.List<string>();
-            try
-            {
-                // اگر JSON array
-                if (body.TrimStart().StartsWith("["))
-                {
-                    var arr = System.Text.Json.JsonSerializer.Deserialize<string[]>(body);
-                    if (arr != null) links.AddRange(arr);
-                }
-                // اگر JSON object با فیلد links
-                else if (body.TrimStart().StartsWith("{"))
-                {
-                    var doc = System.Text.Json.JsonDocument.Parse(body);
-                    if (doc.RootElement.TryGetProperty("links", out var linksProp) && linksProp.ValueKind == System.Text.Json.JsonValueKind.Array)
-                    {
-                        foreach (var l in linksProp.EnumerateArray())
-                            if (l.ValueKind == System.Text.Json.JsonValueKind.String)
-                                links.Add(l.GetString());
-                    }
-                    else if (doc.RootElement.TryGetProperty("url", out var urlProp) && urlProp.ValueKind == System.Text.Json.JsonValueKind.String)
-                    {
-                        links.Add(urlProp.GetString());
-                    }
-                }
-                // اگر HTML
-                else if (body.Contains("<a ") || body.Contains("<A "))
-                {
-                    var matches = Regex.Matches(body, "href=[\"']([^\"'>]+)", RegexOptions.IgnoreCase);
-                    foreach (Match m in matches)
-                    {
-                        var url = m.Groups[1].Value;
-                        if (url.StartsWith("http://") || url.StartsWith("https://"))
-                            links.Add(url);
-                    }
-                }
-                // اگر متن چند خطی
-                else if (body.Contains("\n") || body.Contains("\r"))
-                {
-                    var lines = body.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (var line in lines)
-                        if (line.StartsWith("http://") || line.StartsWith("https://"))
-                            links.Add(line.Trim());
-                }
-                // اگر فقط یک لینک تکی
-                else if (body.StartsWith("http://") || body.StartsWith("https://"))
-                {
-                    links.Add(body.Trim());
-                }
-            }
-            catch { }
-            return links.Distinct().ToList();
         }
 
         public void EnableClipboardMonitor(bool enable)

@@ -13,7 +13,7 @@ namespace DownloadManagerH.Windows.Dialog
         public BulkAddDialog(System.Collections.Generic.IEnumerable<string> urls, System.Collections.Generic.IEnumerable<string> groups, string defaultPath)
         {
             InitializeComponent();
-            Links = new ObservableCollection<BulkLinkItem>(urls.Select(u => new BulkLinkItem { Url = u, FileType = System.IO.Path.GetExtension(u), IsSelected = true }));
+            Links = new ObservableCollection<BulkLinkItem>(urls.Select(u => new BulkLinkItem { Url = u, FileType = System.IO.Path.GetExtension(Uri.TryCreate(u, UriKind.Absolute, out var uri) ? uri.AbsolutePath : u), IsSelected = true }));
             dgLinks.ItemsSource = Links;
             cmbGroup.ItemsSource = groups;
             cmbGroup.SelectedIndex = 0;

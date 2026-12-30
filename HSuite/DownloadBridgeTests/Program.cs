@@ -26,9 +26,14 @@ static class Program {
   Settings.AddDownloadsDirectly=true;
   var logger=LoggerFactory.CreateMemoryLogger();
   using var manager=new DownloadManagerH.Models.DownloadManager(logger);
-  using var server=new PluginApiServer(manager,logger,24680,"127.0.0.1");
+  // Avoid the installed bridge's port. Bind only to the loopback interface.
+  using var probe=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);
+  probe.Start();
+  var port=((IPEndPoint)probe.LocalEndpoint).Port;
+  probe.Stop();
+  using var server=new PluginApiServer(manager,logger,port,"127.0.0.1");
   await server.Start();
-  using var client=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false}){BaseAddress=new Uri("http://127.0.0.1:24680/"),Timeout=TimeSpan.FromSeconds(15)};
+  using var client=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false}){BaseAddress=new Uri($"http://127.0.0.1:{port}/"),Timeout=TimeSpan.FromSeconds(15)};
   async Task Check(Task<HttpResponseMessage> task,HttpStatusCode expected){
     using var r=await task;if(r.StatusCode!=expected)throw new Exception("HTTP "+(int)r.StatusCode+" expected "+(int)expected);
   }

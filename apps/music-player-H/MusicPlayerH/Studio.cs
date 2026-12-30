@@ -21,15 +21,17 @@ public sealed class Studio : Window
         model=vm;
         Title="استودیوی صدا";
         Width=520; Height=420; MinWidth=390; MinHeight=330; ResizeMode=ResizeMode.CanResizeWithGrip; FlowDirection=model.UiFlowDirection; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        H.UI.Glass.Attach(this,true);
+        FontFamily=new FontFamily("Segoe UI, Tahoma");
+        H.UI.Glass.Attach(this,PlayerPalette.Dark);
         var panel=new StackPanel{Margin=new Thickness(16)};
-        Content=new ScrollViewer{Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        panel.SetResourceReference(TextBlock.ForegroundProperty, "UiText");
+        Content=new ScrollViewer{Content=new Border{Child=panel,Background=(Brush)FindResource("UiPanel"),CornerRadius=new CornerRadius(14),Margin=new Thickness(8)}, VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var heading = new DockPanel { LastChildFill=true, Margin=new Thickness(0,0,0,8) };
         var icon = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/player.png")), Width=38, Height=38, Margin=new Thickness(0,0,10,0) };
         DockPanel.SetDock(icon,Dock.Left); heading.Children.Add(icon);
-        heading.Children.Add(new TextBlock{Text=Title,FontSize=21,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
+        heading.Children.Add(new TextBlock{Text=Title,FontSize=21,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
         panel.Children.Add(heading);
-        void Label(string s)=>panel.Children.Add(new TextBlock{Text=s,Foreground=Brushes.White,Margin=new Thickness(0,12,0,10),FontSize=16,TextWrapping=TextWrapping.Wrap});
+        void Label(string s)=>panel.Children.Add(new TextBlock{Text=s,Margin=new Thickness(0,12,0,10),FontSize=16,TextWrapping=TextWrapping.Wrap});
         Label("تنظیم فرکانس‌های صدا (±۱۲ دسی‌بل)");
         var bands=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,FlowDirection=FlowDirection.LeftToRight};
         panel.Children.Add(bands);
@@ -37,11 +39,11 @@ public sealed class Studio : Window
         for(uint i=0;i<10;i++){
             uint band=i;
             var col=new StackPanel{Width=46};
-            var slider=new Slider{Orientation=Orientation.Vertical,Minimum=-12,Maximum=12,Height=118,Width=28,Value=model.EqualizerBands[band],Style=null,VerticalAlignment=VerticalAlignment.Center};
+            var slider=new Slider{Orientation=Orientation.Vertical,Minimum=-12,Maximum=12,Height=118,Width=34,Value=model.EqualizerBands[band],Style=null,VerticalAlignment=VerticalAlignment.Center};
             System.Windows.Automation.AutomationProperties.SetName(slider,names[i]+" Hz");
             slider.ValueChanged+=(_,_)=>{model.EqualizerBands[band]=(float)slider.Value;model.ApplyEqualizer();}; bandControls.Add(slider);
             col.Children.Add(slider);
-            col.Children.Add(new TextBlock{Text=names[i],Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center});
+            col.Children.Add(new TextBlock{Text=names[i],HorizontalAlignment=HorizontalAlignment.Center});
             bands.Children.Add(col);
         }
         Label("برای پخش فهرست روی گوشی، در استودیو «کنترل و اشتراک رسانه» را باز کنید.");

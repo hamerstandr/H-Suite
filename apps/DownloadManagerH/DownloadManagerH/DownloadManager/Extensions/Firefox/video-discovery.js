@@ -23,6 +23,21 @@ function inspectVisibleMedia() {
  function count(selector){let n=0,seen=0;for(const el of document.querySelectorAll(selector)){if(++seen>1000)break;if(visible(el)&&++n===100)break;}return n;}
  // Only explicit, visible, same-origin download links. Never read video/audio
  // src/currentSrc or source elements; no HLS, DASH, blob, signed or CDN URLs.
+ // Telewebion publishes ordinary download anchors in the open quality menu.
+ // Only return the episode's official routes. Never copy tracking or CDN parameters.
+ if(page.origin==='https://telewebion.ir' && /^\/episode\/0x[a-f0-9]+$/i.test(page.pathname)){
+  const episode=page.pathname.split('/')[2],offers=[];
+  let examined=0;
+  for(const a of document.querySelectorAll('a[href^="https://dl.telewebion.ir/"]')){
+   if(++examined>100 || offers.length>=8)break;
+   if(!visible(a))continue;
+   const u=new URL(a.href);
+   const m=/^\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/(0x[a-f0-9]+)\/(\d{3,4}p)\/$/i.exec(u.pathname);
+   if(m && m[1]===episode && u.origin==='https://dl.telewebion.ir' && !u.username && !u.password)
+    offers.push(u.origin+u.pathname);
+  }
+  return {supported:true,origin:page.origin,provider:'telewebion',offers};
+ }
  const links=[];let seen=0;
  for(const a of document.querySelectorAll('a[download][href]')){
   if(++seen>1000||links.length>=20)break;
@@ -58,6 +73,19 @@ function directVideoLinks(values,origin){
  }
  return [...allowed];
 }
+function officialOffers(values,tabUrl){
+ const result=new Map();
+ try{
+  const tab=new URL(tabUrl);
+  if(tab.origin!=='https://telewebion.ir'||!Array.isArray(values))return result;
+  for(const value of values.slice(0,8)){
+   const m=typeof value==='string' && /^https:\/\/dl\.telewebion\.ir\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/(0x[a-f0-9]+)\/(\d{3,4}p)\/$/i.exec(value);
+   if(m && tab.pathname==='/episode/'+m[1])result.set(m[2],value);
+  }
+ }catch{}
+ return result;
+}
+
 function classifyYouTubeUrl(value){
  try{
   const u=new URL(value);if(!['http:','https:'].includes(u.protocol))return false;
@@ -65,4 +93,4 @@ function classifyYouTubeUrl(value){
   return ['youtube.com','youtu.be','youtube-nocookie.com','googlevideo.com','ytimg.com','youtube.googleapis.com','youtubei.googleapis.com'].some(h=>host===h||host.endsWith('.'+h));
  }catch{return false;}
 }
-if(typeof module!=='undefined')module.exports={inspectVisibleMedia,directVideoLinks,classifyYouTubeUrl};
+if(typeof module!=='undefined')module.exports={officialOffers,inspectVisibleMedia,directVideoLinks,classifyYouTubeUrl};

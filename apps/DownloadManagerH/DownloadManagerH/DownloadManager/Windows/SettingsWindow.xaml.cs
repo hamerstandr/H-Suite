@@ -18,25 +18,9 @@ namespace DownloadManagerH.Windows
             txtParts.Value = Settings.ParallelParts;
             numMaxConcurrent.Value = Settings.MaxConcurrentDownloadsLimit;
             numConcurrentDownloads.Value = Settings.CountConctionDownloads;
-            StartupManager.SetStartup(Settings.EnableStartup);
+
             toggleStartup.IsChecked = Settings.EnableStartup;
             toggleClipboard.IsChecked = Settings.MonitorClipboard;
-            toggleClipboard.Checked += (s, e) =>
-            {
-                Settings.MonitorClipboard = true;
-                if (Application.Current.MainWindow is MainWindow mw)
-                {
-                    mw.EnableClipboardMonitor(true);
-                }
-            };
-            toggleClipboard.Unchecked += (s, e) =>
-            {
-                Settings.MonitorClipboard = false;
-                if (Application.Current.MainWindow is MainWindow mw)
-                {
-                    mw.EnableClipboardMonitor(false);
-                }
-            };
             txtDefaultPath.Text = Settings.DefaultDownloadPath;
             
             // بارگذاری رنگ تم
@@ -47,8 +31,8 @@ namespace DownloadManagerH.Windows
             }
             
             numSpeedLimit.Value = Settings.GlobalSpeedLimitKiB; toggleAddDirect.IsChecked = Settings.AddDownloadsDirectly;
-            toggleAddDirect.Checked += (s, e) => Settings.AddDownloadsDirectly = true;
-            toggleAddDirect.Unchecked += (s, e) => Settings.AddDownloadsDirectly = false;
+
+
             
             // بارگذاری تنظیمات زبان
             LoadLanguageSettings();
@@ -114,6 +98,9 @@ namespace DownloadManagerH.Windows
             Settings.MonitorClipboard = toggleClipboard.IsChecked == true;
             Settings.DefaultDownloadPath = txtDefaultPath.Text;
             Settings.ThemeColor = colorPickerTheme.GetHexColor();
+            Settings.AddDownloadsDirectly = toggleAddDirect.IsChecked == true;
+            Settings.Save();
+            MainWindow.Me?.EnableClipboardMonitor(Settings.MonitorClipboard);
             DialogResult = true;
             StartupManager.SetStartup(Settings.EnableStartup);
             Close();

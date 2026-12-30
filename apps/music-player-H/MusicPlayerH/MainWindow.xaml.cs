@@ -32,6 +32,14 @@ namespace MusicPlayerH
         internal MainWindow(bool layoutOnly, bool isolated = false)
         {
             InitializeComponent();
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.M && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+                {
+                    if (!e.IsRepeat) ToggleMini(this, e);
+                    e.Handled = true;
+                }
+            };
             ApplyResponsiveLayout(Width);
             SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
             if (layoutOnly) return;
@@ -47,7 +55,7 @@ namespace MusicPlayerH
             _viewModel.Playlist.CollectionChanged += playlistChange;
             Closed += (_, _) => { _viewModel.PropertyChanged -= change; _viewModel.Playlist.CollectionChanged -= playlistChange; };
             RefreshTaskbar();
-            H.UI.Glass.Attach(this,true);
+            H.UI.Glass.Attach(this,PlayerPalette.Dark);
             var life=new System.Threading.CancellationTokenSource();
             Closed+=(_,_)=>life.Cancel();
             if(!isolated){
@@ -102,9 +110,36 @@ namespace MusicPlayerH
             Closed += (_, _) => { _viewModel.Dispose(); life.Dispose(); };
         }
 
+        private Size? fullSize;
+        private WindowState previousState;
+
+        internal void ToggleMini(object sender, RoutedEventArgs e)
+        {
+            if (fullSize is Size original)
+            {
+                fullSize = null;
+                MinHeight = 480;
+                Width = original.Width;
+                Height = original.Height;
+                PlaylistCard.Visibility = Visibility.Visible;
+                WindowState = previousState;
+            }
+            else
+            {
+                previousState = WindowState;
+                WindowState = WindowState.Normal;
+                fullSize = new Size(Width, Height);
+                PlaylistCard.Visibility = Visibility.Collapsed;
+                MinHeight = 340;
+                Width = MinWidth;
+                Height = MinHeight;
+            }
+            ApplyResponsiveLayout(Width);
+        }
+
         internal void ApplyResponsiveLayout(double width)
         {
-            var narrow = width < 690;
+            var narrow = fullSize.HasValue || width < 690;
             var compact = width < 560;
             // Keep action labels readable at minimum width; WrapPanel handles wrapping.
             StudioCaption.Visibility = AddFilesCaption.Visibility = AddFolderCaption.Visibility = ClearCaption.Visibility = Visibility.Visible;
@@ -112,8 +147,8 @@ namespace MusicPlayerH
             PlaylistCard.Padding = compact ? new Thickness(7) : new Thickness(12);
             NowColumn.Width = new GridLength(narrow ? 1 : 2, GridUnitType.Star);
             ListColumn.Width = narrow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
-            NowRow.Height = narrow ? new GridLength(compact ? 80 : 112) : new GridLength(1, GridUnitType.Star);
-            ListRow.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            NowRow.Height = fullSize.HasValue ? new GridLength(1, GridUnitType.Star) : narrow ? new GridLength(compact ? 90 : 112) : new GridLength(1, GridUnitType.Star);
+            ListRow.Height = narrow && !fullSize.HasValue ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             System.Windows.Controls.Grid.SetRow(PlaylistCard, narrow ? 1 : 0);
             System.Windows.Controls.Grid.SetColumn(PlaylistCard, narrow ? 0 : 1);
             NowPlayingCard.Margin = narrow ? new Thickness(0,0,0,6) : new Thickness(0,0,7,0);

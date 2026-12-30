@@ -2,6 +2,19 @@
 <LinearGradientBrush x:Key="DmGlassCanvas" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#AEE7E6" Offset="0"/><GradientStop Color="#EAF5FF" Offset=".55"/><GradientStop Color="#D3CBF6" Offset="1"/></LinearGradientBrush>
 <LinearGradientBrush x:Key="DmGlassPanel" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#EEFFFFFF" Offset="0"/><GradientStop Color="#BCF4FBFF" Offset="1"/></LinearGradientBrush>
 <SolidColorBrush x:Key="DmGlassRim" Color="#B8FFFFFF"/><SolidColorBrush x:Key="DmText" Color="#163849"/><SolidColorBrush x:Key="DmMuted" Color="#456577"/><SolidColorBrush x:Key="DmPrimary" Color="#115F6D"/><SolidColorBrush x:Key="DmSuccess" Color="#1C765C"/><SolidColorBrush x:Key="DmDanger" Color="#A82F49"/>
+<BitmapImage x:Key="DmBadge" UriSource="pack://application:,,,/DownloadManagerH;component/Assets/downloads.png"/>
+<BitmapImage x:Key="DmBrand" UriSource="pack://application:,,,/DownloadManagerH;component/Assets/downloads.ico"/>
+<DrawingImage x:Key="DmVideoIcon">
+ <DrawingImage.Drawing>
+  <DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M5,4 H19 Q22,4 22,7 V17 Q22,20 19,20 H5 Q2,20 2,17 V7 Q2,4 5,4 Z">
+    <GeometryDrawing.Pen><Pen Brush="#115F6D" Thickness="1.8"/></GeometryDrawing.Pen>
+   </GeometryDrawing>
+   <GeometryDrawing Brush="#115F6D" Geometry="M10,8 L16,12 10,16 Z"/>
+  </DrawingGroup>
+ </DrawingImage.Drawing>
+</DrawingImage>
 <DrawingImage x:Key="DmAddIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M12,5 V19 M5,12 H19"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmDownloadIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M12,4 V15 M7,10 L12,15 L17,10 M5,17 V20 H19 V17"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmRemoveIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M6,7 H18 M10,7 V5 H14 V7 M8,8 L9,20 H15 L16,8 M11,11 V17 M13,11 V17"><GeometryDrawing.Pen><Pen Brush="#9B2945" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
@@ -31,7 +44,7 @@
  <Setter Property="Foreground" Value="#FFFFFF"/>
  <Setter Property="BorderBrush" Value="#0B4654"/>
  <Setter Property="BorderThickness" Value="1"/>
- <Setter Property="FontFamily" Value="Segoe UI"/>
+ <Setter Property="FontFamily" Value="Segoe UI, Tahoma"/>
  <Setter Property="FontWeight" Value="SemiBold"/>
  <Setter Property="FontSize" Value="14"/>
  <Setter Property="Padding" Value="12,7"/>
@@ -69,10 +82,10 @@
  <Setter Property="Background" Value="#96354A"/><Setter Property="BorderBrush" Value="#742538"/>
 </Style>
 <Style x:Key="DmIconButton" TargetType="Button" BasedOn="{StaticResource DmSecondaryButton}">
- <Setter Property="Padding" Value="4"/><Setter Property="MinHeight" Value="28"/>
+ <Setter Property="Padding" Value="4"/><Setter Property="MinHeight" Value="32"/>
 </Style>
 <Style x:Key="DmStateButton" TargetType="Button" BasedOn="{StaticResource DmActionButton}">
- <Setter Property="Background" Value="#17634E"/><Setter Property="Padding" Value="4"/><Setter Property="MinHeight" Value="30"/><Setter Property="ToolTip" Value="شروع دانلود"/>
+ <Setter Property="Background" Value="#17634E"/><Setter Property="Padding" Value="4"/><Setter Property="MinHeight" Value="32"/><Setter Property="ToolTip" Value="شروع دانلود"/>
  <Style.Triggers>
   <DataTrigger Binding="{Binding Status}" Value="Downloading"><Setter Property="Background" Value="#89501D"/><Setter Property="ToolTip" Value="توقف دانلود"/></DataTrigger>
   <DataTrigger Binding="{Binding Status}" Value="Paused"><Setter Property="Background" Value="#17634E"/><Setter Property="ToolTip" Value="ادامه دانلود"/></DataTrigger>
@@ -97,7 +110,7 @@
  <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#0D4F5C"/></Trigger>
  <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"/></DataTrigger></Style.Triggers>
 </Style>
-<DataTemplate x:Key="DmTextActionContent"><StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0"><Rectangle.OpacityMask><ImageBrush ImageSource="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/></StackPanel></DataTemplate>
+<DataTemplate x:Key="DmTextActionContent"><StackPanel Orientation="Horizontal"><Rectangle FlowDirection="LeftToRight" Width="20" Height="20" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0"><Rectangle.OpacityMask><ImageBrush ImageSource="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/></StackPanel></DataTemplate>
 <Style x:Key="DmTextActionButton" TargetType="Button" BasedOn="{StaticResource DmActionButton}"><Setter Property="ContentTemplate" Value="{StaticResource DmTextActionContent}"/></Style>
 <Style x:Key="DmTextSecondaryButton" TargetType="Button" BasedOn="{StaticResource DmSecondaryButton}"><Setter Property="ContentTemplate" Value="{StaticResource DmTextActionContent}"/></Style>
 <Style x:Key="DmTextDangerButton" TargetType="Button" BasedOn="{StaticResource DmDangerButton}"><Setter Property="ContentTemplate" Value="{StaticResource DmTextActionContent}"/></Style>

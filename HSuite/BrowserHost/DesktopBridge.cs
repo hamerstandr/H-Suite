@@ -25,7 +25,7 @@ public sealed class DesktopBridge : IDisposable
     {
         using var request=new HttpRequestMessage(method=="status"?HttpMethod.Get:HttpMethod.Post,method=="status"?"status/":"add/");
         request.Headers.Add("X-DMH-Api-Token",token);
-        if(method=="review")request.Content=JsonContent.Create(new { links=urls.Select(url=>new { url }),type="review",extensionVersion="3.3.0" });
+        if(method=="review")request.Content=JsonContent.Create(new { links=urls.Select(url=>new { url }),type="review",extensionVersion="3.4.0" });
         using var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
         if(!response.IsSuccessStatusCode) return null;
         if(response.Content.Headers.ContentLength>1024*1024)return null;

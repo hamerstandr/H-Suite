@@ -9,11 +9,11 @@ namespace MusicPlayerH;
 // Native WPF taskbar controls share the existing playback commands.
 internal static class PlayerChrome
 {
-    private static readonly ImageSource Previous = Glyph("M2,4 H5 V20 H2 Z M9,12 L21,4 V20 Z");
-    private static readonly ImageSource Play = Glyph("M5,3 L21,12 L5,21 Z");
-    private static readonly ImageSource Pause = Glyph("M4,3 H10 V21 H4 Z M14,3 H20 V21 H14 Z");
-    private static readonly ImageSource Stop = Glyph("M5,5 H19 V19 H5 Z");
-    private static readonly ImageSource Next = Glyph("M3,4 L15,12 L3,20 Z M19,4 H22 V20 H19 Z");
+    private static readonly ImageSource Previous = Glyph("M2,3 H5 V21 H2 Z M8,12 L21,3 V21 Z");
+    private static readonly ImageSource Play = Glyph("M4,2 L21,12 L4,22 Z");
+    private static readonly ImageSource Pause = Glyph("M4,2 H10 V22 H4 Z M14,2 H20 V22 H14 Z");
+    private static readonly ImageSource Stop = Glyph("M4,4 H20 V20 H4 Z");
+    private static readonly ImageSource Next = Glyph("M2,3 L15,12 L2,21 Z M18,3 H21 V21 H18 Z");
 
     private static ImageSource Glyph(string path)
     {

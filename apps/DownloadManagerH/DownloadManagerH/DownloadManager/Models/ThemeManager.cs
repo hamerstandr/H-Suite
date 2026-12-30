@@ -185,6 +185,13 @@ public class ThemeManager
                 
                 // اضافه کردن منابع تم جدید
                 app.Resources.MergedDictionaries.Add(resources);
+                if (SystemParameters.HighContrast)
+                {
+                    foreach (var key in new[] { "DmGlassCanvas", "DmGlassPanel", "DmRow", "DmAlternateRow" })
+                        resources[key] = SystemColors.WindowBrush;
+                    foreach (var key in new[] { "DmGlassRim", "DmText", "DmMuted", "DmPrimary", "DmSuccess", "DmDanger", "DmInfoText" })
+                        resources[key] = SystemColors.WindowTextBrush;
+                }
                 
                 var oldTheme = _currentTheme;
                 _currentTheme = theme;

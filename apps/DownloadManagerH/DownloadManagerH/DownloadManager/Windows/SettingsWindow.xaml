@@ -1,8 +1,8 @@
-<Window x:Class="DownloadManagerH.Windows.SettingsWindow"
+<Window FontFamily="Segoe UI, Tahoma" x:Class="DownloadManagerH.Windows.SettingsWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:models="clr-namespace:DownloadManagerH.Models" xmlns:local1="clr-namespace:DownloadManagerH.Controls"
  Title="تنظیمات مدیر دانلود" Height="740" Width="760" MinHeight="460" MinWidth="530" FlowDirection="RightToLeft"
- ResizeMode="CanResize" WindowStartupLocation="CenterScreen" Background="{DynamicResource DmGlassCanvas}" Icon="{StaticResource DmSettingsIcon}">
+ ResizeMode="CanResize" WindowStartupLocation="CenterScreen" Background="{DynamicResource DmGlassCanvas}" Icon="{StaticResource DmBrand}">
  <Grid Margin="14">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel Orientation="Horizontal" Margin="4,0,4,12"><Rectangle Width="40" Height="40" Fill="{DynamicResource DmText}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmSettingsIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><StackPanel Margin="10,0"><TextBlock Text="تنظیمات" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource DmText}"/><TextBlock Text="مدیریت دانلود، ظاهر و اتصال امن مرورگر" Foreground="{DynamicResource DmMuted}"/></StackPanel></StackPanel>
@@ -34,7 +34,7 @@
        <TextBlock Text="اجرا هنگام راه‌اندازی ویندوز" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}" TextWrapping="Wrap"/>
        <ToggleButton Grid.Column="1" x:Name="toggleStartup" Width="50" Margin="0,4" HorizontalAlignment="Left"/>
        <TextBlock Grid.Row="1" Text="پایش کلیپ‌بورد" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}"/>
-       <ToggleButton Grid.Row="1" Grid.Column="1" x:Name="toggleClipboard" Width="50" Margin="0,4" HorizontalAlignment="Left"/>
+       <ToggleButton Grid.Row="1" Grid.Column="1" x:Name="toggleClipboard" AutomationProperties.Name="بررسی پیوندهای جدید کلیپ‌بورد" ToolTip="فقط پیوندهای عمومی فایل که پس از فعال‌سازی کپی می‌کنید بررسی می‌شوند." Width="50" Margin="0,4" HorizontalAlignment="Left"/>
        <TextBlock Grid.Row="2" Text="رنگ رابط کاربری" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}"/>
        <local1:ColorPicker Grid.Row="2" Grid.Column="1" x:Name="colorPickerTheme" Width="120" Margin="0,4" HorizontalAlignment="Left"/>
        <TextBlock Grid.Row="3" Text="زبان برنامه" VerticalAlignment="Center" Margin="0,6" Foreground="{DynamicResource DmText}"/>

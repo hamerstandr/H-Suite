@@ -1,6 +1,7 @@
 using System.Windows;
 using Microsoft.Win32;
 using System.Globalization;
+using System.Net.Http;
 using System.Linq;
 using System.Windows.Controls;
 using System.IO;
@@ -25,10 +26,16 @@ namespace DownloadManagerH.Windows.Dialog
         public InputDialog()
         {
             InitializeComponent();
+            txtUrl.TextChanged += (_, _) =>
+            {
+                inspection?.Cancel();
+                LinkInfo.Visibility = Visibility.Collapsed;
+            };
+            Closed += (_, _) => inspection?.Cancel();
             var suggested=DateTime.Now.AddHours(1);
             scheduleDate.SelectedDate=suggested.Date;
             scheduleTime.Text=suggested.ToString("HH:mm",CultureInfo.InvariantCulture);
-            this.Loaded+=(s, e) => { this.Focus();this.Activate(); };
+            this.Loaded+=(s, e) => { txtUrl.Focus();txtUrl.SelectAll(); };
             // مقداردهی گروه‌ها
             groups = LoadGroups();
             if (!groups.Contains("پیش‌فرض")) groups.Insert(0, "پیش‌فرض");
@@ -37,7 +44,12 @@ namespace DownloadManagerH.Windows.Dialog
             // مقداردهی مسیر پیش‌فرض
             txtSavePath.Text = Settings.DefaultDownloadPath;
             // بررسی کلیپ‌بورد
-            var clipboard = System.Windows.Clipboard.GetText();
+            string clipboard = "";
+            if (Settings.MonitorClipboard)
+            {
+                try { clipboard = System.Windows.Clipboard.GetText(); }
+                catch (System.Runtime.InteropServices.ExternalException) { /* Clipboard in use. */ }
+            }
             if (!string.IsNullOrWhiteSpace(clipboard) && (clipboard.StartsWith("http://") || clipboard.StartsWith("https://")))
             {
                 txtUrl.Text = clipboard;
@@ -51,6 +63,38 @@ namespace DownloadManagerH.Windows.Dialog
             };
         }
         
+        private CancellationTokenSource? inspection;
+
+        private async void InspectLink_Click(object sender, RoutedEventArgs e)
+        {
+            var url = Url.Trim();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            inspection = timeout;
+            InspectLink.IsEnabled = false;
+            LinkInfo.Visibility = Visibility.Visible;
+            LinkInfo.Text = "در حال بررسی پاسخ سرور…";
+            try
+            {
+                var info = await FileLinkInfo.InspectAsync(url, timeout.Token);
+                if (Url.Trim() != url || timeout.IsCancellationRequested) return;
+                var length = info.Bytes is long bytes ? $"{bytes:N0} بایت" : "حجم نامشخص";
+                var support = info.Ranges ? "پشتیبانی از دریافت بخشی" : "دریافت یک‌جا";
+                var redirect = info.Redirected ? " • تغییر مسیر به " + info.Host : "";
+                LinkInfo.Text = $"{info.Name} • {length} • {support}{redirect}";
+                if ((string.IsNullOrWhiteSpace(FileName) || FileName is "file" or "download") && info.Name.Length > 0)
+                    txtFileName.Text = MakeUniqueFileName(info.Name, SavePath);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or ArgumentException)
+            {
+                LinkInfo.Text = "اطلاعات فایل در دسترس نیست. پیوند عمومی و زمان اعتبار آن را بررسی کنید.";
+            }
+            finally
+            {
+                inspection = null;
+                InspectLink.IsEnabled = true;
+            }
+        }
+
         private void SetFileNameFromUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return;
@@ -63,7 +107,9 @@ namespace DownloadManagerH.Windows.Dialog
                     return;
                 }
                 
-                var name = Path.GetFileName(uri.AbsolutePath);
+                var name = FileLinkInfo.EpisodeName(url) ?? Path.GetFileName(uri.AbsolutePath);
+                var decoded = Uri.UnescapeDataString(name);
+                if (H.Core.ManagedDownloadPipe.ValidName(decoded)) name = decoded;
                 if (string.IsNullOrWhiteSpace(name)) name = "file";
                 name = MakeUniqueFileName(name, txtSavePath.Text);
                 txtFileName.Text = name;
@@ -158,7 +204,7 @@ namespace DownloadManagerH.Windows.Dialog
                 return false;
             }
             
-            if (!Uri.TryCreate(txtUrl.Text, UriKind.Absolute, out Uri uri))
+            if (!Uri.TryCreate(txtUrl.Text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             {
                 CustomMessageBox.Show("آدرس وارد شده معتبر نیست. لطفاً یک آدرس کامل وارد کنید.", "خطا", CustomMessageBoxType.OK);
                 txtUrl.Focus();
@@ -172,7 +218,7 @@ namespace DownloadManagerH.Windows.Dialog
                 return false;
             }
             
-            if (string.IsNullOrWhiteSpace(txtSavePath.Text))
+            if (string.IsNullOrWhiteSpace(txtSavePath.Text) || !Path.IsPathFullyQualified(txtSavePath.Text))
             {
                 CustomMessageBox.Show("لطفاً مسیر ذخیره را انتخاب کنید.", "خطا", CustomMessageBoxType.OK);
                 return false;

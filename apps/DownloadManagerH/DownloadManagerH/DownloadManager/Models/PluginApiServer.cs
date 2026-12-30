@@ -542,7 +542,7 @@ namespace DownloadManagerH.Models
                         {
                             var dialog = new InputDialog { WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen, ShowActivated=true, Topmost=true };
                             dialog.txtUrl.Text = linkData.Url;
-                            dialog.txtFileName.Text = ExtractFileName(linkData.Url, linkData.Filename);
+                            dialog.txtFileName.Text = FileLinkInfo.EpisodeName(linkData.Url) ?? ExtractFileName(linkData.Url, linkData.Filename);
                             dialog.txtSavePath.Text = Settings.DefaultDownloadPath;
                             
                             if (dialog.ShowDialog() == true)
@@ -685,7 +685,9 @@ namespace DownloadManagerH.Models
             try
             {
                 var uri = new Uri(url);
-                var fileName = Path.GetFileName(uri.AbsolutePath);
+                var fileName = FileLinkInfo.EpisodeName(url) ?? Path.GetFileName(uri.AbsolutePath);
+                var decoded = Uri.UnescapeDataString(fileName);
+                if (H.Core.ManagedDownloadPipe.ValidName(decoded)) fileName = decoded;
                 
                 if (string.IsNullOrWhiteSpace(fileName) || fileName == "/")
                 {

@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>DownloadManagerH</AssemblyName>
     <RootNamespace>DownloadManagerH</RootNamespace>
-    <ApplicationIcon>icons8_chevron_down.ico</ApplicationIcon>
+    <ApplicationIcon>../../../../HSuite/Center/icons/downloads.ico</ApplicationIcon>
 	<Authors>حامد محمدی</Authors>
 	<Company>شرکت فناوری اطلاعات حامد</Company>
 	<Product>دانلود منیجر حامد</Product>
@@ -27,15 +27,8 @@
     <Resource Include="add_48px.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
-    <Resource Include="icons8_chevron_down.ico">
-      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="icons8_chevron_down2.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="icons8_chevron_down_480px.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
+    <Resource Include="../../../../HSuite/Center/icons/downloads.png" Link="Assets/downloads.png" />
+    <Resource Include="../../../../HSuite/Center/icons/downloads.ico" Link="Assets/downloads.ico" />
   </ItemGroup>
 
   <ItemGroup>

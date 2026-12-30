@@ -22,6 +22,9 @@ internal static class Program
  {
   if(args.Length!=2){Console.Error.WriteLine("usage: visual QA <source-dir> <output-dir>");return 2;}
   var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+  DownloadManagerH.App.appName = "HSuite-VisualQA-" + Guid.NewGuid().ToString("N");
+  Settings.MonitorClipboard = false;
+  Settings.DefaultDownloadPath = Path.GetFullPath(args[1]);
   H.UI.Glass.Install();
   Directory.CreateDirectory(args[1]);
   app.Resources["GroupColorConverter"]=new GroupColorConverter();app.Resources["StatusColorConverter"]=new StatusColorConverter();app.Resources["CompletedOnlyConverter"]=new CompletedOnlyConverter();
@@ -31,12 +34,15 @@ internal static class Program
    app.Resources.MergedDictionaries.Clear();
    foreach(var name in new[]{"ModernTheme","ColorfulIcons","DownloadGlass",theme})
     app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("pack://application:,,,/DownloadManagerH;component/res/"+name+".xaml")});
-   foreach(var (view,width,height) in Views)
+   foreach(var large in new[]{false,true})
+   foreach(var (view,w,h) in Views)
    {
+    var width=large?w+380:w; var height=large?h+240:h;
     var name=Path.GetFileNameWithoutExtension(view);
     try
     {
      var window=Load(Path.Combine(args[0],view));
+     if(window.Icon is not BitmapSource icon || icon.PixelWidth<16)throw new Exception("Invalid suite icon");
      Seed(window,name);
      var root=(FrameworkElement)window.Content;
      window.Width=width;window.Height=height;
@@ -48,13 +54,24 @@ internal static class Program
       if(tabs!=null){tabs.SelectedIndex=tab;Layout(root,width,height);}
       var state=tabCount>1?"-tab"+(tab+1):"";
       var (buttons,labels)=CheckButtons(root);
-      Render(root,Path.Combine(args[1],theme+"-"+name+state+".png"),width-16,height-42);
+      Render(root,Path.Combine(args[1],theme+(large?"-wide-":"-")+name+state+".png"),width-16,height-42);
+      if(name=="MainWindow")
+      {
+       var queue=(DataGrid)window.FindName("dgDownloads");
+       queue.ItemsSource=new[]{new DownloadItem{FileName="fixture.zip",Status=DownloadStatus.Failed}};
+       Layout(root,width,height);
+       Render(root,Path.Combine(args[1],$"{theme}-{width}-failed.png"),width-16,height-42);
+       queue.ItemsSource=null;
+       Layout(root,width,height);
+       if(((TextBlock)window.FindName("EmptyQueue")).Visibility!=Visibility.Visible)throw new Exception("Missing empty hint");
+       Render(root,Path.Combine(args[1],$"{theme}-{width}-empty.png"),width-16,height-42);
+      }
       if(name=="SettingsWindow")
       {
        var scroll=Descendants<ScrollViewer>(root).FirstOrDefault();
        var chrome=Descendants<Button>(root).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="افزونه کروم");
        if(scroll!=null&&chrome!=null){var pos=chrome.TranslatePoint(new Point(0,0),scroll);scroll.ScrollToVerticalOffset(Math.Max(0,scroll.VerticalOffset+pos.Y-30));Layout(root,width,height);}
-       Render(root,Path.Combine(args[1],theme+"-"+name+"-browser.png"),width-16,height-42);
+       Render(root,Path.Combine(args[1],theme+(large?"-wide-":"-")+name+"-browser.png"),width-16,height-42);
       }
       Console.WriteLine($"PASS {theme} {name}{state} {width}x{height}: {buttons} buttons, {labels} readable text labels");
       passed++;
@@ -63,10 +80,46 @@ internal static class Program
     catch(Exception e){Console.Error.WriteLine($"FAIL {theme} {name}: {e}");failed++;}
    }
   }
+  try { VerifyQueueDialogs(); Console.WriteLine("PASS single/bulk save vs start, selection and Persian numeric input"); }
+  catch(Exception e){Console.Error.WriteLine("FAIL queue dialogs: "+e);failed++;}
   try { VerifyCompiledIntegrityDialog(args[1]); Console.WriteLine("PASS compiled integrity dialog: match, mismatch, invalid reference and no-reference checks via real click handlers"); }
   catch(Exception e){Console.Error.WriteLine("FAIL compiled integrity dialog: "+e);failed++;}
   Console.WriteLine($"RESULT {passed} visual states passed, {failed} windows failed");
   app.Shutdown();return failed==0?0:1;
+ }
+ static void VerifyQueueDialogs()
+ {
+  const string url="https://example.test/fixture.zip";
+  const string episode="https://dl.telewebion.ir/12345678-1234-1234-1234-123456789abc/0xabc/480p/";
+  if(FileLinkInfo.EpisodeName(episode)!="Telewebion-0xabc-480p.mp4" ||
+     FileLinkInfo.EpisodeName(episode.Replace(".ir/",".ir.example/"))!=null ||
+     FileLinkInfo.EpisodeName(episode.Replace("https:", "http:"))!=null)
+    throw new Exception("Official route validation");
+  static void Click(Window dialog,string name) =>
+   ((Button)dialog.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  foreach(var start in new[]{false,true})
+  {
+   var single=new DownloadManagerH.Windows.Dialog.InputDialog { ShowInTaskbar=false,Opacity=0 };
+   ((TextBox)single.FindName("txtUrl")).Text=url;
+   ((TextBox)single.FindName("txtFileName")).Text="fixture.zip";
+   single.ContentRendered+=(_,_)=>Click(single,start?"StartTransfer":"QueueTransfer");
+   if(single.ShowDialog()!=true||single.ShouldStartDownload!=start||single.Url!=url)throw new Exception("Single submit");
+
+   var bulk=new DownloadManagerH.Windows.Dialog.BulkAddDialog(new[]{url,url+"?part=2"},new[]{"گروه"},Settings.DefaultDownloadPath)
+    { ShowInTaskbar=false,Opacity=0 };
+   Click(bulk,"ClearLinks");
+   if(bulk.GetSelectedLinks().Count!=0)throw new Exception("Deselect");
+   Click(bulk,"SelectLinks");
+   ((CheckBox)bulk.FindName("startImmediately")).IsChecked=start;
+   bulk.ContentRendered+=(_,_)=>Click(bulk,"ConfirmLinks");
+   if(bulk.ShowDialog()!=true||bulk.ShouldStartDownloads!=start||bulk.GetSelectedLinks().Count!=2||
+      bulk.Links[1].FileType!=".zip")throw new Exception("Bulk submit");
+  }
+  var number=new DownloadManagerH.Controls.NumericUpDown{Min=1,Max=20};
+  var box=(TextBox)number.FindName("txtValue");
+  box.Text="۱۲";
+  box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+  if(number.Value!=12)throw new Exception("Persian digits");
  }
  static void VerifyCompiledIntegrityDialog(string output)
  {
@@ -139,7 +192,7 @@ internal static class Program
   void Text(string id,string val){if(w.FindName(id) is TextBlock tb)tb.Text=val;else if(w.FindName(id) is TextBox tx)tx.Text=val;}
   void Items(string id,object[] vals){if(w.FindName(id) is ItemsControl ic)ic.ItemsSource=vals;}
   void Show(string id){if(w.FindName(id) is FrameworkElement e)e.Visibility=Visibility.Visible;}
-  var demo=new DownloadItem{FileName=LongName,Status=DownloadStatus.Downloading,Group="آزمایشی"};
+  var demo=new DownloadItem{FileName=LongName,Status=DownloadStatus.Downloading,Progress=48,Group="آزمایشی"};
   if(name=="MainWindow")Items("dgDownloads",new object[]{demo});
   if(name=="FileIntegrityDialog"){Text("txtTarget",LongName);Text("txtReference",new string('A',64));Text("txtActual",new string('B',64));Text("txtResult","عدم تطابق: از فایل استفاده نکنید تا مرجع و فایل را بررسی کنید.");}
   if(name=="SettingsWindow"){Text("txtDefaultPath",@"C:\Downloads\Sample");if(w.FindName("cmbLanguage") is ComboBox language)language.SelectedIndex=0;}

@@ -41,7 +41,7 @@ async function nativeRequest(api,action,urls=[],promiseApi=typeof browser!=='und
 async function request(path,token,urls,review=false){
  if(!token || typeof token!=='string')throw new BridgeError('key-required','کلید اتصال جایگزین را از مدیر دانلود دریافت کنید.');
  if(path!=='status'&&path!=='add')throw new BridgeError('bad-action','درخواست نامعتبر است.');
- const body=path==='add'?JSON.stringify({links:cleanLinks(urls).map(url=>({url})),type:review?'review':'manual',extensionVersion:'3.3.0'}):undefined;
+ const body=path==='add'?JSON.stringify({links:cleanLinks(urls).map(url=>({url})),type:review?'review':'manual',extensionVersion:'3.4.0'}):undefined;
  if(body&&JSON.parse(body).links.length===0)throw new BridgeError('bad-links','هیچ پیوند معتبر HTTP(S) پیدا نشد.');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
  try{

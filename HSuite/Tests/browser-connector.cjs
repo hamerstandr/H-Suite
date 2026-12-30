@@ -5,7 +5,7 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
  for(const b of ['Chrome','Edge','Firefox']){
   const dir=path.join(base,b),m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
   assert.deepEqual(m.permissions,['storage','contextMenus']);assert.deepEqual(m.optional_permissions,['downloads','activeTab','scripting','nativeMessaging']);
-  assert.equal(m.incognito,'not_allowed');assert.equal(m.version,'3.3.0');assert(m.name.startsWith('DownloadManagerH'));
+  assert.equal(m.incognito,'not_allowed');assert.equal(m.version,'3.4.0');assert(m.name.startsWith('DownloadManagerH'));
   assert.deepEqual(m.host_permissions,['http://127.0.0.1:24680/*']);assert(!m.content_scripts&&!m.web_accessible_resources);
   const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');assert(background.includes('autoReviewUrl')&&background.includes('downloads.cancel(item.id)')&&!background.includes('downloads.erase')&&!background.includes('downloads.removeFile')&&!background.includes('downloads.pause')&&!background.includes('tabs.create'));
   const panel=fs.readFileSync(path.join(dir,'panel.js'),'utf8');assert(panel.includes("permissions.request({permissions:['nativeMessaging']})")&&panel.includes("bridgeMode:'legacy'")&&panel.includes('candidate.uncertain'));
@@ -28,7 +28,7 @@ const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/Dow
   const previous=calls.length;await assert.rejects(nativeRequest(api,'review',['file:///x'],b==='Firefox'));assert.equal(calls.length,previous);
   api.runtime.sendNativeMessage=(host,payload,cb)=>{if(cb){api.runtime.lastError={message:'Specified native messaging host not found.'};cb();delete api.runtime.lastError;}else return Promise.reject(Error('Specified native messaging host not found.'));};
   await assert.rejects(nativeRequest(api,'status',[],b==='Firefox'),e=>e.code==='not-registered');
-  let http=0;global.fetch=async(url,options)=>{http++;assert.equal(url,'http://127.0.0.1:24680/add/');assert.equal(options.headers['X-DMH-Api-Token'],'fixture-secret');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.deepEqual(JSON.parse(options.body),{links:[{url:'https://example.com/a'}],type:'review',extensionVersion:'3.3.0'});return{ok:true,json:async()=>({success:true,addedCount:1})};};
+  let http=0;global.fetch=async(url,options)=>{http++;assert.equal(url,'http://127.0.0.1:24680/add/');assert.equal(options.headers['X-DMH-Api-Token'],'fixture-secret');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.deepEqual(JSON.parse(options.body),{links:[{url:'https://example.com/a'}],type:'review',extensionVersion:'3.4.0'});return{ok:true,json:async()=>({success:true,addedCount:1})};};
   assert.equal((await request('add','fixture-secret',['https://example.com/a'],true)).addedCount,1);await assert.rejects(request('add','',['https://example.com/a'],true));assert.equal(http,1);
   console.log('PASS',b,'least permissions; native status/review/cancel/missing-host; exact data; explicit local review');
  }

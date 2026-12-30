@@ -384,6 +384,7 @@ namespace DownloadManagerH.Models
                         // دریافت HttpClient از connection pool
                         var host = uri.Host;
                         var client = item.RemotePublicDownload ? H.Core.RemoteDownloadPolicy.Client : item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                    FileLinkInfo.EpisodeName(item.Url) != null ? FileLinkInfo.EpisodeClient :
                             (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                         
                         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -774,6 +775,7 @@ namespace DownloadManagerH.Models
                 // دریافت HttpClient از connection pool
                 var host = uri.Host;
                 var client = item.RemotePublicDownload ? H.Core.RemoteDownloadPolicy.Client : item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                    FileLinkInfo.EpisodeName(item.Url) != null ? FileLinkInfo.EpisodeClient :
                     (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                 
                 // ثبت فایل موقت برای پاک‌سازی

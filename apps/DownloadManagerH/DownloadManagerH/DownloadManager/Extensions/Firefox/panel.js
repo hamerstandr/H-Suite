@@ -104,6 +104,7 @@ $('collect').onclick=()=>run(async()=>{
  const urls=cleanLinks(result||[]);if(!urls.length)throw new Error('هیچ پیوندی در انتخاب شما پیدا نشد.');await openReview(urls);
 });
 function clearVideoDiscovery(){
+ $('episode-options').hidden=true;$('episode-options').textContent='';
  $('video-result').textContent='';$('video-result').hidden=true;$('video-official').hidden=true;
  $('video-direct').hidden=true;$('video-links').value='';
 }
@@ -130,11 +131,35 @@ $('detect-video').onclick=()=>run(async()=>{
  const result=rows?.length===1?rows[0].result:null;
  if(result?.supported!==true||(origin&&origin!==result.origin))throw new Error('صفحه تغییر کرده یا از بررسی پشتیبانی نمی‌کند؛ افزونه را دوباره باز کنید.');
  if(classifyYouTubeUrl(result.origin)){showYouTubeDiscovery();return;}
+ if(result.provider==='telewebion'){
+  const offers=officialOffers(result.offers,tab.url),box=$('episode-options');
+  for(const [quality,url] of offers){
+   const button=document.createElement('button');
+   button.textContent='بررسی دانلود رسمی '+quality;
+   button.onclick=()=>run(()=>openReview([url]));
+   box.appendChild(button);
+  }
+  box.hidden=!offers.size;
+  show(offers.size?'کیفیت را برای بررسی در مدیر دانلود انتخاب کنید.':'در صفحهٔ قسمت، «کیفیت دانلود» را باز کنید و دوباره بررسی کنید.');
+  return;
+ }
  const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,100):0;
  const videos=count(result.videos),audios=count(result.audios);
  const links=directVideoLinks(result.links,result.origin);
  $('video-result').hidden=false;
  $('video-result').textContent=videos||audios?'پخش‌کنندهٔ قابل‌مشاهده: '+videos+' ویدیو و '+audios+' صوت. شناسایی به معنی مجوز دریافت یا فایل قابل دانلود نیست.':'پخش‌کنندهٔ قابل‌مشاهده‌ای پیدا نشد.';
+ if(links.length && result.origin==='https://www.namasha.com'){
+  const box=$('episode-options');
+  for(const url of links){
+   const quality=/^\/videos\/dl\/\d+-(\d{3,4}p)\/[^/]+\.mp4$/i.exec(new URL(url).pathname);
+   if(!quality)continue;
+   const button=document.createElement('button');
+   button.textContent='بررسی دانلود نماشا '+quality[1];
+   button.onclick=()=>run(()=>openReview([url]));
+   box.appendChild(button);
+   box.hidden=false;
+  }
+ }
  if(links.length){$('video-direct').hidden=false;$('video-links').value=links.join('\n');}
  else $('video-result').textContent+=' پیوند صریح و مستقیم دریافت فایل ویدیویی پیدا نشد.';
  show('بررسی زبانه انجام شد؛ هیچ پیوندی به برنامه ارسال نشد.');

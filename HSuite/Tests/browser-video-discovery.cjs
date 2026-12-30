@@ -25,6 +25,14 @@ function element({href,hidden=false,offscreen=false,opacity=1}={}){
   vm.runInContext(script,sandbox);
   const yt=json(vm.runInContext('inspectVisibleMedia()',sandbox));assert.equal(yt.provider,'youtube');assert.equal(yt.kind,'watch');assert.deepEqual(yt.links,[]);assert.deepEqual(queries,[],'no DOM scan on YouTube');assert(!JSON.stringify(yt).includes('private-id'));
   sandbox.location.href='https://example.com/page';const ordinary=json(vm.runInContext('inspectVisibleMedia()',sandbox));assert.equal(ordinary.videos,1);assert.equal(ordinary.audios,1);assert.deepEqual(directVideoLinks(ordinary.links,ordinary.origin),[direct]);assert(!ordinary.links.includes('https://example.com/hidden.mp4'));
+  const episode='https://telewebion.ir/episode/0xabc',offer='https://dl.telewebion.ir/12345678-1234-1234-1234-123456789abc/0xabc/480p/';
+  sandbox.location.href=episode;
+  sandbox.document={querySelectorAll(){return [element({href:offer+'?ql=480p'}),element({href:offer.replace('480','720'),hidden:true}),element({href:offer.replace('abc/480','def/720')})];}};
+  const menu=json(vm.runInContext('inspectVisibleMedia()',sandbox));
+  assert.deepEqual(menu.offers,[offer]);
+  const {officialOffers}=require(path.join(dir,'video-discovery.js'));
+  assert.deepEqual([...officialOffers([offer,offer+'?token=x',offer.replace('dl.','fake.')],episode)],[['480p',offer]]);
+  assert.equal(officialOffers([offer],episode+'d').size,0);
   const html=fs.readFileSync(path.join(dir,'panel.html'),'utf8'),ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
   const els=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,hidden:false,disabled:false,textContent:''}]));
   const buttons=[...html.matchAll(/<button[^>]+id="([^"]+)"/g)].map(m=>els[m[1]]);
@@ -40,6 +48,25 @@ function element({href,hidden=false,offscreen=false,opacity=1}={}){
   tab={id:1,url:'https://example.com/page',incognito:true};await els['detect-video'].onclick();assert.equal(inject,2);assert(els['video-official'].hidden);
   tab={id:1,url:'chrome://settings/',incognito:false};await els['detect-video'].onclick();assert.equal(inject,2);
   tab={id:1,url:'https://example.com/page',incognito:false};reply={...ordinary,origin:'https://changed.example.com'};await els['detect-video'].onclick();assert.equal(inject,3);assert(els['video-direct'].hidden);assert(els.status.textContent.includes('تغییر'));
+  const choices=[],sent=[];
+  ctx.document.createElement=()=>({});
+  els['episode-options'].appendChild=button=>choices.push(button);
+  api.runtime.sendMessage=async m=>{
+   if(m.type==='candidate')return {candidate:null};
+   sent.push(json(m));return {ok:true,addedCount:1};
+  };
+  tab={id:1,url:episode,incognito:false};reply=menu;
+  await els['detect-video'].onclick();
+  assert.equal(choices.length,1);assert.equal(sent.length,0);
+  assert(choices[0].textContent.includes('480p'));
+  await choices[0].onclick();assert.deepEqual(sent.shift(),{type:'open',urls:[offer]});
+  const namasha='https://www.namasha.com/videos/dl/1234-480p/sample-480p.mp4';
+  tab.url='https://www.namasha.com/v/abc';
+  reply={...ordinary,origin:'https://www.namasha.com',links:[namasha]};
+  await els['detect-video'].onclick();
+  assert.equal(choices.length,2);assert.equal(sent.length,0);
+  await choices[1].onclick();assert.deepEqual(sent.shift(),{type:'open',urls:[namasha]});
+  console.log('PASS',browser,'Telewebion and Namasha official 480p review clicks');
   assert.equal(storage.length,0);assert(messages.every(x=>x==='candidate'));console.log('PASS',browser,'explicit top-tab scan; no media/source access, no YouTube injection, no storage/queue/fetch, direct URLs validated, stale/private/block states');
  }
 })().catch(error=>{console.error(error);process.exitCode=1;});

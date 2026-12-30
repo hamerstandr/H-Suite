@@ -30,7 +30,7 @@ namespace DownloadManagerH.Models
         public static int ParallelParts { get; set; } = 4;
         public static int MaxConcurrentDownloadsLimit { get; set; } = 5; public static int GlobalSpeedLimitKiB { get; set; } = 0;
         public static bool EnableStartup { get; set; } = false;
-        public static bool MonitorClipboard { get; set; } = true;
+        public static bool MonitorClipboard { get; set; } = false;
         public static bool AddDownloadsDirectly { get; set; } = false; public static bool BrowserBridgeEnabled { get; set; } = false;
         public static bool EnableTrafficWatchIntegration { get; set; } = true;
         public static int TrafficWatchPort { get; set; } = 9090;
@@ -319,7 +319,9 @@ namespace DownloadManagerH.Models
                         // Sync new properties if they exist in loaded data
                         if (settingsData.MaxConcurrentDownloads != 0)
                             MaxConcurrentDownloadsLimit = settingsData.MaxConcurrentDownloads;
-                        if (settingsData.EnableClipboardMonitoring != default)
+                        // Older settings may only contain the legacy key.
+                        using var saved = JsonDocument.Parse(json);
+                        if (!saved.RootElement.TryGetProperty(nameof(MonitorClipboard), out _))
                             MonitorClipboard = settingsData.EnableClipboardMonitoring;
                     }
                 }
@@ -340,7 +342,7 @@ namespace DownloadManagerH.Models
                 ParallelParts = 4;
                 MaxConcurrentDownloadsLimit = 5; GlobalSpeedLimitKiB = 0;
                 EnableStartup = false;
-                MonitorClipboard = true;
+                MonitorClipboard = false;
                 AddDownloadsDirectly = false; BrowserBridgeEnabled = false;
                 EnableTrafficWatchIntegration = true;
                 TrafficWatchPort = 9090;
@@ -386,7 +388,7 @@ namespace DownloadManagerH.Models
         public int ParallelParts { get; set; } = 4;
         public int MaxConcurrentDownloadsLimit { get; set; } = 5; public int GlobalSpeedLimitKiB { get; set; }
         public bool EnableStartup { get; set; } = false;
-        public bool MonitorClipboard { get; set; } = true;
+        public bool MonitorClipboard { get; set; } = false;
         public bool AddDownloadsDirectly { get; set; } = false; public bool BrowserBridgeEnabled { get; set; }
         public bool EnableTrafficWatchIntegration { get; set; } = true;
         public int TrafficWatchPort { get; set; } = 9090;
@@ -406,7 +408,7 @@ namespace DownloadManagerH.Models
         
         // Properties for Native Messaging Host
         public int MaxConcurrentDownloads { get; set; } = 5;
-        public bool EnableClipboardMonitoring { get; set; } = true;
+        public bool EnableClipboardMonitoring { get; set; } = false;
         public bool EnableDownloadInterception { get; set; } = true;
     }
 } 

@@ -9,7 +9,7 @@ namespace MusicPlayerH
 {
     public partial class App : Application
     {
-        public App() { H.UI.Glass.Install(true); }
+        public App() { H.UI.Glass.Install(PlayerPalette.Dark); }
 
         // Isolated local fixture: no H Suite bus or companion publisher and no user media.
         private async Task TestPlayback(string audioPath, string reportPath)
@@ -153,8 +153,36 @@ namespace MusicPlayerH
             catch(Exception e){File.AppendAllText(reportPath,e.ToString());window?.Close();Shutdown(1);}
         }
 
+        private static void Capture(Window window, string folder, string name)
+        {
+            window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => {}));
+            window.UpdateLayout();
+            var content = (FrameworkElement)window.Content;
+            var client = content.RenderSize;
+            var width = client.Width + content.Margin.Left + content.Margin.Right;
+            var height = client.Height + content.Margin.Top + content.Margin.Bottom;
+            var bitmap = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
+            // Draw in client coordinates, independent of the RTL window transform and outer margin.
+            var drawing = new DrawingVisual();
+            using (var dc = drawing.RenderOpen())
+            {
+                var bounds = new Rect(0, 0, width, height);
+                if (window.FlowDirection == FlowDirection.RightToLeft)
+                    dc.PushTransform(new ScaleTransform(-1, 1, width / 2, 0));
+                dc.DrawRectangle(window.Background, null, bounds);
+                dc.DrawRectangle(new VisualBrush(content) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
+                if (window.FlowDirection == FlowDirection.RightToLeft) dc.Pop();
+            }
+            bitmap.Render(drawing);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var file = File.Create(Path.Combine(folder, name + ".png"));
+            encoder.Save(file);
+        }
+
         private async void OnStart(object sender, StartupEventArgs e)
         {
+            PlayerPalette.Install(Resources);
             if(e.Args.Length==3 && e.Args[0]=="--test-films")
             {
                 _=TestFilms(e.Args[1],e.Args[2]);return;
@@ -168,7 +196,7 @@ namespace MusicPlayerH
                 _ = TestPlayback(e.Args[1], e.Args[2]);
                 return;
             }
-            if (e.Args.Length == 2 && e.Args[0] == "--test-layout")
+            if (e.Args.Length >= 2 && e.Args[0] == "--test-layout")
             {
                 try
                 {
@@ -179,7 +207,7 @@ namespace MusicPlayerH
                     {
                         UiFlowDirection = FlowDirection.RightToLeft, NowPlayingText = "آهنگ نمونه برای بررسی چیدمان",
                         ConnectionStatus = "مرکز متصل", CurrentLanguageDisplay = "فارسی", IsTrafficWatchConnected = true,
-                        IsVideoTrack = false, CurrentTrack = new { Album = "آلبوم آزمایشی" }, Playlist = new [] { new { Title = "نمونه اول", Artist="هنرمند", Duration="03:10" }, new { Title = "نمونه دوم", Artist="هنرمند", Duration="02:17" } }
+                        RepeatModeText = "تکرار خاموش", IsVideoTrack = false, CurrentTrack = new { Album = "آلبوم آزمایشی" }, Playlist = new [] { new { Title = "نمونه اول", Artist="هنرمند", Duration="03:10" }, new { Title = "نمونه دوم", Artist="هنرمند", Duration="02:17" } }
                     };
                     var command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => {});
                     var tb = PlayerChrome.CreateTaskbar(command, command, command, command);
@@ -213,16 +241,47 @@ namespace MusicPlayerH
                         if(window.PlaylistList.ActualHeight<50 || window.PlaylistList.ActualWidth<100 ||
                            window.PlayPause.ActualWidth<32 || window.PlayPause.ActualHeight<32 || window.Footer.ActualHeight<30)
                             throw new InvalidOperationException($"Insufficient player or playlist area at {size}");
-                        var target = new RenderTargetBitmap((int)viewport.Width, (int)viewport.Height,96,96,PixelFormats.Pbgra32);
-                        target.Render(window.LayoutRoot);
-                        var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(target));
-                        using(var f=File.Create(Path.Combine(e.Args[1],$"layout-{size.Width}.png"))) png.Save(f);
+                        Capture(window, e.Args[1], $"layout-{size.Width}");
                         report.WriteLine($"PASS {size}: playlist {window.PlaylistList.ActualWidth:0}x{window.PlaylistList.ActualHeight:0}; footer {window.Footer.ActualHeight:0}");
                     }
+                    if (window.Icon == null) throw new InvalidOperationException("Player icon missing");
+                    double L(string key)
+                    {
+                        var color = ((SolidColorBrush)Resources[key]).Color;
+                        double Channel(double x) => x <= .04045 ? x / 12.92 : Math.Pow((x + .055) / 1.055, 2.4);
+                        return .2126 * Channel(color.R / 255d) + .7152 * Channel(color.G / 255d) + .0722 * Channel(color.B / 255d);
+                    }
+                    foreach (var (fg, bg) in new[] { ("UiText","UiPanel"), ("UiMuted","UiSelected"), ("UiInk","UiButton"), ("UiInk","UiHover"), ("UiPlayInk","UiPlay"), ("UiDanger","UiRemove") })
+                    {
+                        var ratio = (Math.Max(L(fg), L(bg)) + .05) / (Math.Min(L(fg), L(bg)) + .05);
+                        report.WriteLine($"{fg}/{bg} {ratio:F2}");
+                        if (ratio < 4.5) throw new InvalidOperationException("Low contrast " + fg);
+                    }
+                    window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Capture(window, e.Args[1], "mini");
+                    if (window.PlaylistCard.IsVisible || window.PlayPause.ActualHeight < 32) throw new InvalidOperationException("Mini transport");
+                    window.Width = 780;
+                    window.Height = 460;
+                    Capture(window, e.Args[1], "mini-wide");
+                    window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    if (!window.PlaylistCard.IsVisible || window.Width != 1200) throw new InvalidOperationException("Restore");
                     if(window.PlaylistEmptyHint.IsVisible)throw new InvalidOperationException("Empty hint shown with tracks");
                     window.DataContext=null;window.UpdateLayout();
                     window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
                     if(!window.PlaylistEmptyHint.IsVisible)throw new InvalidOperationException("Empty playlist hint missing");
+                    Capture(window, e.Args[1], "empty");
+                    var studioOwner = new MainWindow(false, true);
+                    var studio = new Studio((Services.MainViewModel)studioOwner.DataContext) { Owner = window, Icon = window.Icon, ShowInTaskbar = false, Opacity = 0 };
+                    studio.Show();
+                    foreach (var size in new[] { new Size(390,330), new Size(740,600) })
+                    {
+                        studio.Width = size.Width;
+                        studio.Height = size.Height;
+                        Capture(studio, e.Args[1], $"studio-{size.Width}");
+                    }
+                    studio.Close();
+                    studioOwner.Close();
                     window.Close();
                     Shutdown(0);
                 }
