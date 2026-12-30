@@ -1,4 +1,4 @@
-'use strict'; importScripts('bridge.js');
+'use strict'; if (typeof importScripts === 'function') importScripts('bridge.js');
 const api=typeof browser!=='undefined'?browser:chrome;
 const menuId='dmh-review-link',groupMenuId='dmh-review-selection';
 let pending=null,watching=false,reviewBusy=false;

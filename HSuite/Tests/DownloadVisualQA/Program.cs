@@ -55,10 +55,61 @@ internal static class Program
       var state=tabCount>1?"-tab"+(tab+1):"";
       var (buttons,labels)=CheckButtons(root);
       Render(root,Path.Combine(args[1],theme+(large?"-wide-":"-")+name+state+".png"),width-16,height-42);
+      if(name=="DownloadDetailsWindow" && tab==0)
+      {
+       var item=(DownloadItem)window.DataContext;
+       item.TotalBytes=2*1024*1024;item.DownloadedBytes=1024*1024;item.Speed="128 KB/s";
+       if(item.RemainingTime!="00:00:08")throw new Exception("KB/s time estimate");
+       var meter=(DownloadManager.Controls.ProgressBarWithText)window.FindName("mainProgress");
+       foreach(var (status,value,key) in new[]{(DownloadStatus.Downloading,50,"DmInfoText"),(DownloadStatus.Paused,50,"DmWarnText"),(DownloadStatus.Failed,50,"DmDanger"),(DownloadStatus.Completed,100,"DmSuccess")})
+       {
+        item.Status=status;item.Progress=value;
+        ((TextBlock)window.FindName("txtRemaining")).Text=item.RemainingTime;
+        ((TextBlock)window.FindName("txtSpeed")).Text=status==DownloadStatus.Downloading?item.Speed:"—";
+        Layout(root,width,height);
+        var bar=Descendants<ProgressBar>(meter).Single();
+        if(bar.FlowDirection!=FlowDirection.LeftToRight || bar.Value!=value || bar.Foreground.ToString()!=window.FindResource(key).ToString() ||
+           Descendants<TextBlock>(meter).Single().Text!=value+"%")throw new Exception("Meter "+status);
+        var indicator=(FrameworkElement)bar.Template.FindName("PART_Indicator",bar);
+        if(Math.Abs(indicator.ActualWidth-bar.ActualWidth*value/100)>2)throw new Exception("Fill width");
+        if(status==DownloadStatus.Completed)
+        {
+         var button=(Button)window.FindName("btnToggleDownload");
+         var mark=Descendants<System.Windows.Shapes.Rectangle>(button).Single(r=>r.OpacityMask is ImageBrush);
+         if(mark.FlowDirection!=FlowDirection.LeftToRight || mark.ActualWidth!=mark.ActualHeight || button.IsEnabled)throw new Exception("Completion glyph");
+        }
+        Render(root,Path.Combine(args[1],$"{theme}-{width}-{status}-meter.png"),width-16,height-42);
+       }
+       item.IsLengthUnknown=true;item.Status=DownloadStatus.Downloading;Layout(root,width,height);
+       if(meter.Visibility!=Visibility.Collapsed || item.RemainingTime!="—")throw new Exception("Unknown length");
+      }
+      if(name=="BulkAddDialog")
+      {
+       var box=(CheckBox)window.FindName("startImmediately");
+       box.IsChecked=true;box.ApplyTemplate();Layout(root,width,height);
+       var glyph=box.Template?.FindName("checkMark",box) as FrameworkElement ?? Descendants<System.Windows.Shapes.Rectangle>(box).FirstOrDefault(r=>r.Name=="checkMark") ?? throw new Exception("Missing check glyph: style="+ReferenceEquals(box.Style,window.FindResource("DmCheckBox"))+" template="+ReferenceEquals(box.Template,window.FindResource("DmCheckTemplate"))+" children="+VisualTreeHelper.GetChildrenCount(box)+" size="+box.ActualWidth+"x"+box.ActualHeight+" visibility="+box.Visibility);
+       if(glyph.FlowDirection!=FlowDirection.LeftToRight||glyph.Visibility!=Visibility.Visible||glyph.ActualWidth<16)throw new Exception("RTL tick");
+       var rowCheck=Descendants<CheckBox>((DataGrid)window.FindName("dgLinks")).FirstOrDefault() ?? throw new Exception("Missing row checkbox");
+       rowCheck.ApplyTemplate();var rowGlyph=Descendants<System.Windows.Shapes.Rectangle>(rowCheck).FirstOrDefault(r=>r.Name=="checkMark") ?? throw new Exception("Missing row checkmark");
+       if(rowGlyph.FlowDirection!=FlowDirection.LeftToRight||rowGlyph.Visibility!=Visibility.Visible)throw new Exception("RTL row tick");
+       var links=(DataGrid)window.FindName("dgLinks");var top=rowCheck.TranslatePoint(new Point(0,0),links).Y;
+       if(top<0||top+rowCheck.ActualHeight>links.ActualHeight+1)throw new Exception("Clipped group-selection row");
+
+
+       Render(root,Path.Combine(args[1],$"{theme}-{width}-checked.png"),width-16,height-42);
+      }
       if(name=="MainWindow")
       {
        var queue=(DataGrid)window.FindName("dgDownloads");
-       queue.ItemsSource=new[]{new DownloadItem{FileName="fixture.zip",Status=DownloadStatus.Failed}};
+       foreach(var selected in new[]{false,true})
+       {
+        queue.SelectedIndex=selected?0:-1;Layout(root,width,height);
+        var group=Descendants<TextBlock>(queue).Single(t=>t.Text=="آزمایشی");
+        if(group.Foreground is not SolidColorBrush ink || VisualTreeHelper.GetParent(group) is not Border badge || badge.Background is not SolidColorBrush surface || Ratio(ink.Color,surface.Color)<4.5 || group.ActualWidth<=0)throw new Exception("Unreadable group name");
+        Console.WriteLine($"PASS group contrast {theme} {width} selected={selected} {Ratio(ink.Color,surface.Color):F2}:1");
+       }
+
+       queue.ItemsSource=new[]{DownloadStatus.Downloading,DownloadStatus.Paused,DownloadStatus.Failed,DownloadStatus.Completed}.Select(status=>new DownloadItem{FileName="fixture.zip",Status=status,Progress=status==DownloadStatus.Completed?100:48,Speed=status==DownloadStatus.Downloading?"128 KB/s":"—",TotalBytes=2048000,DownloadedBytes=983040}).ToList();
        Layout(root,width,height);
        Render(root,Path.Combine(args[1],$"{theme}-{width}-failed.png"),width-16,height-42);
        queue.ItemsSource=null;
@@ -69,7 +120,7 @@ internal static class Program
       if(name=="SettingsWindow")
       {
        var scroll=Descendants<ScrollViewer>(root).FirstOrDefault();
-       var chrome=Descendants<Button>(root).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="افزونه کروم");
+       var chrome=Descendants<Button>(root).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="پوشهٔ نصب Chrome");
        if(scroll!=null&&chrome!=null){var pos=chrome.TranslatePoint(new Point(0,0),scroll);scroll.ScrollToVerticalOffset(Math.Max(0,scroll.VerticalOffset+pos.Y-30));Layout(root,width,height);}
        Render(root,Path.Combine(args[1],theme+(large?"-wide-":"-")+name+"-browser.png"),width-16,height-42);
       }

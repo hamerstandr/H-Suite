@@ -1,4 +1,4 @@
-<Window FontFamily="Segoe UI, Tahoma" x:Class="DownloadManagerH.Windows.Dialog.VideoDownloadDialog"
+<Window xmlns:dmcheck="clr-namespace:DownloadManagerH.Controls" FontFamily="Segoe UI, Tahoma" x:Class="DownloadManagerH.Windows.Dialog.VideoDownloadDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="دانلود ویدیو و یوتیوب" Width="680" Height="740" MinWidth="490" MinHeight="460"
@@ -48,9 +48,9 @@
                             <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="saveFolder" TextChanged="Form_Changed" MinHeight="34" FlowDirection="LeftToRight" Padding="7,4" AutomationProperties.Name="پوشه ذخیره ویدیو"/><Button Grid.Column="1" Click="Browse_Click" ToolTip="انتخاب پوشه ذخیره" AutomationProperties.Name="انتخاب پوشه ذخیره" Style="{StaticResource DmIconButton}" Width="42" Height="34"><Rectangle Width="22" Height="22" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmFolderIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle></Button></Grid>
                             <TextBlock Text="گروه دانلود" Foreground="{DynamicResource DmText}" Margin="0,0,0,3"/>
                             <ComboBox x:Name="videoGroup" Style="{StaticResource DmComboBox}" AutomationProperties.Name="گروه دانلود ویدیو" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="permission" Checked="Form_Changed" Unchecked="Form_Changed" Foreground="{DynamicResource DmText}" AutomationProperties.Name="تأیید مجوز دریافت ویدیو">
+                            <dmcheck:ConfirmCheckBox Style="{StaticResource DmCheckBox}" Template="{StaticResource DmCheckTemplate}" x:Name="permission" Checked="Form_Changed" Unchecked="Form_Changed" Foreground="{DynamicResource DmText}" AutomationProperties.Name="تأیید مجوز دریافت ویدیو">
                                 <TextBlock Text="این ویدیوی متعلق به من یا دارای مجوز دریافت مستقیم است." TextWrapping="Wrap"/>
-                            </CheckBox>
+                            </dmcheck:ConfirmCheckBox>
                         </StackPanel>
                     </Border>
                     </ScrollViewer>

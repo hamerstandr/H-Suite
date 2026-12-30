@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([string]$AndroidApk=$env:HSUITE_ANDROID_APK,[switch]$RequireAndroid,[switch]$SkipInstallTest,[string]$InnoCompiler=$env:HSUITE_INNO_COMPILER,[string]$BuildNumber=$env:GITHUB_RUN_NUMBER,[string]$BuildId=$env:GITHUB_RUN_ID,[switch]$UseLocalQaSigning)
 $ErrorActionPreference='Stop'
+if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -match '^v1\.2\.(\d+)$'){$BuildNumber=$Matches[1]}
 if(!$BuildNumber){$BuildNumber='0'}
 if(!$BuildId){$BuildId='0'}
 if($BuildNumber -notmatch '^\d+$' -or $BuildId -notmatch '^\d+$'){throw 'Invalid build identifiers'}
@@ -44,6 +45,7 @@ foreach ($entry in $targets.GetEnumerator()) {
 # Native Messaging is an explicit, per-browser user opt-in. Bundle a standalone stdio host, not a second GUI process.
 dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -o "bundle/Downloads/NativeHost" -p:DebugType=None
 if ($LASTEXITCODE) {throw 'Publish failed for BrowserHost'}
+& ./HSuite/Test-DownloadBundle.ps1 -Downloads (Join-Path $PWD 'bundle/Downloads')
 # The APK must be supplied by the release owner. No signing key is exported to CI.
 $androidFlag='0'
 if($AndroidApk){

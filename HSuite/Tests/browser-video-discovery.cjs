@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions');
+const base=require('./connector-fixture.cjs');
 const direct='https://example.com/media/creator.mp4';
 const json=value=>JSON.parse(JSON.stringify(value));
 function element({href,hidden=false,offscreen=false,opacity=1}={}){

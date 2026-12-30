@@ -158,7 +158,7 @@
                         <DataTemplate>
                             <Grid>
                                 <controls:ProgressBarWithText Value="{Binding Progress}" Maximum="100" Height="18"
-                                    UseGradientColor="True" ShowPercentage="True" TextFontSize="10" Margin="2">
+                                    UseGradientColor="True" ShowPercentage="True" TextFontSize="12" Margin="2">
                                     <controls:ProgressBarWithText.Style>
                                         <Style TargetType="{x:Type controls:ProgressBarWithText}">
                                             <Style.Triggers><DataTrigger Binding="{Binding IsLengthUnknown}" Value="True">
@@ -226,10 +226,13 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="سرعت" Width="90">
+                <DataGridTemplateColumn Header="سرعت و زمان مانده" Width="124">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Speed}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <StackPanel VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                <TextBlock Text="{Binding Speed}" TextAlignment="Center" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding RemainingTime}" TextAlignment="Center" FontSize="11" Foreground="{DynamicResource DmMuted}" ToolTip="زمان باقی‌مانده"/>
+                            </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -237,7 +240,7 @@
                 <DataGridTemplateColumn Header="گروه" Width="Auto" MinWidth="100" MaxWidth="180">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="8" Padding="6,4" Margin="3" VerticalAlignment="Center" Background="{DynamicResource DmGlassPanel}" BorderThickness="1.5" BorderBrush="{Binding Group, Converter={StaticResource GroupColorConverter}}">
+                            <Border CornerRadius="8" Padding="6,4" Margin="3" VerticalAlignment="Center" Background="{DynamicResource DmRow}" BorderThickness="1.5" BorderBrush="{Binding Group, Converter={StaticResource GroupColorConverter}}">
                                 <TextBlock Text="{Binding Group}" Foreground="{DynamicResource DmText}" FontWeight="Bold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                             </Border>

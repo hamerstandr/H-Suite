@@ -21,7 +21,7 @@
 <DrawingImage x:Key="DmPlayIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M8,5 L19,12 L8,19 Z"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmPauseIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M8,5 V19 M16,5 V19"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmRefreshIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M18,9 A7,7 0 1 0 18,16 M18,4 V9 H13"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
-<DrawingImage x:Key="DmCheckIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M5,12 L10,17 L19,7"><GeometryDrawing.Pen><Pen Brush="#1A765C" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
+<DrawingImage x:Key="DmCheckIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M4,12 L9.5,17.5 L20,6.5"><GeometryDrawing.Pen><Pen Brush="#1A765C" Thickness="2.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmSettingsIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M5,7 H19 M5,12 H19 M5,17 H19 M9,5 V9 M15,10 V14 M11,15 V19"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmHelpIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M12,3 A9,9 0 1 1 11.99,3 M9,9 Q9,6.5 12,6.5 Q15,6.5 15,9 Q15,11 12,12 V14 M12,17 H12.1"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="DmFileIcon"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="Transparent" Geometry="M7,4 H14 L18,8 V20 H7 Z M14,4 V8 H18 M10,12 H15 M10,15 H15"><GeometryDrawing.Pen><Pen Brush="#1A5463" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
@@ -188,4 +188,38 @@
  <Style TargetType="Calendar"><Setter Property="Foreground" Value="#173849"/><Setter Property="Background" Value="#F9FDFF"/></Style>
  <Style TargetType="CalendarDayButton"><Setter Property="Foreground" Value="#173849"/></Style><Style TargetType="CalendarButton"><Setter Property="Foreground" Value="#173849"/></Style>
  </ResourceDictionary></Style.Resources></Style>
+<ControlTemplate x:Key="DmCheckTemplate" TargetType="CheckBox">
+ <Grid Background="Transparent" MinHeight="32">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border x:Name="box" Width="22" Height="22" CornerRadius="7" BorderThickness="1.5" Margin="0,0,8,0"
+          BorderBrush="{DynamicResource DmMuted}" Background="{DynamicResource DmRow}" FlowDirection="LeftToRight">
+   <Grid>
+    <Rectangle x:Name="checkMark" FlowDirection="LeftToRight" Width="18" Height="18" Visibility="Collapsed" Fill="{DynamicResource DmGlassCanvas}">
+     <Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmCheckIcon}" Stretch="Uniform"/></Rectangle.OpacityMask>
+    </Rectangle>
+    <Border x:Name="mixed" Width="11" Height="3" CornerRadius="1" Background="{DynamicResource DmInfoText}" Visibility="Collapsed"/>
+   </Grid>
+  </Border>
+  <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+ </Grid>
+ <ControlTemplate.Triggers>
+  <Trigger Property="IsChecked" Value="True">
+   <Setter TargetName="box" Property="Background" Value="{DynamicResource DmInfoText}"/>
+   <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource DmInfoText}"/>
+   <Setter TargetName="checkMark" Property="Visibility" Value="Visible"/>
+  </Trigger>
+  <Trigger Property="IsChecked" Value="{x:Null}"><Setter TargetName="mixed" Property="Visibility" Value="Visible"/></Trigger>
+  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource DmText}"/><Setter TargetName="box" Property="BorderThickness" Value="2"/></Trigger>
+  <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.65"/></Trigger>
+ </ControlTemplate.Triggers>
+</ControlTemplate>
+<Style x:Key="DmCheckBox" TargetType="CheckBox">
+ <Setter Property="Template" Value="{StaticResource DmCheckTemplate}"/>
+ <Setter Property="Foreground" Value="{DynamicResource DmText}"/>
+</Style>
+<Style x:Key="DmGridCheckBox" TargetType="CheckBox" BasedOn="{StaticResource DmCheckBox}">
+ <Setter Property="HorizontalAlignment" Value="Center"/>
+ <Setter Property="IsHitTestVisible" Value="False"/>
+ <Setter Property="Focusable" Value="False"/>
+</Style>
 </ResourceDictionary>

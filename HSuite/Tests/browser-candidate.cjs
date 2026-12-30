@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions');
+const base=require('./connector-fixture.cjs');
 function event(){const f=new Set();return{addListener:x=>f.add(x),removeListener:x=>f.delete(x),hasListener:x=>f.has(x),async emit(...args){await Promise.all([...f].map(x=>x(...args)));}}}
 (async()=>{
  for(const b of ['Chrome','Edge','Firefox']){

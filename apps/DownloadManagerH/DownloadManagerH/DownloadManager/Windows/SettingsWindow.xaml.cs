@@ -112,20 +112,16 @@ namespace DownloadManagerH.Windows
             Close();
         }
 
-        private void BtnDownloadChromeExtension_Click(object sender, RoutedEventArgs e)
+        private void OpenConnectorFolder(object sender, RoutedEventArgs e)
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Chrome");
-            Process.Start("explorer.exe", path);
-        }
-        private void BtnDownloadFirefoxExtension_Click(object sender, RoutedEventArgs e)
-        {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Firefox");
-            Process.Start("explorer.exe", path);
-        }
-        private void BtnDownloadEdgeExtension_Click(object sender, RoutedEventArgs e)
-        {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Extensions", "Edge");
-            Process.Start("explorer.exe", path);
+            if (sender is not Button { Tag: string browser } || browser is not ("Chrome" or "Edge" or "Firefox")) return;
+            var path = Path.Combine(AppContext.BaseDirectory, "Extensions", browser);
+            if (!File.Exists(Path.Combine(path, "manifest.json")) || !File.Exists(Path.Combine(path, "bridge.js")))
+            {
+                CustomMessageBox.Show("فایل‌های افزونه کامل نیستند. پوشهٔ نصب برنامه را بررسی کنید.", "افزونهٔ مرورگر", CustomMessageBoxType.OK);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
 
         /// <summary>

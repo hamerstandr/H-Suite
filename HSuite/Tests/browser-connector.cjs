@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions');
+const base=require('./connector-fixture.cjs');
 (async()=>{
  for(const b of ['Chrome','Edge','Firefox']){
   const dir=path.join(base,b),m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));

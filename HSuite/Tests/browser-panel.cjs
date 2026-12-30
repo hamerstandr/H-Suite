@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const base=path.join(__dirname,'../../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions');
+const base=require('./connector-fixture.cjs');
 (async()=>{
  for(const b of ['Chrome','Edge','Firefox']){
   const dir=path.join(base,b),ids=[...fs.readFileSync(path.join(dir,'panel.html'),'utf8').matchAll(/id="([^"]+)"/g)].map(m=>m[1]);const els=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,hidden:false,disabled:false,textContent:''}]));
