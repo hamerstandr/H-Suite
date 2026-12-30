@@ -23,6 +23,15 @@ public static class Program
 public sealed class CalendarWindow : Window
 {
     readonly CalendarStore store;
+    readonly OccasionCache remoteCache;
+    readonly Dictionary<int,OccasionSnapshot?> snapshots=new();
+    readonly System.Threading.CancellationTokenSource fetchCancellation=new();
+    readonly System.Windows.Threading.DispatcherTimer refreshTimer=new(){Interval=TimeSpan.FromHours(1)};
+    readonly TextBlock syncStatus=new(){TextWrapping=TextWrapping.Wrap,FontSize=12};
+    readonly CheckBox autoRefresh=new(){Content="به‌روزرسانی خودکار مناسبت‌ها"};
+    Button? refreshButton;
+    bool syncing,closed;
+    DateTimeOffset lastAttempt=DateTimeOffset.MinValue;
     List<CalendarEntry> entries=[];
     bool writable=true;
     DateTime now=DateTime.Today, selected=DateTime.Today;
@@ -49,7 +58,7 @@ public sealed class CalendarWindow : Window
     static Border Card(UIElement child)=>new(){CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),BorderBrush=Brush("#7EA5B4"),Background=Brush("#25394C"),Padding=new Thickness(14),Margin=new Thickness(4),Child=child};
     public CalendarWindow(CalendarStore store,bool reportStatus=true)
     {
-        this.store=store;Title="H.Calendar • تقویم و برنامه‌ریزی";
+        this.store=store;remoteCache=new OccasionCache(store.OccasionsFolder);Title="H.Calendar • تقویم و برنامه‌ریزی";
         Width=940;Height=760;MinWidth=440;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         FlowDirection=FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=new FontFamily("Segoe UI, Tahoma");
         Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;
@@ -65,7 +74,9 @@ public sealed class CalendarWindow : Window
         var calendar=new StackPanel();calendar.Children.Add(nav);calendar.Children.Add(filters);
         var weekdays=new UniformGrid{Columns=7};
         foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"})weekdays.Children.Add(new TextBlock{Text=day,FontWeight=FontWeights.Bold,TextAlignment=TextAlignment.Center,Margin=new Thickness(3)});
-        calendar.Children.Add(weekdays);calendar.Children.Add(cards);calendar.Children.Add(provenance);panel.Children.Add(Card(calendar));
+        calendar.Children.Add(weekdays);calendar.Children.Add(cards);calendar.Children.Add(provenance);
+        var syncRow=new WrapPanel();refreshButton=Btn("به‌روزرسانی مناسبت‌ها",()=>_ = RefreshOccasions(true));syncRow.Children.Add(refreshButton);autoRefresh.IsChecked=remoteCache.AutoEnabled;syncRow.Children.Add(autoRefresh);calendar.Children.Add(syncRow);calendar.Children.Add(syncStatus);panel.Children.Add(Card(calendar));
+        autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
         var editor=new StackPanel();editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);list.SelectionChanged+=(_,_)=>{if(list.SelectedItem is CalendarEntry item){editing=item.Id;title.Text=item.Title;note.Text=item.Note;isNote.IsChecked=item.IsNote;}};
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
@@ -75,19 +86,40 @@ public sealed class CalendarWindow : Window
         H.UI.Glass.Attach(this,true);
         if(reportStatus){var pub=new CompanionStatus.Publisher("calendar",()=>entries.Count(x=>x.Day==DateTime.Today));Closed+=(_,_)=>pub.Dispose();}
         Render();
+        if(reportStatus){Loaded+=(_,_)=>{refreshTimer.Start();_=RefreshOccasions(false);};refreshTimer.Tick+=(_,_)=>_ = RefreshOccasions(false);}
+        Closed+=(_,_)=>{closed=true;refreshTimer.Stop();fetchCancellation.Cancel();};
     }
-    IEnumerable<Occasion> VisibleEvents(int y,int m,int d)=>CalendarData.Occasions(y,m,d).Where(x=>x.Religious?religious.IsChecked==true:national.IsChecked==true);
+    OccasionSnapshot? Snapshot(int y){if(!snapshots.TryGetValue(y,out var s)){s=remoteCache.Load(y,DateTimeOffset.UtcNow);snapshots[y]=s;}return s;}
+    IEnumerable<Occasion> DayEvents(int y,int m,int d)=>Snapshot(y) is { } s?s.Events.Where(x=>x.Month==m&&x.Day==d):CalendarData.Occasions(y,m,d);
+    async Task RefreshOccasions(bool manual)
+    {
+        if(closed||syncing)return;
+        var current=DateTimeOffset.UtcNow;var y=AnnualOccasionCrawler.TehranYear(current);
+        if(!manual&&(!remoteCache.AutoEnabled||!remoteCache.Due(y,current)))return;
+        if(current-lastAttempt<TimeSpan.FromMinutes(manual?1:6*60)){if(manual)syncStatus.Text="لطفاً کمی بعد دوباره تلاش کنید.";return;}
+        lastAttempt=current;syncing=true;if(refreshButton!=null)refreshButton.IsEnabled=false;syncStatus.Text="در حال دریافت مناسبت‌های سال جاری ایران…";
+        using var requestTimeout=System.Threading.CancellationTokenSource.CreateLinkedTokenSource(fetchCancellation.Token);requestTimeout.CancelAfter(TimeSpan.FromSeconds(25));
+        try{
+            var s=await AnnualOccasionCrawler.FetchAsync(current,requestTimeout.Token);
+            if(closed)return;remoteCache.Save(s,DateTimeOffset.UtcNow);snapshots[s.Year]=s;
+            syncStatus.Text=$"{CalendarData.Fa(s.Events.Length)} مناسبت سال {CalendarData.Fa(s.Year)} دریافت شد. داده شخصی ارسال نشد.";
+            Render(true);
+        }catch(Exception){if(!closed)syncStatus.Text="دریافت ناموفق بود. آخرین داده معتبر یا تقویم همراه برنامه حفظ شد.";}
+        finally{syncing=false;if(!closed&&refreshButton!=null)refreshButton.IsEnabled=true;}
+    }
+    IEnumerable<Occasion> VisibleEvents(int y,int m,int d)=>DayEvents(y,m,d).Where(x=>x.Religious?religious.IsChecked==true:national.IsChecked==true);
     void Move(int direction){var d=CalendarData.Date(year,month,1).AddDays(direction<0?-1:CalendarData.Days(year,month));var p=CalendarData.Parts(d);if(p.Year<1300||p.Year>1578)return;year=p.Year;month=p.Month;selected=CalendarData.Date(year,month,1);Render();}
-    void Render()
+    void Render(bool preserveEditor=false)
     {
         header.Text=CalendarData.Months[month-1]+" "+CalendarData.Fa(year);
-        provenance.Text=CalendarData.HasOfficialYear(year)?"مناسبت‌های منتخب از تقویم رسمی ایران؛ تاریخ‌های قمری مطابق نسخه رسمی سال "+CalendarData.Fa(year)+" (ممکن است اعلام رسمی بعدی تغییر دهد).":"این سال فاقد بسته رسمی مناسبت‌های قمری است. فقط مناسبت‌های ثابت شمسی نمایش داده می‌شود؛ تعطیلی‌ها نیازمند تأیید رسمی‌اند.";
+        if(Snapshot(year) is { } snap)provenance.Text=$"داده تکمیلی Time.ir | آخرین دریافت: {CalendarData.Persian(snap.UpdatedUtc.LocalDateTime.Date)} | مرجع رسمی: مرکز تقویم دانشگاه تهران (calendar.ut.ac.ir). داده آنلاین جایگزین اعلام رسمی نیست.";
+        else provenance.Text=CalendarData.HasOfficialYear(year)?"مناسبت‌های منتخب از تقویم رسمی ایران؛ تاریخ‌های قمری مطابق نسخه رسمی سال "+CalendarData.Fa(year)+" (ممکن است اعلام رسمی بعدی تغییر دهد).":"این سال فاقد بسته رسمی مناسبت‌های قمری است. فقط مناسبت‌های ثابت شمسی نمایش داده می‌شود؛ تعطیلی‌ها نیازمند تأیید رسمی‌اند.";
         cards.Children.Clear();int lead=((int)CalendarData.Date(year,month,1).DayOfWeek+1)%7;
         for(int i=0;i<lead;i++)cards.Children.Add(new Border());
         for(int d=1;d<=CalendarData.Days(year,month);d++)
         {
             var date=CalendarData.Date(year,month,d);var ev=VisibleEvents(year,month,d).ToList();var cnt=entries.Count(x=>x.Day==date);
-            var holiday=ev.Any(x=>x.Holiday)||date.DayOfWeek==DayOfWeek.Friday;
+            var holiday=DayEvents(year,month,d).Any(x=>x.Holiday)||date.DayOfWeek==DayOfWeek.Friday;
             var text=CalendarData.Fa(d)+(cnt>0?" •":"")+(ev.Count>0?" ◆":"");
             var b=Btn(text,()=>{selected=date;Render();});b.MinWidth=37;b.Padding=new Thickness(2);b.Margin=new Thickness(2);
             b.Background=date==selected?Brush("#0B7184"):date==now?Brush("#D8F2D0"):holiday?Brush("#F9DFDF"):Brush("#E2EDF2");
@@ -95,14 +127,14 @@ public sealed class CalendarWindow : Window
             var tooltip=CalendarData.Persian(date)+(ev.Count>0?" • "+string.Join("، ",ev.Select(x=>x.Title)):"");
             b.ToolTip=tooltip;AutomationProperties.SetName(b,tooltip);cards.Children.Add(b);
         }
-        RenderDetails();
+        RenderDetails(preserveEditor);
     }
-    void RenderDetails()
+    void RenderDetails(bool preserveEditor=false)
     {
         details.Text=CalendarData.Persian(selected)+" | "+selected.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
         var p=CalendarData.Parts(selected);occasions.Children.Clear();
         foreach(var x in VisibleEvents(p.Year,p.Month,p.Day))occasions.Children.Add(Label((x.Holiday?"تعطیل • ":"مناسبت • ")+x.Title));
-        list.ItemsSource=entries.Where(x=>x.Day==selected).OrderBy(x=>x.Title).ToList();Clear();
+        if(!preserveEditor){list.ItemsSource=entries.Where(x=>x.Day==selected).OrderBy(x=>x.Title).ToList();Clear();}
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
     void Write(List<CalendarEntry> updated){if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}try{store.Save(updated);entries=updated;status.Text="تغییر ذخیره شد.";Render();}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");}}

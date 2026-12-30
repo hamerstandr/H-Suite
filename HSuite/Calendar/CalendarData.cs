@@ -74,6 +74,7 @@ public static class CalendarData
 public sealed class CalendarStore
 {
     readonly string file;
+    public string OccasionsFolder=>Path.Combine(Path.GetDirectoryName(file)!, "occasions");
     public CalendarStore(string path) => file=path;
     public List<CalendarEntry> Load()
     {

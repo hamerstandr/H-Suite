@@ -23,6 +23,41 @@ var xml=Path.Combine(root,"todo.xml");ToDoHWork2.WorkBook.Save(book,xml);
 var reload=ToDoHWork2.WorkBook.Load<ToDoHWork2.WorkBook>(xml)!;
 Check(ToDoHWork2.CalendarImport.Add(reload,transfer)==null&&reload.Works.Single().Items.Count==1,"ToDo replay deduplication survives XML save");
 File.WriteAllText(handoff,"{\"Version\":2}");try{CalendarTaskTransfer.Read(handoff);throw new Exception("bad package accepted");}catch(InvalidDataException){}Check(true,"invalid package rejected");
+// Generated structural fixture (not copied from a third-party calendar).
+var stamp=new DateTimeOffset(2026,12,30,12,0,0,TimeSpan.Zero);
+var html=new System.Text.StringBuilder("<input id=\"year\" value=\"1405\">");
+for(int m=1;m<=12;m++)for(int d=1;d<=12;d++){
+    var h=d<=2||(m==1&&d<=4||m==1&&d==12);
+    html.Append($"<div class=\"Yr-jba_root\"><span class=\"Yr-jba_root__date{(h?" Yr-jba_root__date__holiday":"")}\">{d}<!-- --> <!-- -->{(m==5?"اَمرداد":CalendarData.Months[m-1])}</span><span class=\"Yr-jba_root__event{(h?" Yr-jba_root__event__holiday":"")}\"><span class=\"oeYmpW_title   \">آزمون {m}-{d}</span></span>{(d==2?"<span class=\"Yr-jba_root__otherBase \">[ ۲ محرم ]</span>":"")}</div>");
+}
+html.Append("<div class=\"Yr-jba_root\"><span class=\"Yr-jba_root__date Yr-jba_root__date__holiday\">13<!-- --> <!-- -->فروردین</span><span class=\"Yr-jba_root__event Yr-jba_root__event__holiday\"><span class=\"oeYmpW_title   \">آزمون ۱۳</span></span></div>");
+var snapshot=AnnualOccasionCrawler.Parse(html.ToString(),1405,stamp);
+Check(snapshot.Events.Length==145&&snapshot.Events.Count(x=>x.Religious)==12&&snapshot.Events.Any(x=>x.Month==5&&x.Day==2&&x.Religious),"crawler parses 12 months and holidays");
+void Reject(string body,int year,string name){try{AnnualOccasionCrawler.Parse(body,year,stamp);throw new Exception("accepted bad input");}catch(InvalidDataException){}Check(true,name);}
+Reject(html.ToString(),1406,"reject wrong year");
+Reject("<html>challenge page</html>",1405,"reject blocked source");
+Reject(html.ToString().Replace("Yr-jba_root__event","changed"),1405,"reject source layout change");
+Reject(html.ToString().Replace("13<!-- --> <!-- -->فروردین","32<!-- --> <!-- -->فروردین"),1405,"reject impossible date");
+Reject(html.ToString().Replace("Yr-jba_root__event__holiday","ordinary"),1405,"reject missing holiday anchors");
+var cache=new OccasionCache(store.OccasionsFolder);
+Check(cache.Due(1405,stamp)&&cache.AutoEnabled,"first refresh due and enabled");
+cache.Save(snapshot,stamp);
+Check(cache.Load(1405,stamp)!.Events.SequenceEqual(snapshot.Events)&&!cache.Due(1405,stamp),"snapshot persistence and refresh throttle");
+Check(cache.Due(1405,stamp.AddHours(25))&&cache.Load(1406,stamp)==null,"expired snapshot retained, years isolated");
+try{cache.Save(snapshot with {Events=[]},stamp);throw new Exception("bad snapshot saved");}catch(InvalidDataException){}
+Check(cache.Load(1405,stamp)!.Events.Length==145&&store.Load().Single()==e,"invalid refresh preserves cache and personal entries");
+cache.AutoEnabled=false;Check(!new OccasionCache(store.OccasionsFolder).AutoEnabled,"auto setting persisted");cache.AutoEnabled=true;
+var cachePath=Path.Combine(store.OccasionsFolder,"occasions-1405.json");File.WriteAllText(cachePath,"{broken");Check(cache.Load(1405,stamp)==null,"corrupt cache falls back");
+cache.Save(snapshot,stamp);
+if(args.Contains("--live")){
+    var live=AnnualOccasionCrawler.FetchAsync(DateTimeOffset.UtcNow,CancellationToken.None).GetAwaiter().GetResult();
+    Check(live.Events.Length>=120,"live annual source validated");
+    Console.WriteLine($"LIVE year={live.Year} events={live.Events.Length} religious={live.Events.Count(x=>x.Religious)} holidays={live.Events.Count(x=>x.Holiday)}");
+    if(live.Year==1405) Check(live.Events.Any(x=>x.Month==4&&x.Day==4&&x.Religious&&x.Holiday)&&live.Events.Any(x=>x.Month==5&&x.Day==13&&x.Religious&&x.Holiday),"live Ashura and Arbaeen dates");
+    cache.Save(live,DateTimeOffset.UtcNow);Check(cache.Load(live.Year,DateTimeOffset.UtcNow)!.Events.Length==live.Events.Length&&store.Load().Single()==e,"live data cache and private records separate");
+}
+foreach(var f in Directory.GetFiles(store.OccasionsFolder))File.Delete(f);Directory.Delete(store.OccasionsFolder);
+
 Exception? layoutError=null;
 var ui = new System.Threading.Thread(()=>
 {
@@ -37,12 +72,18 @@ var ui = new System.Threading.Thread(()=>
             content.UpdateLayout();
             if(content.ActualWidth<=0||content.ActualHeight<=0)throw new Exception("Invalid WPF arrangement");
         }
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var titleBox=(System.Windows.Controls.TextBox)typeof(CalendarWindow).GetField("title",flags)!.GetValue(win)!;
+        var noteBox=(System.Windows.Controls.TextBox)typeof(CalendarWindow).GetField("note",flags)!.GetValue(win)!;
+        titleBox.Text="در حال ویرایش";noteBox.Text="یادداشت ذخیره نشده";
+        typeof(CalendarWindow).GetMethod("Render",flags|System.Reflection.BindingFlags.DeclaredOnly,null,[typeof(bool)],null)!.Invoke(win,[true]);
+        if(titleBox.Text!="در حال ویرایش"||noteBox.Text!="یادداشت ذخیره نشده")throw new Exception("Refresh cleared draft editor");
         win.Close(); app.Shutdown();
     }
     catch(Exception ex){layoutError=ex;}
 });
 ui.SetApartmentState(System.Threading.ApartmentState.STA);ui.Start();ui.Join();
 if(layoutError!=null)throw new Exception("WPF fixture layout",layoutError);
-Check(true,"WPF fixture arrange at compact and desktop size");
+Check(true,"WPF fixture arrange at compact and desktop size");Check(true,"refresh preserves unsaved draft");
 File.WriteAllText(path,"{broken");try{store.Load();throw new Exception("corrupt accepted");}catch(System.Text.Json.JsonException){}Check(File.ReadAllText(path)=="{broken","corrupt data preserved");
 }finally{foreach(var f in Directory.GetFiles(root))File.Delete(f);Directory.Delete(root);}
