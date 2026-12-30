@@ -46,11 +46,16 @@ internal static class ReconnectSmoke
         Check(grant!=grant with {Generation=Guid.NewGuid().ToString("N")},"revoked and re-enrolled generation differs");
         RunCngTls().GetAwaiter().GetResult();
     }
-    // Ephemeral key only, with the same no-export/signing policy as production.
+    // Random test-only named key, with the same no-export/signing policy as production.
+    // .NET attaches persisted CNG keys by provider/name; ephemeral keys require export.
+    // This test never opens the production key, and deletes the synthetic key in finally.
     // This checks the actual Kestrel HTTPS stack after the CNG wrappers are disposed.
     static async Task RunCngTls(){
+        string name="H Suite reconnect probe "+Guid.NewGuid().ToString("N");
+        var provider=CngProvider.MicrosoftSoftwareKeyStorageProvider;
+        try{
         X509Certificate2 cert;
-        using(var cng=CngKey.Create(CngAlgorithm.Rsa,null,ReconnectGrant.KeyParameters()))
+        using(var cng=CngKey.Create(CngAlgorithm.Rsa,name,ReconnectGrant.KeyParameters()))
         using(var rsa=new RSACng(cng)){
             if(cng.ExportPolicy!=CngExportPolicies.None||rsa.KeySize<2048)throw new InvalidOperationException("Nonexportable RSA-2048 policy missing");
             cert=LinkWindow.CreateCertificate(IPAddress.Loopback,rsa);
@@ -75,6 +80,9 @@ internal static class ReconnectSmoke
                 if(await client.GetStringAsync(app.Urls.Single()+"/probe")!="trusted-test")
                     throw new InvalidOperationException("CNG TLS probe failed");
             }finally{await app.StopAsync();}
+        }
+        }finally{
+            if(CngKey.Exists(name,provider)){using var cleanup=CngKey.Open(name,provider);cleanup.Delete();}
         }
     }
 }
