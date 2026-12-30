@@ -22,6 +22,7 @@ jobs:
       - run: node HSuite/Tests/browser-video-discovery.cjs
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
+      - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release
       - run: ./HSuite/Build.ps1
       - uses: actions/upload-artifact@v4
         with:
