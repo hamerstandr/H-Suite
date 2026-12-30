@@ -41,10 +41,12 @@ namespace ToDoHWork2
         internal void LayoutHeader(double width)
         {
             bool narrow=width<560;
-            Grid.SetRow(HeaderActions,narrow?1:0);
-            Grid.SetColumn(HeaderActions,narrow?0:1);
-            Grid.SetColumnSpan(HeaderActions,narrow?2:1);
-            HeaderActions.Margin=narrow?new Thickness(0,6,0,0):new Thickness(0);
+            HeaderIcon.Width=HeaderIcon.Height=narrow?30:38;
+            HeaderIcon.Margin=new Thickness(0,0,narrow?5:10,0);
+            HeaderTitle.FontSize=narrow?17:20;
+            HeaderSubtitle.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
+            ImportCalendarButton.Padding=NewListButton.Padding=narrow?new Thickness(7,6,7,6):new Thickness(12,7,12,7);
+            ImportCalendarButton.FontSize=NewListButton.FontSize=narrow?12:13;
         }
         private void AddWorkBook(Page page)
         {
