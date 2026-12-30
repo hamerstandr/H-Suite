@@ -27,6 +27,7 @@ public sealed class LinkWindow:Window
     readonly CancellationTokenSource life=new();
     X509Certificate2? nativeCertificate;
     SharedAudio[] sharedPlaylist=Array.Empty<SharedAudio>();
+    readonly CheckBox allowDownloadCenter=new(){Content="مرکز دانلود گوشی؛ نمایش صف و درخواست عملیات با تأیید رایانه",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox allowPlaylist=new(){
         Content="اشتراک فهرست پخش Music Player H با گوشی",
         Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)
@@ -137,7 +138,7 @@ public sealed class LinkWindow:Window
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         panel.Children.Add(manageTrust);
-        if(mode=="remote")panel.Children.Add(allowPlaylist);
+        if(mode=="remote"){panel.Children.Add(allowPlaylist);panel.Children.Add(allowDownloadCenter);}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
@@ -165,6 +166,7 @@ public sealed class LinkWindow:Window
         allowRemoteFiles.IsEnabled=enabled;
         allowRemoteClipboard.IsEnabled=enabled;
         allowPlaylist.IsEnabled=enabled;
+        allowDownloadCenter.IsEnabled=enabled;
         clearRemoteFiles.IsEnabled=enabled;
     }
     async Task Launch(bool native=false){
@@ -184,10 +186,16 @@ public sealed class LinkWindow:Window
         var files=Array.Empty<string>();
         bool remoteFilesEnabled=false;
         ManagedDownloadEntry[]? remoteDownloads=null;
+        bool remoteDownloadCenterEnabled=false;
         if(native && mode=="remote"){
             remoteFilesEnabled=allowRemoteFiles.IsChecked==true;
             if(remoteFilesEnabled)files=remoteSelected;
-            if(MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
+            if(allowDownloadCenter.IsChecked==true){
+                var result=await DownloadCenterPipe.SendAsync(new("list"),life.Token);
+                remoteDownloadCenterEnabled=result is {Ok:true,Entries:not null};
+                if(!remoteDownloadCenterEnabled)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Studio را روشن کنید. مرکز دانلود در این نشست فعال نیست.",Title);
+            }
+            if(!remoteDownloadCenterEnabled&&MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
                 var snapshot=await ManagedDownloadPipe.ReadAsync(life.Token);
                 if(snapshot==null)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Suite را روشن کنید، سپس نشست تازه‌ای بسازید. فهرست دانلود در این نشست فعال نیست.",Title);
@@ -237,7 +245,7 @@ public sealed class LinkWindow:Window
         var generation=++transferGeneration;
         bool remoteClipboardEnabled=native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
         var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,remoteClipboardEnabled:remoteClipboardEnabled,
-            confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
+            confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update),remoteDownloadCenterEnabled:remoteDownloadCenterEnabled);
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
@@ -261,6 +269,7 @@ public sealed class LinkWindow:Window
             status.Text+=sharedPlaylist.Length>0?$"\n{sharedPlaylist.Length} آهنگ از فهرست پخش در این نشست در دسترس است.":
                 "\nآهنگ قابل پخش پیدا نشد. در Music Player H فایل صوتی محلی به فهرست اضافه کنید و نشست تازه‌ای بسازید.";
         if(remoteClipboardEnabled)status.Text+="\nاشتراک متن با تأیید جداگانه فعال است.";
+        if(remoteDownloadCenterEnabled)status.Text+="\nمرکز دانلود گوشی فعال است؛ هر عملیات نیاز به تأیید جداگانه دارد.";
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
         if(remoteDownloads!=null)status.Text+="\nدانلودهای کامل قابل نمایش: "+remoteDownloads.Length+"؛ هر دریافت با اجازهٔ رایانه.";
         _=Expire(app);
@@ -399,6 +408,7 @@ public sealed class LinkWindow:Window
         catch(OperationCanceledException){}
     }
     async Task Stop(){
+        allowDownloadCenter.IsChecked=false;
         transferGeneration++;SetSharingEditable(true);
         if(mode=="remote"){
             trustedNotice?.Dispose();trustedNotice=null;
@@ -456,6 +466,18 @@ public sealed class LinkWindow:Window
             return MessageBox.Show(this,"گوشی جفت‌شده می‌خواهد این دانلود کامل را دریافت کند:\n"+value+"\nاجازه می‌دهید؟",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes?"OK":null;
         }
+        if(action.StartsWith("dc_",StringComparison.Ordinal)){
+            string? message=action switch{
+                "dc_enqueue"=>"این پیوند عمومی به صف دانلود رایانه اضافه و شروع شود؟",
+                "dc_remove"=>"فقط این ردیف از فهرست مدیر دانلود حذف شود؟ فایل رایانه باقی می‌ماند.",
+                "dc_delete"=>"این فایل دانلودشده به سطل بازیافت ویندوز منتقل شود؟ سابقهٔ دانلود باقی می‌ماند.",
+                "dc_receive"=>"این فایل به گوشی جفت‌شده ارسال شود؟",
+                "dc_stream"=>"پخش ویدیو/صوت این فایل در همین نشست گوشی مجاز شود؟",
+                _=>null};
+            if(message==null)return null;
+            return MessageBox.Show(this,message+"\n\n"+value,Title,
+                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes&&server!=null?"OK":null;
+        }
         if(action is not ("read" or "write"))return null;
         bool read=action=="read";
         string text;
@@ -479,7 +501,7 @@ public sealed class LinkWindow:Window
         try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){return null;}
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteClipboardEnabled=false)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteDownloadCenterEnabled=false,Func<DownloadCenterRequest,CancellationToken,Task<DownloadCenterReply?>>? downloadCenterExchange=null,bool remoteClipboardEnabled=false)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -515,9 +537,11 @@ public sealed class LinkWindow:Window
         bool downloadsEnabled=mode=="remote"&&confirmPair!=null&&completedDownloads!=null;
         var remoteFiles=(mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled)?RemoteTransfer.Selected(files):Array.Empty<ManagedDownloadEntry>();
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
+        bool downloadCenterEnabled=mode=="remote"&&cert!=null&&confirmPair!=null&&remoteDownloadCenterEnabled;
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
+            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
         app.MapGet("/session",SessionInfo);
+        if(downloadCenterEnabled)new DownloadCenterSession(downloadCenterExchange??DownloadCenterPipe.SendAsync,confirm,()=>downloadCenterExchange!=null||Bus.Enabled).Map(app);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
             string? mark=null;

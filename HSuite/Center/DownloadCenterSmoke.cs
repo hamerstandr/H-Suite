@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using H.Core;
+
+namespace H.Center;
+
+internal static class DownloadCenterSmoke
+{
+    static void Check(bool condition,string label){if(!condition)throw new IOException("Download center QA: "+label);}
+    static int AvailablePort(){using var l=new TcpListener(IPAddress.Loopback,0);l.Start();return ((IPEndPoint)l.LocalEndpoint).Port;}
+    internal static async Task Run()
+    {
+        await RemoteDownloadPolicy.ExerciseSyntheticAsync();
+        await DownloadCenterPipe.ExerciseSyntheticAsync();
+        var folder=Directory.CreateTempSubdirectory("hsuite-download-center-fixture-");
+        string path=Path.Combine(folder.FullName,"fixture.mp4");
+        try{
+            var data=new byte[160000];new Random(51).NextBytes(data);await File.WriteAllBytesAsync(path,data);
+            var media=DownloadCenterFile.Describe(new(Guid.NewGuid(),"fixture.mp4",data.Length,data.Length,"completed",true),path)!;
+            Check(media?.Identity!=null,"verified local identity");
+            var active=new DownloadCenterEntry(Guid.NewGuid(),"archive.zip",100,20,"downloading",false);
+            var rows=new List<DownloadCenterEntry>{media,active};
+            bool allow=true;int approvals=0,enqueued=0,removed=0,deleted=0;
+            Task<DownloadCenterReply?> Exchange(DownloadCenterRequest q,CancellationToken ct){
+                switch(q.Action){
+                    case "list":return Task.FromResult<DownloadCenterReply?>(new(true,rows.ToArray()));
+                    case "enqueue":enqueued++;return Task.FromResult<DownloadCenterReply?>(new(RemoteDownloadPolicy.TryAddress(q.Url,out _)));
+                    case "remove":removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
+                    case "delete":deleted++;return Task.FromResult<DownloadCenterReply?>(new(q.Expected!=null&&DownloadCenterFile.Same(media,q.Expected)));
+                    default:return Task.FromResult<DownloadCenterReply?>(new(false));
+                }
+            }
+            using var cert=LinkWindow.CreateNativeCertificate(IPAddress.Loopback);
+            string pin=cert.GetCertHashString(HashAlgorithmName.SHA256),key=new('A',48);int port=AvailablePort();
+            await using var app=LinkWindow.Create("remote",[],key,IPAddress.Loopback,cert,(action,value)=>{
+                approvals++;return Task.FromResult<string?>(allow?"OK":null);
+            },confirmPair:()=>Task.FromResult(true),port:port,remoteDownloadCenterEnabled:true,downloadCenterExchange:Exchange);
+            await app.StartAsync();
+            try{
+                using var handler=new HttpClientHandler{UseCookies=true,CookieContainer=new CookieContainer(),AllowAutoRedirect=false,
+                    ServerCertificateCustomValidationCallback=(_,peer,_,errors)=>peer!=null&&peer.GetCertHashString(HashAlgorithmName.SHA256)==pin&&
+                    (errors&~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors)==0};
+                using var client=new HttpClient(handler){BaseAddress=new Uri("https://127.0.0.1:"+port)};
+                client.DefaultRequestHeaders.Add("X-HSuite","1");
+                async Task Status(Task<HttpResponseMessage> task,HttpStatusCode expected){using var response=await task;Check(response.StatusCode==expected,expected+" vs "+response.StatusCode+" at "+response.RequestMessage?.RequestUri?.AbsolutePath);}
+                await Status(client.GetAsync("/download-center"),HttpStatusCode.Forbidden);
+                client.DefaultRequestHeaders.Add("X-Code",key);
+                using(var res=await client.PostAsync("/pair",null)){using var info=JsonDocument.Parse(await res.Content.ReadAsStringAsync());Check(info.RootElement.GetProperty("downloadCenterEnabled").GetBoolean(),"session capability");}
+                client.DefaultRequestHeaders.Remove("X-Code");
+                int mediaId,activeId;
+                async Task<string> GetList()=>await client.GetStringAsync("/download-center");
+                string raw=await GetList();Check(!raw.Contains(folder.FullName,StringComparison.OrdinalIgnoreCase)&&!raw.Contains("LocalPath",StringComparison.OrdinalIgnoreCase)&&!raw.Contains("identity",StringComparison.OrdinalIgnoreCase),"metadata privacy");
+                using(var list=JsonDocument.Parse(raw)){
+                    var one=list.RootElement[0];mediaId=one.GetProperty("id").GetInt32();activeId=list.RootElement[1].GetProperty("id").GetInt32();
+                    Check(one.GetProperty("canStream").GetBoolean()&&one.GetProperty("canReceive").GetBoolean()&&one.GetProperty("canDelete").GetBoolean()&&!list.RootElement[1].GetProperty("canRemove").GetBoolean(),"action availability");
+                }
+                rows.Reverse();
+                using(var list=JsonDocument.Parse(await GetList()))Check(list.RootElement[1].GetProperty("id").GetInt32()==mediaId,"stable reorder");
+                await Status(client.PostAsync("/download-center/"+activeId+"/remove",new StringContent("")),HttpStatusCode.Conflict);
+                await Status(client.PostAsync("/download-center/enqueue",new StringContent("http://127.0.0.1/a")),HttpStatusCode.BadRequest);
+                allow=false;
+                await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/archive.zip")),HttpStatusCode.Forbidden);
+                await Status(client.GetAsync("/download-center/"+mediaId+"/file"),HttpStatusCode.Forbidden);
+                Check(enqueued==0&&removed==0&&deleted==0,"denied operations no mutation");
+                allow=true;
+                await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/archive.zip")),HttpStatusCode.OK);
+                Check(enqueued==1,"enqueue delegated exactly once");
+                using(var response=await client.GetAsync("/download-center/"+mediaId+"/file"))Check(response.StatusCode==HttpStatusCode.OK&&(await response.Content.ReadAsByteArrayAsync()).SequenceEqual(data),"file bytes");
+                string token;
+                using(var response=await client.PostAsync("/download-center/"+mediaId+"/stream",new StringContent(""))){
+                    using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());token=json.RootElement.GetProperty("token").GetString()!;
+                    Check(response.StatusCode==HttpStatusCode.OK&&token.Length==48&&json.RootElement.GetProperty("mime").GetString()=="video/mp4","stream token");
+                }
+                var resource="/download-center/"+mediaId+"/stream/"+token;
+                await Status(client.GetAsync(resource),HttpStatusCode.RequestedRangeNotSatisfiable);
+                using(var multi=new HttpRequestMessage(HttpMethod.Get,resource)){multi.Headers.Add("Range","bytes=0-1,3-4");await Status(client.SendAsync(multi),HttpStatusCode.RequestedRangeNotSatisfiable);}
+                using(var large=new HttpRequestMessage(HttpMethod.Get,resource)){large.Headers.Range=new(0,131072);await Status(client.SendAsync(large),HttpStatusCode.RequestedRangeNotSatisfiable);}
+                using(var request=new HttpRequestMessage(HttpMethod.Get,resource)){
+                    request.Headers.Range=new(10,131081);using var res=await client.SendAsync(request);
+                    Check(res.StatusCode==HttpStatusCode.PartialContent&&res.Content.Headers.ContentRange?.Length==data.Length&&
+                        (await res.Content.ReadAsByteArrayAsync()).SequenceEqual(data.Skip(10).Take(131072)),"exact bounded stream");
+                }
+                using(var request=new HttpRequestMessage(HttpMethod.Get,"/download-center/"+activeId+"/stream/"+token)){
+                    request.Headers.Range=new(0,1);await Status(client.SendAsync(request),HttpStatusCode.NotFound);
+                }
+                allow=false;
+                await Status(client.PostAsync("/download-center/"+mediaId+"/delete",new StringContent("")),HttpStatusCode.Forbidden);
+                Check(deleted==0&&File.Exists(path),"delete denial untouched");
+                allow=true;
+                await Status(client.PostAsync("/download-center/"+mediaId+"/delete",new StringContent("")),HttpStatusCode.OK);
+                Check(deleted==1&&rows.Count==2,"delete command distinct from remove (synthetic provider; no shell deletion)");
+                using(var request=new HttpRequestMessage(HttpMethod.Get,resource)){request.Headers.Range=new(0,1);await Status(client.SendAsync(request),HttpStatusCode.NotFound);}
+                await Status(client.PostAsync("/download-center/"+mediaId+"/remove",new StringContent("")),HttpStatusCode.OK);
+                Check(removed==1&&File.Exists(path),"list-only leaves file");
+                await Status(client.GetAsync("/download-center/"+mediaId+"/file"),HttpStatusCode.NotFound);
+                File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(10));
+                using var stale=DownloadCenterFile.OpenVerified(media);Check(stale==null,"changed file fails identity check");
+                Check(approvals==8,"approval counts "+approvals);
+            }finally{await app.StopAsync();}
+            Console.WriteLine("Download Center QA PASS: direct URL/DNS/redirect policy, same-user Studio relay, paired live list, stable IDs, file bytes, bounded ranges, denial, distinct remove/delete, stale identity.");
+        }finally{folder.Delete(true);}
+    }
+}

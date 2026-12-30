@@ -54,6 +54,8 @@ namespace DownloadManagerH.Models
         public Guid TransferId { get; set; }
         // Video section uses a restricted direct-file transfer, separate from ordinary downloads.
         public bool AuthorizedDirectVideo { get; set; }
+        // Persist the phone-origin restriction across resume or restart.
+        public bool RemotePublicDownload { get; set; }
         public string? Validator { get; set; }
         // Optional trusted hash supplied by the user; result records the check at completion.
         public string? ExpectedSha256 { get; set; }

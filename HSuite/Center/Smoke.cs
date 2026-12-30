@@ -13,6 +13,8 @@ internal static class Smoke
  internal static async Task Run(){
     await RemoteClipboardSmoke.Run();
     if(Environment.GetEnvironmentVariable("HSUITE_CLIPBOARD_SMOKE_ONLY")=="1")return;
+    await DownloadCenterSmoke.Run();
+    if(Environment.GetEnvironmentVariable("HSUITE_DOWNLOAD_CENTER_SMOKE_ONLY")=="1")return;
     await DropFlowSmoke.Run();
     await RemoteTransferSmoke.Run();
     if(Environment.GetEnvironmentVariable("HSUITE_REMOTE_TRANSFER_SMOKE_ONLY")=="1")return;

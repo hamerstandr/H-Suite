@@ -295,6 +295,7 @@ namespace DownloadManagerH.Models
 
 
         // متدهای شروع، توقف، ادامه و مدیریت دانلودها با مدیریت خطا
+        internal bool IsRunning(DownloadItem item)=>running.ContainsKey(item);
         public async Task<bool> StartDownloadAsync(DownloadItem item)
         {
             if (!running.TryAdd(item, 0)) return false;
@@ -308,12 +309,13 @@ namespace DownloadManagerH.Models
             await downloadSemaphore.WaitAsync();
 
             
-            _logger.LogDownloadEvent(item, "شروع دانلود", new { Url = item.Url, FileName = item.FileName });
+            _logger.LogDownloadEvent(item, "شروع دانلود", new { Url = item.RemotePublicDownload ? "(phone public file)" : item.Url, FileName = item.FileName });
             
             try
             {
                 item.Status = DownloadStatus.Downloading;
                 if (item.AuthorizedDirectVideo) VideoDownloadSource.ValidateTransferAddress(item);
+                if(item.RemotePublicDownload&&!H.Core.RemoteDownloadPolicy.TryAddress(item.Url,out _))throw new IOException("Only public direct links are permitted.");
                 item.VerifiedSha256 = null;
                 if (!FileIntegrity.TryNormalize(item.ExpectedSha256, out var expectedHash))
                     throw new IOException("هش مرجع SHA-256 باید ۶۴ رقم هگزادسیمال باشد.");
@@ -368,7 +370,7 @@ namespace DownloadManagerH.Models
                     if (!Uri.TryCreate(item.Url, UriKind.Absolute, out Uri? uri))
                     {
                         item.Status = DownloadStatus.Failed;
-                        var errorMsg = $"آدرس URL نامعتبر است: {item.Url}";
+                        var errorMsg = $"آدرس URL نامعتبر است: {(item.RemotePublicDownload?"":item.Url)}";
                         currentDownloadErrors.Add(errorMsg);
                         _logger.LogError(errorMsg, null, item);
                         _logger.LogDownloadEvent(item, "دانلود ناموفق - URL نامعتبر");
@@ -381,7 +383,7 @@ namespace DownloadManagerH.Models
                     {
                         // دریافت HttpClient از connection pool
                         var host = uri.Host;
-                        var client = item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                        var client = item.RemotePublicDownload ? H.Core.RemoteDownloadPolicy.Client : item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
                             (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                         
                         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -395,7 +397,7 @@ namespace DownloadManagerH.Models
                             item.Status = DownloadStatus.Failed;
                             var errorMsg = $"خطا در دریافت اطلاعات فایل. کد خطا: {response.StatusCode}";
                             currentDownloadErrors.Add(errorMsg);
-                            _logger.LogError(errorMsg, null, new { Url = item.Url, StatusCode = response.StatusCode });
+                            _logger.LogError(errorMsg, null, new { Url = item.RemotePublicDownload ? "(phone public file)" : item.Url, StatusCode = response.StatusCode });
                             _logger.LogDownloadEvent(item, "دانلود ناموفق - خطای HTTP");
                             ShowDownloadErrorSummary(item, currentDownloadErrors);
                             pooledClient?.ReportError();
@@ -771,7 +773,7 @@ namespace DownloadManagerH.Models
 
                 // دریافت HttpClient از connection pool
                 var host = uri.Host;
-                var client = item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
+                var client = item.RemotePublicDownload ? H.Core.RemoteDownloadPolicy.Client : item.AuthorizedDirectVideo ? VideoDownloadSource.Client :
                     (pooledClient = await _connectionPool.GetHttpClientAsync(host)).Client;
                 
                 // ثبت فایل موقت برای پاک‌سازی

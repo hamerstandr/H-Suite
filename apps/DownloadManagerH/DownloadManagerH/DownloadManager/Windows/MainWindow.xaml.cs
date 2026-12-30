@@ -95,6 +95,9 @@ namespace DownloadManagerH.Windows
                     .Take(H.Core.ManagedDownloadPipe.MaxEntries).ToArray(),
                     System.Windows.Threading.DispatcherPriority.Background,cancel).Task);
             Closed += (_,_) => completedBridge.Dispose();
+            var downloadCenterBridge=new H.Core.DownloadCenterPipe(async(q,ct)=>
+                await Dispatcher.InvokeAsync(()=>HandleCenterDownload(q,ct),System.Windows.Threading.DispatcherPriority.Background,ct).Task);
+            Closed += (_,_)=>downloadCenterBridge.Dispose();
 
             // اضافه کردن event handlers
             manager.DownloadAdded += Manager_DownloadAdded;
