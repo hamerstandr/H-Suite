@@ -867,7 +867,7 @@ namespace DownloadManagerH.Windows
                     }
                     else
                     {
-                        var dialog = new Windows.Dialog.InputDialog();
+                        var dialog = new Windows.Dialog.InputDialog(suggestClipboard: false);
                         dialog.txtUrl.Text = urls[0];
                         dialog.txtFileName.Text = System.IO.Path.GetFileName(new Uri(urls[0]).AbsolutePath);
                         dialog.txtSavePath.Text = Settings.DefaultDownloadPath;

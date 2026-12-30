@@ -161,7 +161,8 @@ namespace MusicPlayerH
             var client = content.RenderSize;
             var width = client.Width + content.Margin.Left + content.Margin.Right;
             var height = client.Height + content.Margin.Top + content.Margin.Bottom;
-            var bitmap = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
+            const int dpi = 96;
+            var bitmap = new RenderTargetBitmap((int)width, (int)height, dpi, dpi, PixelFormats.Pbgra32);
             // Draw in client coordinates, independent of the RTL window transform and outer margin.
             var drawing = new DrawingVisual();
             using (var dc = drawing.RenderOpen())
@@ -178,6 +179,19 @@ namespace MusicPlayerH
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var file = File.Create(Path.Combine(folder, name + ".png"));
             encoder.Save(file);
+            if (name == "layout-480")
+            {
+                foreach (int density in new[] { 120, 144, 192 })
+                {
+                    var large = new RenderTargetBitmap((int)Math.Ceiling(width*density/96d),
+                        (int)Math.Ceiling(height*density/96d), density, density, PixelFormats.Pbgra32);
+                    large.Render(drawing);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(large));
+                    using var scaled = File.Create(Path.Combine(folder, $"player-{density}.png"));
+                    png.Save(scaled);
+                }
+            }
         }
 
         private async void OnStart(object sender, StartupEventArgs e)

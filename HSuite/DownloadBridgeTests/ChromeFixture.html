@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>QA</title>
+<script src="bridge.js"></script>
+<output id="frame"></output>
+<script>
+// Local, single-use test page. No extension installation, permissions or network.
+const api = {
+  permissions: { contains: async () => true },
+  runtime: { sendNativeMessage(host, payload, callback) {
+    if (host !== 'ir.hamed.downloadmanager') throw Error('Unexpected host');
+    document.querySelector('#frame').textContent = JSON.stringify(payload);
+    callback({cancelled:true});
+  }}
+};
+nativeRequest(api, 'review', ['https://example.com/qa-redirect.zip'], false);
+</script>

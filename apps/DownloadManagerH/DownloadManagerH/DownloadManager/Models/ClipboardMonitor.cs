@@ -10,12 +10,18 @@ namespace DownloadManagerH.Models
         private readonly DispatcherTimer timer;
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern uint GetClipboardSequenceNumber();
+        private readonly Func<uint> sequenceNumber;
+        private readonly Func<string> readText;
         private uint lastSequence;
         private bool reviewing;
         public bool IsEnabled { get; set; } = true;
         public event Action<string>? NewUrlFound;
-        public ClipboardMonitor()
+        public ClipboardMonitor() : this(GetClipboardSequenceNumber, System.Windows.Clipboard.GetText) { }
+
+        internal ClipboardMonitor(Func<uint> sequenceNumber, Func<string> readText)
         {
+            this.sequenceNumber = sequenceNumber;
+            this.readText = readText;
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             timer.Tick += Timer_Tick;
         }
@@ -23,7 +29,7 @@ namespace DownloadManagerH.Models
         {
             if (timer.IsEnabled || !IsEnabled) return;
             // Do not replay text that predates startup or explicit enablement.
-            lastSequence = GetClipboardSequenceNumber();
+            lastSequence = sequenceNumber();
             timer.Start();
         }
         public void Stop()
@@ -56,21 +62,23 @@ namespace DownloadManagerH.Models
             }
             return string.Join(Environment.NewLine, lines.Select(line => new Uri(line).AbsoluteUri).Distinct(StringComparer.Ordinal));
         }
-        private void Timer_Tick(object? sender, EventArgs e)
+        private void Timer_Tick(object? sender, EventArgs e) => Poll();
+
+        internal void Poll()
         {
-            if (!IsEnabled || reviewing) return;
-            var sequence = GetClipboardSequenceNumber();
+            if (!timer.IsEnabled || !IsEnabled || reviewing) return;
+            var sequence = sequenceNumber();
             if (sequence == 0 || sequence == lastSequence) return;
             string text;
             try
             {
-                text = FilterClipboardText(System.Windows.Clipboard.GetText());
+                text = FilterClipboardText(readText());
             }
             catch (System.Runtime.InteropServices.ExternalException)
             {
                 return; // Another process owns the clipboard. Retry this change on the next tick.
             }
-            if (GetClipboardSequenceNumber() != sequence) return;
+            if (!IsEnabled || !timer.IsEnabled || sequenceNumber() != sequence) return;
             lastSequence = sequence;
             if (text.Length == 0) return;
             reviewing = true;

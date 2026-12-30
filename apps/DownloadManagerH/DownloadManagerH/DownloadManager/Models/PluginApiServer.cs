@@ -540,7 +540,7 @@ namespace DownloadManagerH.Models
                     {
                         try
                         {
-                            var dialog = new InputDialog { WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen, ShowActivated=true, Topmost=true };
+                            var dialog = new InputDialog(suggestClipboard: false) { WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen, ShowActivated=true, Topmost=true };
                             dialog.txtUrl.Text = linkData.Url;
                             dialog.txtFileName.Text = FileLinkInfo.EpisodeName(linkData.Url) ?? ExtractFileName(linkData.Url, linkData.Filename);
                             dialog.txtSavePath.Text = Settings.DefaultDownloadPath;

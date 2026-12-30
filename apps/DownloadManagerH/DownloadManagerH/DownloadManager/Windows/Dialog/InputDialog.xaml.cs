@@ -23,7 +23,9 @@ namespace DownloadManagerH.Windows.Dialog
         public bool ShouldStartDownload { get; private set; } = false;
         private List<string> groups = new List<string>();
         
-        public InputDialog()
+        public InputDialog() : this(true) { }
+
+        internal InputDialog(bool suggestClipboard)
         {
             InitializeComponent();
             txtUrl.TextChanged += (_, _) =>
@@ -45,7 +47,7 @@ namespace DownloadManagerH.Windows.Dialog
             txtSavePath.Text = Settings.DefaultDownloadPath;
             // بررسی کلیپ‌بورد
             string clipboard = "";
-            if (Settings.MonitorClipboard)
+            if (suggestClipboard && Settings.MonitorClipboard)
             {
                 try { clipboard = System.Windows.Clipboard.GetText(); }
                 catch (System.Runtime.InteropServices.ExternalException) { /* Clipboard in use. */ }

@@ -21,7 +21,9 @@ static class Program {
  static async Task Run(){
   // New temporary application name: never use the installed user's downloads or token.
   DownloadManagerH.App.appName="HSuite-BridgeQA-"+Guid.NewGuid().ToString("N");
-  Settings.PluginApiToken=Guid.NewGuid().ToString("N");
+  Settings.MonitorClipboard=false;
+  await MediaChecks.Run();
+  Settings.PluginApiToken=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N");
   Settings.DefaultDownloadPath=Path.Combine(Settings.DataDirectory,"downloads");
   Settings.AddDownloadsDirectly=true;
   var logger=LoggerFactory.CreateMemoryLogger();
@@ -50,6 +52,7 @@ static class Program {
     response.EnsureSuccessStatusCode();using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     if(!json.RootElement.GetProperty("success").GetBoolean()||json.RootElement.GetProperty("addedCount").GetInt32()!=1||manager.Downloads.Count!=1)throw new Exception("queue");
   }
+  await MediaChecks.Review(port, manager);
   // Queue-only: no real download or network destination accessed.
   Console.WriteLine("PASS actual loopback authentication, credential rejection, public URL queue and status; isolated fixture");
  }
