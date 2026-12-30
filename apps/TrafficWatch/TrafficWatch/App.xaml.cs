@@ -48,6 +48,9 @@ namespace TrafficWatch
         private readonly CancellationTokenSource startupCancellation = new CancellationTokenSource();
         private bool startupComplete, exiting;
         private readonly StartupStatus startupStatus = new StartupStatus();
+        private readonly System.Collections.Generic.List<string> startupWarnings = new();
+        internal void StartupPhase(string phase) => startupStatus.Phase(phase);
+        internal void StartupWarning(string component, Exception ex) { lock (startupWarnings) startupWarnings.Add(component + ":" + ex.GetType().Name); }
         private CompanionStatus.Publisher? publisher;
         internal string CompanionSummary {get;private set;} = "H Suite • آفلاین";
         
@@ -90,7 +93,7 @@ namespace TrafficWatch
                         throw new InvalidOperationException("Capture device initialization unavailable.");
                     token.ThrowIfCancellationRequested();
                     startupStatus.Phase("dashboard-addons");
-                    try { DashboardAddonService.Instance.Initialize(); } catch (Exception ex) { startupStatus.Error(ex.GetType().Name); throw; }
+                    try { DashboardAddonService.Instance.Initialize(); } catch (Exception ex) { StartupWarning("dashboard-addons", ex); }
                     token.ThrowIfCancellationRequested();
                 }, TimeSpan.FromSeconds(15), startupCancellation);
                 if (exiting) return;
@@ -104,11 +107,21 @@ namespace TrafficWatch
                 startupStatus.Phase("main-view");
                 InitViewAndNeedClosedResourcees();
                 startupStatus.Phase("companion");
-                publisher = new CompanionStatus.Publisher("traffic",()=>1,
-                    online=>CompanionSummary=online?"H Suite | Online":"H Suite | Offline");
+                try
+                {
+                    publisher = new CompanionStatus.Publisher("traffic",()=>1,
+                        online=>CompanionSummary=online?"H Suite | Online":"H Suite | Offline");
+                }
+                catch (Exception ex) { StartupWarning("companion", ex); }
                 startupStatus.Phase("local-server");
-                _Server = new Server();
-                if (Settings.Default.WebServerEnabled) _Server.Start();
+                try
+                {
+                    _Server = new Server();
+                    if (Settings.Default.WebServerEnabled) _Server.Start();
+                }
+                catch (Exception ex) { StartupWarning("local-server", ex); }
+                lock (startupWarnings)
+                    startupStatus.Phase("monitor-ready", $"warnings={string.Join(",", startupWarnings)}");
                 startupStatus.Finish("Ready");
                 startupComplete = true;
                 MainWindow = mainWindow;
@@ -273,7 +286,9 @@ namespace TrafficWatch
         }
         private void InitViewAndNeedClosedResourcees()
         {
+            StartupPhase("main-view-construction");
             mainWindow = new PopWindow();
+            StartupPhase("main-view-position");
             if (Settings.Default.MainWindowLeft > -200000 && Settings.Default.MainWindowTop > -200000)
             {
                 mainWindow.Left = Settings.Default.MainWindowLeft;
@@ -296,10 +311,16 @@ namespace TrafficWatch
                     mainWindow.UpdateWindowPosition();
                 }));
             }
+            StartupPhase("main-view-show");
             mainWindow.Show();
-            CheckScreenCount();
-            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
-            SystemParameters.StaticPropertyChanged += SystemParameters_StaticPropertyChanged;
+            StartupPhase("main-view-display-events");
+            try
+            {
+                CheckScreenCount();
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+                SystemParameters.StaticPropertyChanged += SystemParameters_StaticPropertyChanged;
+            }
+            catch (Exception ex) { StartupWarning("display-events", ex); }
             timer.Elapsed += Timer_Elapsed;
             timer.Enabled = true;
         }

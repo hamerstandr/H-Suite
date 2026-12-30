@@ -1,4 +1,4 @@
-﻿
+
 using TrafficWatch.Services;
 using System;
 using System.Collections.Generic;
@@ -25,39 +25,49 @@ namespace TrafficWatch
     {
 
         #region Network
-        readonly List<NetworkInterface> goodAdapters = new List<NetworkInterface>();
-        /// <summary>
-        /// Initialize all network interfaces on this computer
-        /// </summary>
-        private void InitializeNetworkInterface()
+        private sealed record AdapterInfo(string Name, string Type, string Address);
+        private readonly List<AdapterInfo> goodAdapters = new();
+        private int pendingAdapterSnapshot;
+        // Adapter metadata is secondary to captured traffic. Never block the dispatcher
+        // or reset valid capture measurements when Windows network queries are unavailable.
+        private async void InitializeNetworkInterface()
         {
-            var nicArr = NetworkInterface.GetAllNetworkInterfaces();
-
-            goodAdapters.Clear();
-            foreach (NetworkInterface nicnac in nicArr)
+            if (System.Threading.Interlocked.Exchange(ref pendingAdapterSnapshot, 1) != 0) return;
+            try
             {
-                if (nicnac.SupportsMulticast && nicnac.GetIPv4Statistics().UnicastPacketsReceived >= 1 && nicnac.OperationalStatus.ToString() == "Up")
+                var snapshot = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    goodAdapters.Add(nicnac);
-                    //cmbInterface.Items.Add(nicnac.Name);
-                }
-
-            }
-            if (goodAdapters.Count != cmbInterface.Items.Count && goodAdapters.Count != 0)
-            {
+                    var adapters = new List<AdapterInfo>();
+                    foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        try
+                        {
+                            if (nic.OperationalStatus != OperationalStatus.Up ||
+                                nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                            string address = "—";
+                            foreach (var info in nic.GetIPProperties().UnicastAddresses)
+                            {
+                                if (info.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                                { address = info.Address.ToString(); break; }
+                            }
+                            adapters.Add(new AdapterInfo(nic.Name, nic.NetworkInterfaceType.ToString(), address));
+                        }
+                        catch (Exception ex) { Trace.TraceWarning("TrafficWatch adapter metadata: {0}", ex.GetType().Name); }
+                    }
+                    return adapters;
+                });
+                if (Dispatcher.HasShutdownStarted) return;
+                var selection = cmbInterface.SelectedItem as string;
+                goodAdapters.Clear();
+                goodAdapters.AddRange(snapshot);
                 cmbInterface.Items.Clear();
-                foreach (NetworkInterface gadpt in goodAdapters)
-                {
-                    cmbInterface.Items.Add(gadpt.Name);
-                }
-                cmbInterface.SelectedIndex = 0;
+                foreach (var adapter in goodAdapters) cmbInterface.Items.Add(adapter.Name);
+                cmbInterface.SelectedIndex = selection != null && cmbInterface.Items.Contains(selection)
+                    ? cmbInterface.Items.IndexOf(selection) : (goodAdapters.Count > 0 ? 0 : -1);
             }
-            if (goodAdapters.Count == 0) cmbInterface.Items.Clear();
+            catch (Exception ex) { Trace.TraceWarning("TrafficWatch adapter snapshot: {0}", ex.GetType().Name); }
+            finally { System.Threading.Interlocked.Exchange(ref pendingAdapterSnapshot, 0); }
         }
-
-        
-        
-
         int refresh = 11;
 
         #endregion
@@ -66,8 +76,10 @@ namespace TrafficWatch
         public static PopWindow Me;
         public PopWindow()
         {
+            (Application.Current as App)?.StartupPhase("main-view-xaml");
             InitializeComponent();
             Me = this;
+            (Application.Current as App)?.StartupPhase("main-view-tray");
             _trayIcon = Control.TrayIcon.GetInstance();
             _trayIcon.Invoked += TrayIcon_Invoked;
 
@@ -88,6 +100,7 @@ namespace TrafficWatch
             Arrow1.Fill = this.Foreground;
             Arrow2.Fill = this.Foreground;
 
+            (Application.Current as App)?.StartupPhase("main-view-settings");
             var t = Program.ReadSetting("TopWindows", "0");
             if (t == "1") this.Topmost = true; else this.Topmost = false;
             var c = Program.ReadSetting("Chart", "0");
@@ -101,14 +114,12 @@ namespace TrafficWatch
             MaxDownload = temp;
             SetMaxDownload(MaxDownload);
             //
+            (Application.Current as App)?.StartupPhase("main-view-detail");
             detailWindow = new DetailWindow(this);
             detailWindow.IsVisibleChanged += DetailWindow_IsVisibleChanged;
-            var menu = new System.Windows.Controls.ContextMenu
-            {
-                ItemsSource = _trayIcon.BuildContextMenu(false).Items
-            };
-            //this.ContextMenu = menu;
-            App.Pin(this);
+            (Application.Current as App)?.StartupPhase("main-view-desktop");
+            try { App.Pin(this); }
+            catch (Exception ex) { (Application.Current as App)?.StartupWarning("desktop-pin", ex); }
 
         }
         internal void TopWindows()
@@ -186,7 +197,7 @@ namespace TrafficWatch
                 TrayIcon.ShowNotification("Traffic Watch", $"Max Download : {Tool.GetNetSpeedString(statistics.download, statistics.timeSpan) }");
             }
             //Mid = (MaxDownload / 8) * limited;
-            if (statistics.download >= Mid)
+            if (statistics.download > 0 && Mid > 0 && statistics.download >= Mid)
             {
                 ListMaxDownload.Add(new ItemMaxDownload(statistics.download,DateTime.Now));
                 ShowToster( $"Download : {Tool.GetNetSpeedString(statistics.download, statistics.timeSpan) }");
@@ -204,56 +215,21 @@ namespace TrafficWatch
         /// </summary>
         private void UpdateUi(UDStatistic item, double timeSpan)
         {
-            //MessageBox.Show(cmbInterface.Items.Count.ToString());
-            if (cmbInterface.Items.Count >= 1)
+            lblBytesSent.Content = Tool.ToString(App._History.Data.Total.Upload);
+            lblBytesReceived.Content = Tool.ToString(App._History.Data.Total.Download);
+            lblUpload.Content = Tool.GetNetSpeedString(item.upload, timeSpan);
+            lblDownload.Content = Tool.GetNetSpeedString(item.download, timeSpan);
+            _trayIcon.BalloonTipText("↑ " + lblUpload.Content + " ↓ " + lblDownload.Content);
+            if (!isEdgeHide)
             {
-                // Grab NetworkInterface object that describes the current interface
-                NetworkInterface nic = goodAdapters[cmbInterface.SelectedIndex];
-                // Grab the stats for that interface
-                //IPv4InterfaceStatistics interfaceStats = nic.GetIPv4Statistics();
-                // Update the labels
-                lblInterfaceType.Content = nic.NetworkInterfaceType.ToString();
-
-
-                //All Trafic
-                lblBytesSent.Content = Tool.ToString(App._History.Data.Total.Upload);
-
-                lblBytesReceived.Content = Tool.ToString(App._History.Data.Total.Download);
-
-                //Now Trafic
-                lblUpload.Content = Tool.GetNetSpeedString(item.upload, timeSpan);
-                lblDownload.Content = Tool.GetNetSpeedString(item.download, timeSpan);
-                //update try Balloon
-                _trayIcon.BalloonTipText("▲ " + lblUpload.Content + "▼ " + lblDownload.Content);
-
-                
-                if (!isEdgeHide)
-                {//Byte to kB/s
-                    Chart1.Downloaded(item.download / 1024);
-                    Chart1.Uploaded(item.upload / 1024);
-                }
-
-                UnicastIPAddressInformationCollection ipInfo = nic.GetIPProperties().UnicastAddresses;
-
-                foreach (UnicastIPAddressInformation Info in ipInfo)
-                {
-                    if (Info.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                    {
-                        labelIPAddress.Content = Info.Address.ToString();
-                        //uniCastIPInfo = item;
-                        break;
-                    }
-                }
+                Chart1.Downloaded(item.download / 1024);
+                Chart1.Uploaded(item.upload / 1024);
             }
-            else
-            {
-                lblInterfaceType.Content = "-";
-                lblDownload.Content = 0;
-                lblUpload.Content = 0;
-                lblBytesReceived.Content = 0;
-                lblBytesSent.Content = 0;
-                labelIPAddress.Content = "0.0.0.0";
-            }
+
+            var index = cmbInterface.SelectedIndex;
+            var info = index >= 0 && index < goodAdapters.Count ? goodAdapters[index] : null;
+            lblInterfaceType.Content = info?.Type ?? "—";
+            labelIPAddress.Content = info?.Address ?? "—";
         }
         //int index = 0;
         /// <summary>

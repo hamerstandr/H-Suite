@@ -31,3 +31,12 @@ avoids redundant Windows interface scanning in the ordinary IPv4 case; firmware/
 that omit usable address information fall back to the existing Windows API. Known disconnected
 and loopback devices are skipped, unknown status remains eligible. No driver change or
 privilege escalation is attempted.
+After a Release publish, also verify the actual tray pack URI against the compiled WPF
+resources. Example from H-Suite root:
+
+    pwsh -File apps/TrafficWatch/tests/StartupDeadline/Verify-TrayResource.ps1 -ResourceFile apps/TrafficWatch/TrafficWatch/obj/Release/net10.0-windows/win-x64/TrafficWatch.g.resources
+
+The former URI targeted loose Tray.ico, which the Release WPF resources did not contain.
+The corrected URI matches the shared embedded suite icon, with a fallback system icon.
+Real capture metrics continue updating when optional adapter metadata is unavailable;
+the metadata snapshot uses one background operation rather than blocking the UI timer.

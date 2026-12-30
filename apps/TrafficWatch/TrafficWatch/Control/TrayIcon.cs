@@ -1,4 +1,4 @@
-﻿using TrafficWatch.Properties;
+using TrafficWatch.Properties;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -19,17 +19,30 @@ namespace TrafficWatch.Control
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(System.IntPtr hwnd);
         private readonly System.Windows.Forms.NotifyIcon _trayIcon;
+        private bool disposed;
         public static TrayIcon Me;
         public static Version version = Assembly.GetEntryAssembly().GetName().Version;
         public static string Name = Assembly.GetEntryAssembly().GetName().Name;
         public TrayIcon()
         {
             if (App.IsWindows8orhigher())
-                SetResources();
+                try { SetResources(); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TrafficWatch tray theme: {0}", ex.GetType().Name); }
             _trayIcon = new System.Windows.Forms.NotifyIcon();
             _trayIcon.MouseClick += TrayIcon_MouseClick;
             _trayIcon.DoubleClick += TrayIcon_DoubleClick;
-            _trayIcon.Icon = new System.Drawing.Icon(Application.GetResourceStream(new Uri("pack://application:,,,/TrafficWatch;component/Tray.ico")).Stream); //GetTrayIconByDPI();
+            // Tray.ico is a loose copied file, not a WPF resource in Release builds.
+            // Use the same embedded suite icon that existing windows use.
+            try
+            {
+                using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/TrafficWatch;component/Assets/traffic.ico"))?.Stream;
+                using var loaded = stream != null ? new System.Drawing.Icon(stream) : null;
+                _trayIcon.Icon = loaded != null ? (Icon)loaded.Clone() : SystemIcons.Application;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("TrafficWatch tray icon: {0}", ex.GetType().Name);
+                _trayIcon.Icon = SystemIcons.Application;
+            }
             _trayIcon.Text = string.Concat(Name);
             _trayIcon.Visible = true;
 
@@ -52,8 +65,7 @@ namespace TrafficWatch.Control
         //}
         private void App_Exit(object sender, ExitEventArgs e)
         {
-            _trayIcon.Visible = false;
-            _trayIcon.Dispose();
+            Cloce();
         }
         ResourceDictionary myResourceDictionary;
         void SetResources()
@@ -71,7 +83,7 @@ namespace TrafficWatch.Control
         {
             Style Stylecontent =null;
             if (App.IsWindows8orhigher() && _Style)
-                Stylecontent = (Style)App.Current.FindResource("ContextMenuDarkOnly");
+                Stylecontent = App.Current.TryFindResource("ContextMenuDarkOnly") as Style;
             ContextMenu cm = new ContextMenu { Style = Stylecontent };
             //cm.Opacity = 0.9;
             //cm.FlowDirection = SystemSettings.IsRTL ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
@@ -83,7 +95,7 @@ namespace TrafficWatch.Control
             }
             Style menuItemStyle = null;
             if (App.IsWindows8orhigher() && _Style)
-                menuItemStyle = (Style)App.Current.FindResource("MenuItemDarkOnly");
+                menuItemStyle = App.Current.TryFindResource("MenuItemDarkOnly") as Style;
             var AddItem = new Func<string, ICommand, bool, KeyGesture, MenuItem> ((displayName, action, IsChecked, KeyGesture) =>
             {
                 var mnuItem = new MenuItem
@@ -103,7 +115,7 @@ namespace TrafficWatch.Control
             Style separatorStyle = null;
             // Static items
             if (App.IsWindows8orhigher() && _Style)
-               separatorStyle = (Style)App.Current.FindResource("MenuItemSeparatorDarkOnly");
+               separatorStyle = App.Current.TryFindResource("MenuItemSeparatorDarkOnly") as Style;
 
             AddItem($"v{version}", AboutCommand, false, null);
             cm.Items.Add(new Separator { Style = separatorStyle });
@@ -220,6 +232,8 @@ namespace TrafficWatch.Control
         }
         public void Cloce()
         {
+            if (disposed) return;
+            disposed = true;
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
         }
