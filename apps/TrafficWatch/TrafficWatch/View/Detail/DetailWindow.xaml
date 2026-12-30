@@ -15,7 +15,7 @@
         MouseEnter="Window_MouseEnter"
         MouseLeave="Window_MouseLeave"
         MouseMove="Window_MouseMove"
-        Height="290" Width="290" Background="#F51C334C" AllowsTransparency="True" Foreground="White">
+        Height="360" Width="340" MinHeight="260" MinWidth="300" Background="#F51C334C" AllowsTransparency="True" Foreground="White">
 
     <Window.Resources>
         <WindowChrome x:Key="WindowChromeKey">

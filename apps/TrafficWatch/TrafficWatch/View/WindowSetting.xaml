@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="اطلاعات رابط شبکه" Height="520" Width="560" MinWidth="420" MinHeight="360" AllowsTransparency="True" WindowStyle="None">
+        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI, Tahoma">
     <Window.Resources>
         <SolidColorBrush x:Key="WindowForeground"
                          Color="#F1FAFF" />
@@ -355,21 +355,23 @@
  <DataGrid x:Name="UsageTable" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"/>
  </DockPanel></Border></TabItem>
  <TabItem Header="شبکه">
-                <Grid>
-                    <ComboBox   x:Name="CmbInterface" HorizontalAlignment="Left" Margin="100,20,0,0" VerticalAlignment="Top" Width="150" SelectionChanged="CmbInterface_SelectionChanged" >
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Label Content="&#1585;&#1575;&#1576;&#1591; &#1588;&#1576;&#1705;&#1607;:" HorizontalAlignment="Left" Margin="10,20,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
-                    <Label Content="کل ترافیک ارسالی" HorizontalAlignment="Left" Margin="10,50,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
-                    <Label x:Name="lblBytesSent" Content="0" HorizontalAlignment="Left" Margin="140,50,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
-                    <Label Content="کل ترافیک دریافتی" HorizontalAlignment="Left" Margin="10,75,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
-                    <Label x:Name="lblBytesReceived" Content="0" HorizontalAlignment="Left" Margin="140,75,0,0" VerticalAlignment="Top" Foreground="{DynamicResource WindowForeground}"/>
-                </Grid>
-            </TabItem>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Border Style="{StaticResource TrafficCard}" Margin="12" FlowDirection="RightToLeft">
+        <StackPanel>
+          <TextBlock Text="اطلاعات رابط شبکه" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource WindowForeground}"/>
+          <TextBlock x:Name="AdapterStatusText" Text="در حال بررسی…" TextWrapping="Wrap" Foreground="{DynamicResource TrafficMuted}" Margin="0,6,0,12"/>
+          <ComboBox x:Name="CmbInterface" Style="{StaticResource TrafficCombo}" SelectionChanged="CmbInterface_SelectionChanged" AutomationProperties.Name="رابط شبکه">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <UniformGrid Columns="2" Margin="0,14,0,0">
+            <Border Style="{StaticResource TrafficCard}" Margin="0,0,4,0"><StackPanel><TextBlock Text="↑ مجموع ارسال" Foreground="{DynamicResource TrafficSend}"/><Label x:Name="lblBytesSent" Foreground="{DynamicResource WindowForeground}" FlowDirection="LeftToRight" FontSize="20" FontWeight="SemiBold" Content="—"/></StackPanel></Border>
+            <Border Style="{StaticResource TrafficCard}" Margin="4,0,0,0"><StackPanel><TextBlock Text="↓ مجموع دریافت" Foreground="{DynamicResource TrafficAccent}"/><Label x:Name="lblBytesReceived" Foreground="{DynamicResource WindowForeground}" FlowDirection="LeftToRight" FontSize="20" FontWeight="SemiBold" Content="—"/></StackPanel></Border>
+          </UniformGrid>
+          <TextBlock Text="این شمارنده‌ها حجم تجمعی ویندوز هستند و مستقل از سرعت لحظه‌ای پنجره پایش‌اند." Foreground="{DynamicResource TrafficMuted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+</TabItem>
             
             <!-- تب سرور وب و داشبورد -->
             <TabItem Header="سرور داشبورد">
@@ -398,7 +400,7 @@
                         
                         <!-- تنظیم پورت -->
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                            <Label Content="Port:" 
+                            <Label Content="درگاه:"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource WindowForeground}"
                                    Width="80"/>
@@ -482,7 +484,7 @@
                                            Foreground="{DynamicResource WindowForeground}"
                                            TextWrapping="Wrap"
                                            Margin="0,0,0,10"/>
-                                <TextBlock Text="Access URL format: http://&lt;system-ip&gt;:&lt;port&gt;/state/" 
+                                <TextBlock Text="نشانی محلی: http://127.0.0.1:&lt;port&gt;/state/"
                                            Foreground="{DynamicResource WindowForeground}"
                                            FontSize="11"
                                            TextWrapping="Wrap"/>
@@ -534,7 +536,7 @@
                                            Text="&#1606;&#1588;&#1575;&#1606;&#1740; IP: &#1600;"
                                            Foreground="{DynamicResource WindowForeground}"
                                            Margin="0,0,0,5"/>
-                                <TextBlock Text="Access URL format: http://&lt;system-ip&gt;:&lt;port&gt;/state/" 
+                                <TextBlock Text="نشانی محلی: http://127.0.0.1:&lt;port&gt;/state/"
                                            Foreground="{DynamicResource WindowForeground}"
                                            FontSize="11"
                                            TextWrapping="Wrap"

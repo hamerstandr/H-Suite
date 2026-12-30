@@ -18,6 +18,35 @@ static class Program
   app.Resources["WindowForeground"]=Brushes.White;
   app.Resources["WindowBackground"]=new SolidColorBrush(Color.FromRgb(20,34,55));
   var info=new AddonInfo{Name="QA",Description="Synthetic only"};
+  foreach (var compact in new[]{true,false})
+   foreach (var graph in new[]{false,true})
+    foreach(var width in new[]{264,292})
+    {
+      var window=(TrafficWatch.PopWindow)Activator.CreateInstance(typeof(TrafficWatch.PopWindow),
+        System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance,null,new object[]{compact,graph},null)!;
+      if(window.Icon is null || double.IsNaN(window.Height)) throw new Exception("Invalid floating monitor chrome");
+      var content=(FrameworkElement)window.Content;
+      window.Content=null;
+      var size=new Size(width,window.Height);
+      content.Measure(size);content.Arrange(new Rect(size));content.UpdateLayout();
+      if(content.ActualWidth!=width || Math.Abs(content.ActualHeight-size.Height)>1) throw new Exception("Invalid monitor bounds");
+      var panel=(FrameworkElement)window.FindName(compact?"M2":"M1");
+      var chart=(FrameworkElement)window.FindName("M3");
+      if(panel.Visibility!=Visibility.Visible || chart.Visibility!=(graph?Visibility.Visible:Visibility.Collapsed)) throw new Exception("Incorrect layout state");
+      if(panel.ActualWidth<240 || panel.ActualHeight<50) throw new Exception("Monitor content clipped");
+      if(!compact)
+      {
+       var combo=(ComboBox)window.FindName("cmbInterface");
+       var settings=(Button)window.FindName("ButtenView");
+       if(combo.ActualWidth<130 || settings.ActualHeight<32 || !settings.Focusable) throw new Exception("Settings or adapter controls inaccessible");
+      }
+      var bmp=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
+      bmp.Render(content);
+      var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
+      string name=$"floating-{(compact?"compact":"expanded")}-{(graph?"chart":"plain")}-{width}";
+      using var file=File.Create(Path.Combine(args[0],name+".png"));encoder.Save(file);
+      Console.WriteLine("PASS "+name+" "+window.Height);
+    }
   var monitor=new TrafficWatch.View.Monitor.MonitorProcess(-1);
   monitor.NewData(new System.Collections.Generic.List<TrafficWatch.Services.Detail.UDOneItem>{new(-1,512,1024)},1);
   if(monitor.Icon is null) throw new Exception("Missing taskbar icon");

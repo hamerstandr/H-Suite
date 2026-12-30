@@ -1,4 +1,4 @@
-﻿using TrafficWatch.Services;
+using TrafficWatch.Services;
 using TrafficWatch.Services.Dashboard;
 using TrafficWatch.Models.Dashboard;
 using System;
@@ -46,7 +46,7 @@ namespace TrafficWatch
             loadingSettings=false;
             LoadServerInfo();
             UpdateActiveAddonsTab();
-            App.Pin(this);
+            try { App.Pin(this); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TrafficWatch settings desktop integration: {0}", ex.GetType().Name); }
             //CmbInterface
         }
         
@@ -482,17 +482,45 @@ namespace TrafficWatch
             settingsWindow.ShowDialog();
         }
         
-        void Network()
-        {
-            var nicArr = NetworkInterface.GetAllNetworkInterfaces();
-            foreach (NetworkInterface nicnac in nicArr)
-            {
-                if (nicnac.SupportsMulticast  )
-                {
-                    CmbInterface.Items.Add(nicnac);
-                    //CmbInterface.Items.Add(nicnac.Name);
-                }
+        private sealed record InterfaceSnapshot(string Name, long? Sent, long? Received);
+        private bool settingsClosed;
 
+        private async void Network()
+        {
+            AdapterStatusText.Text = "در حال بررسی رابط‌های شبکه…";
+            Closed += (_,_) => settingsClosed = true;
+            try
+            {
+                var snapshots = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var items = new List<InterfaceSnapshot>();
+                    foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        try
+                        {
+                            if (!adapter.SupportsMulticast) continue;
+                            var statistics = adapter.GetIPv4Statistics();
+                            items.Add(new InterfaceSnapshot(adapter.Name, statistics.BytesSent, statistics.BytesReceived));
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Trace.TraceWarning("TrafficWatch interface totals: {0}", ex.GetType().Name);
+                            items.Add(new InterfaceSnapshot(adapter.Name, null, null));
+                        }
+                    }
+                    return items;
+                });
+                if (settingsClosed) return;
+                CmbInterface.ItemsSource = snapshots;
+                if (snapshots.Count > 0) CmbInterface.SelectedIndex = 0;
+                AdapterStatusText.Text = snapshots.Count > 0
+                    ? "مقادیر تجمعی سیستم هنگام بازشدن این پنجره"
+                    : "رابط شبکه‌ای برای نمایش پیدا نشد.";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("TrafficWatch interface listing: {0}", ex.GetType().Name);
+                if (!settingsClosed) AdapterStatusText.Text = "دریافت اطلاعات رابط شبکه ممکن نشد. پایش مستقل ادامه دارد.";
             }
         }
         #region them
@@ -598,15 +626,10 @@ namespace TrafficWatch
 
         private void CmbInterface_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            NetworkInterface nic = CmbInterface.SelectedItem as NetworkInterface;
-
-            // Grab the stats for that interface
-            IPv4InterfaceStatistics interfaceStats = nic.GetIPv4Statistics();
-            var Send = interfaceStats.BytesSent;
-            var Received = interfaceStats.BytesReceived;
-            lblBytesSent.Content = Conv(Send).ToString() + "/s";
-
-            lblBytesReceived.Content = Conv(Received) + "/s";
+            var selected = CmbInterface.SelectedItem as InterfaceSnapshot;
+            // Windows provides cumulative bytes, not speeds; never append "/s" to these values.
+            lblBytesSent.Content = selected?.Sent is long sent ? Conv(sent).ToString() : "—";
+            lblBytesReceived.Content = selected?.Received is long received ? Conv(received).ToString() : "—";
         }
         static readonly string[] SizeSuffixes =
                    { "bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB" };

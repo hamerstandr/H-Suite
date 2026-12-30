@@ -19,7 +19,7 @@
                    Foreground="{DynamicResource WindowForeground}"
                    Margin="0,0,0,15"/>
 
-        <StackPanel Grid.Row="1" VerticalAlignment="Top">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel VerticalAlignment="Top">
             <!-- CPU -->
             <Border Style="{StaticResource TrafficCard}" Margin="0,0,0,10">
                 <Grid>
@@ -75,6 +75,6 @@
                                Foreground="{DynamicResource WindowForeground}"/>
                 </Grid>
             </Border>
-        </StackPanel>
+        </StackPanel></ScrollViewer>
     </Grid>
 </UserControl>

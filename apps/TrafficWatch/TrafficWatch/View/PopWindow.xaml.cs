@@ -97,8 +97,8 @@ namespace TrafficWatch
             R2.Height = new GridLength(1, GridUnitType.Auto);
             R1.Height = new GridLength(0);
             R0.Height = new GridLength(0);
-            Arrow1.Fill = this.Foreground;
-            Arrow2.Fill = this.Foreground;
+            Arrow1.Stroke = this.Foreground;
+            Arrow2.Stroke = this.Foreground;
 
             (Application.Current as App)?.StartupPhase("main-view-settings");
             var t = Program.ReadSetting("TopWindows", "0");
@@ -215,6 +215,8 @@ namespace TrafficWatch
         /// </summary>
         private void UpdateUi(UDStatistic item, double timeSpan)
         {
+            CaptureStatusText.Text = "پایش فعال";
+            CaptureStatusText.Foreground = (Brush)FindResource("TrafficAccent");
             lblBytesSent.Content = Tool.ToString(App._History.Data.Total.Upload);
             lblBytesReceived.Content = Tool.ToString(App._History.Data.Total.Download);
             lblUpload.Content = Tool.GetNetSpeedString(item.upload, timeSpan);
@@ -597,40 +599,31 @@ namespace TrafficWatch
             }
         }
         #endregion
+        private const double CompactHeight = 77;
+        private const double ExpandedHeight = 302;
+        private const double GraphHeight = 123;
+        private void ApplyMonitorLayout(bool compact, bool graph)
+        {
+            M1.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            M2.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+            M3.Visibility = graph ? Visibility.Visible : Visibility.Collapsed;
+            R0.Height = graph ? GridLength.Auto : new GridLength(0);
+            R1.Height = compact ? GridLength.Auto : new GridLength(0);
+            R2.Height = compact ? new GridLength(0) : GridLength.Auto;
+            LayoutRoot.Height = (compact ? CompactHeight : ExpandedHeight) + (graph ? GraphHeight : 0);
+        }
+
         public void ShowChart()
         {
-            //M2.Visibility = Visibility.Visible;
-            if (M3.Visibility == Visibility.Hidden)
-            {
-                R0.Height = new GridLength(1, GridUnitType.Auto);
-                M3.Visibility = Visibility.Visible;
-                LayoutRoot.Height += 100;
-                Program.WriteSetting("Chart", "1");
-            }
-            else
-            {
-                R0.Height = new GridLength(0);
-                M3.Visibility = Visibility.Hidden;
-                LayoutRoot.Height -= 100;
-                Program.WriteSetting("Chart", "0");
-            }
-            //UpdateWindowPosition();
+            bool graph = M3.Visibility != Visibility.Visible;
+            ApplyMonitorLayout(M2.Visibility == Visibility.Visible, graph);
+            Program.WriteSetting("Chart", graph ? "1" : "0");
+            UpdateWindowSize();
         }
-        public void Chart(bool Show)
+
+        public void Chart(bool show)
         {
-            if (Show)
-            {
-                R0.Height = new GridLength(1, GridUnitType.Auto);
-                M3.Visibility = Visibility.Visible;
-                LayoutRoot.Height += 100;
-            }
-            else
-            {
-                R0.Height = new GridLength(0);
-                M3.Visibility = Visibility.Hidden;
-                LayoutRoot.Height -= 100;
-            }
-            //UpdateWindowPosition();
+            ApplyMonitorLayout(M2.Visibility == Visibility.Visible, show);
         }
         private void Window_Deactivated(object sender, EventArgs e)
         {
@@ -702,7 +695,7 @@ namespace TrafficWatch
         private void UpdateWindowSize()
         {
             LayoutRoot.UpdateLayout();
-            LayoutRoot.Measure(new Size(double.PositiveInfinity, MaxHeight));
+            LayoutRoot.Measure(new Size(Math.Max(MinWidth, Width), MaxHeight));
             if(LayoutRoot.DesiredSize.Height> Height)
             {
                 Top = Top - LayoutRoot.DesiredSize.Height + Height;
@@ -717,7 +710,7 @@ namespace TrafficWatch
         public void UpdateWindowPosition()
         {
             LayoutRoot.UpdateLayout();
-            LayoutRoot.Measure(new Size(double.PositiveInfinity, MaxHeight));
+            LayoutRoot.Measure(new Size(Math.Max(MinWidth, Width), MaxHeight));
             Height = LayoutRoot.DesiredSize.Height;
             var taskbarState = TaskbarService.GetWinTaskbarState();
             switch (taskbarState.TaskbarPosition)
@@ -744,72 +737,45 @@ namespace TrafficWatch
 
         private void Exclod_Click(object sender, RoutedEventArgs e)
         {
-            int Chart;
-            if (M3.Visibility == Visibility.Visible)
-            {
-                Chart = 100;
-            }
-            else { Chart = 0; }
-            if (M1.Visibility==Visibility.Visible)
-            {
-                M1.Visibility = Visibility.Hidden;
-                M2.Visibility = Visibility.Visible;
-                LayoutRoot.Height = 32+ Chart;
-                R2.Height = new GridLength(0);
-                R1.Height = new GridLength(1, GridUnitType.Auto);
-                //UpdateWindowPosition();
-                
-                Program.WriteSetting("Max", "1");
-            }
-            else
-            {
-                M2.Visibility = Visibility.Hidden;
-                M1.Visibility = Visibility.Visible;
-                LayoutRoot.Height = 198 + Chart;//224
-                R2.Height = new GridLength(1, GridUnitType.Auto);
-                R1.Height = new GridLength(0);
-                //UpdateWindowPosition();
-                Program.WriteSetting("Max", "0");
-            }
+            bool compact = M1.Visibility == Visibility.Visible;
+            ApplyMonitorLayout(compact, M3.Visibility == Visibility.Visible);
+            Program.WriteSetting("Max", compact ? "1" : "0");
             UpdateWindowSize();
         }
 
-        
-
-        private void Max(bool Steit)
+        private void Max(bool compact)
         {
-            int Chart = Program.ReadSetting("Chart", "0")=="1" ? 100 : 0;//224
-            if (Steit)
-            {
-                M1.Visibility = Visibility.Hidden;
-                M2.Visibility = Visibility.Visible;
-                LayoutRoot.Height = 32 + Chart;
-                R2.Height = new GridLength(0);
-                R1.Height = new GridLength(1, GridUnitType.Auto);
-                //UpdateWindowPosition();
-            }
-            else
-            {
-                M2.Visibility = Visibility.Hidden;
-                M1.Visibility = Visibility.Visible;
-                LayoutRoot.Height = 198 + Chart;//224
-                R2.Height = new GridLength(1, GridUnitType.Auto);
-                R1.Height = new GridLength(0);
-                //UpdateWindowPosition();
-            }
+            ApplyMonitorLayout(compact, M3.Visibility == Visibility.Visible);
             UpdateWindowSize();
         }
-        #region ButtenView
-        private void ButtenView_MouseLeave(object sender, MouseEventArgs e)
+
+        // Synthetic VisualQA uses the production XAML but never creates tray/capture/registry state.
+        internal PopWindow(bool compact, bool graph)
         {
-            See.Fill = this.Foreground;
+            _trayIcon = null!;
+            InitializeComponent();
+            ApplyMonitorLayout(compact, graph);
+            Height = LayoutRoot.Height;
+            CaptureStatusText.Text = "نمونه آزمایشی";
+            lblDownload.Content = "820 KB/s";
+            lblUpload.Content = "125 KB/s";
+            lblBytesReceived.Content = "1.42 GB";
+            lblBytesSent.Content = "286 MB";
+            cmbInterface.Items.Add("شبکه نمونه");
+            cmbInterface.SelectedIndex = 0;
+            lblInterfaceType.Content = "Ethernet";
+            labelIPAddress.Content = "—";
+            if (graph)
+            {
+                for (int i = 0; i < 12; i++)
+                { Chart1.Downloaded((i % 5 + 2) * 70); Chart1.Uploaded((i % 3 + 1) * 24); }
+            }
         }
 
-        private void ButtenView_MouseEnter(object sender, MouseEventArgs e)
+        private void OpenSettings_Click(object sender, RoutedEventArgs e)
         {
-            See.Fill = this.Background;
+            new WindowSetting().ShowDialog();
         }
-
         private void VolumeWindow_MouseDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ClickCount == 2)
@@ -830,11 +796,7 @@ namespace TrafficWatch
             }
         }
 
-        private void ButtenView_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            new WindowSetting().ShowDialog();
-        }
-        #endregion
+
         public void Disposenotification()
         {
             _trayIcon.Cloce();

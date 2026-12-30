@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -68,7 +68,7 @@ namespace TrafficWatch.View.Monitor
                 Chart1.Downloaded(item.Download);
                 if (item.ProcessID == -1)
                 {
-                    Names.Text = "bridge";
+                    Names.Text = "ترافیک بدون انتساب پردازش";
                 }
                 else
                 {
@@ -77,7 +77,7 @@ namespace TrafficWatch.View.Monitor
                         view = new ProcessView(item.ProcessID);
                         idMap[item.ProcessID] = view;
                     }
-                    Names.Text = view.Name ?? "Process ID: " + view.ID;
+                    Names.Text = view.Name ?? "شناسه پردازش: " + view.ID;
                     if (view.Image != null)
                     {
                         Icons.Source = view.Image;
@@ -88,8 +88,8 @@ namespace TrafficWatch.View.Monitor
             }
             else
             {
-                up.Text = "0K/s";
-                down.Text = "0K/s";
+                up.Text = "0 KB/s";
+                down.Text = "0 KB/s";
                 Chart1.Uploaded( 0);
                 Chart1.Downloaded( 0);
             }

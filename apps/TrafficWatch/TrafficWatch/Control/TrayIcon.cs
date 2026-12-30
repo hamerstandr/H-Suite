@@ -84,7 +84,7 @@ namespace TrafficWatch.Control
             Style Stylecontent =null;
             if (App.IsWindows8orhigher() && _Style)
                 Stylecontent = App.Current.TryFindResource("ContextMenuDarkOnly") as Style;
-            ContextMenu cm = new ContextMenu { Style = Stylecontent };
+            ContextMenu cm = new ContextMenu { Style = Stylecontent, FlowDirection = FlowDirection.RightToLeft, FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Tahoma") };
             //cm.Opacity = 0.9;
             //cm.FlowDirection = SystemSettings.IsRTL ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             if (_Style)
@@ -119,22 +119,22 @@ namespace TrafficWatch.Control
 
             AddItem($"v{version}", AboutCommand, false, null);
             cm.Items.Add(new Separator { Style = separatorStyle });
-            AddItem("StartUp", AutorunCommand, (Program.ReadSetting("StartUp", "0") == "0" ? false : true), null);
+            AddItem("اجرای خودکار", AutorunCommand, (Program.ReadSetting("StartUp", "0") == "0" ? false : true), null);
             cm.Items.Add(new Separator { Style = separatorStyle });
-            AddItem("Top Windows", TopWindowsCommand, (Program.ReadSetting("TopWindows", "0") == "0" ? false : true), null);
-            var x = AddItem("Hide when close to edge", EdgeHideWindowCommand, Settings.Default.edgeHide, null);
+            AddItem("همیشه روی صفحه", TopWindowsCommand, (Program.ReadSetting("TopWindows", "0") == "0" ? false : true), null);
+            var x = AddItem("پنهان‌سازی کنار لبه", EdgeHideWindowCommand, Settings.Default.edgeHide, null);
             x.IsEnabled = WindowMenuEdgeHideEnabled;
-            AddItem("Chart", ChartCommand, (Program.ReadSetting("Chart", "0") == "0" ? false : true), null);
+            AddItem("نمودار زنده", ChartCommand, (Program.ReadSetting("Chart", "0") == "0" ? false : true), null);
             cm.Items.Add(new Separator { Style = separatorStyle });
-            AddItem("Info Interface", InfoInterfaceCommand, false, null);
-            AddItem("History", HistoryCommand, false, null);
+            AddItem("تنظیمات و داشبورد", InfoInterfaceCommand, false, null);
+            AddItem("تاریخچه مصرف", HistoryCommand, false, null);
             cm.Items.Add(new Separator { Style = separatorStyle });
             //Reset
-            AddItem("Reset Max Speed", ResetMaxSpeedCommand, false, null);
+            AddItem("پاک‌کردن رکورد سرعت", ResetMaxSpeedCommand, false, null);
             //History
-            AddItem("Reset History", ResetHistoryCommand, false, null);
+            AddItem("پاک‌کردن تاریخچه", ResetHistoryCommand, false, null);
             cm.Items.Add(new Separator { Style = separatorStyle });
-            AddItem("Quit", ExitCommand, false, new KeyGesture(Key.Q, ModifierKeys.Alt));
+            AddItem("خروج", ExitCommand, false, new KeyGesture(Key.Q, ModifierKeys.Alt));
 
             //cm.Items.Add(new Separator { Style = separatorStyle });
             //var aboutString = "درباره ما";
