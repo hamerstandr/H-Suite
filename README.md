@@ -37,6 +37,12 @@ Get-AuthenticodeSignature .\H-Suite-Setup.exe | Select-Object Status,StatusMessa
 
 بسته‌های NuGet `hamerstandr.HSuite.Core` و `hamerstandr.HSuite.UI` با نسخهٔ `1.2.11` برای `.NET 10` روی ویندوز آماده شده‌اند. وضعیت واقعی انتشار را در [Packages](https://github.com/users/hamerstandr/packages?repo_name=H-Suite) بررسی کنید؛ انتشار و سطح دسترسی به مجوز GitHub وابسته است. پس از نمایش بسته و مجاز بودن حساب، منبع NuGet `https://nuget.pkg.github.com/hamerstandr/index.json` را طبق [راهنمای رسمی GitHub](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry) اضافه کنید. توکن را در سورس، README یا فایل عمومی ذخیره نکنید. این دو کتابخانه جایگزین فایل Setup نیستند.
 
+## ابزارهای جدید نسخهٔ ۱.۲.۱۱
+
+- [مرکز دانلود، مرورگر و اشتراک اندروید](docs/ANDROID-DOWNLOAD-CENTER.fa.md): واگذاری لینک مستقیم عمومی به مدیر دانلود رایانه، نمایش صف زنده، استریم، دریافت و تفکیک حذف سابقه از انتقال فایل به سطل بازیافت.
+- [اتصال مجدد گوشی مورد اعتماد](docs/TRUSTED-RECONNECT.fa.md): ثبت صریح فقط یک گوشی در شبکهٔ محلی، محدودهٔ انتخابی و لغو اعتماد. کنترل عادی و عملیات مجاز دانلود می‌توانند با تأیید گوشی انجام شوند؛ انتقال فایل به سطل بازیافت و تبادل کلیپ‌بورد همچنان تأیید رایانه می‌خواهند. اجرای H Studio و همان نشانی شبکه لازم است.
+- [H.Calendar — تقویم شمسی](HSuite/Calendar/README.fa.md): رویداد و یادداشت شخصی آفلاین، مناسبت‌های منتخب رسمی ایران و شیعه برای سال‌های ۱۴۰۵/۱۴۰۶، انتقال صریح رویداد به ToDoHWork2 بدون ورود تکراری.
+
 ## تصاویر واقعی رابط برنامه‌ها
 
 رندرهای زیر از کنترل‌های واقعی WPF نسخهٔ یکپارچهٔ H Suite در [کامیت `4e8706fc`](https://github.com/hamerstandr/H-Suite/commit/4e8706fc4a4173dac96b1ba68827c1c5a626b4d8)، با دادهٔ آزمایشی در محیط ایزولهٔ ویندوز به دست آمده‌اند. [چهار کار موفق مرکز، پایش، موسیقی و دفتر کار در CI](https://github.com/hamerstandr/H-Suite/actions/runs/52500021182) و [آزمون تصویری موفق مدیر دانلود](https://github.com/hamerstandr/H-Suite/actions/runs/52500535142) قابل بررسی‌اند. این تصاویر دادهٔ کاربران واقعی ندارند و به‌معنی تأیید نصب یا ارتباط گوشی نیستند. در خروجی‌های آینه‌ای موسیقی و دفتر کار، فقط جهت افقی اصلاح شده است.
