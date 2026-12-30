@@ -292,6 +292,7 @@ public final class MainActivity extends Activity {
    LinearLayout freeBrowser=card(body,surface);
    text(freeBrowser,"مرورگر مستقل",18,ink,true);text(freeBrowser,"با اینترنت یا دیتای گوشی مرور کن. حتی بدون رایانه، نشانک‌ها و تاریخچه در دسترس‌اند.",13,muted,false);
    Button openWeb=compact("باز کردن مرورگر • بدون رایانه",true);icon(openWeb,"browser",true);openWeb.setContentDescription("باز کردن مرورگر مستقل بدون نیاز به اتصال رایانه");freeBrowser.addView(openWeb,new LinearLayout.LayoutParams(-1,-2));openWeb.setOnClickListener(v->openIndependentBrowser());
+   Button openCalendar=compact("تقویم و اوقات شرعی (آفلاین)",false);icon(openCalendar,"settings",false);freeBrowser.addView(openCalendar,new LinearLayout.LayoutParams(-1,-2));openCalendar.setOnClickListener(v->startActivity(new Intent(this,CalendarActivity.class)));
    pendingCard(body);
    LinearLayout c=card(body,surface);
    text(c,"روش اتصال",16,ink,true);
@@ -515,6 +516,7 @@ public final class MainActivity extends Activity {
    panel.addView(body,new LinearLayout.LayoutParams(-1,-2));
    if(page==Page.DASHBOARD){
      pendingCard(body);
+     iconButton(body,"تقویم و اوقات شرعی (آفلاین)","settings",false,()->startActivity(new Intent(this,CalendarActivity.class)));
      destination(body,Page.BROWSER,"browser","مرورگر","مرور وب و واگذاری لینک مستقیم به دانلود منیجر رایانه");
      if(mode.equals("dashboard"))destination(body,Page.STATUS,"desktop","وضعیت برنامه‌ها","مشاهدهٔ برنامه‌های متصل و تازه‌سازی");
      if(mode.equals("remote")){

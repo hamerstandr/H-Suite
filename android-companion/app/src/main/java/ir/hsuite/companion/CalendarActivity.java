@@ -1,0 +1,164 @@
+package ir.hsuite.companion;
+import android.Manifest;
+import android.app.*;
+import android.appwidget.AppWidgetManager;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.text.InputFilter;
+import android.view.*;
+import android.widget.*;
+import java.time.*;
+import java.util.*;
+
+public final class CalendarActivity extends Activity {
+ private CalendarPrefs data;private OccasionTable occasions;private LocalDate selected;
+ private boolean prayers,light;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
+ private LinearLayout content;
+ private final int NOTIFY_CODE=83,AUDIO_PICK=84;
+ private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ @Override public void onCreate(Bundle state){
+   super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   data=new CalendarPrefs(this);occasions=new OccasionTable(this);selected=LocalCalendar.today();
+   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");}
+   light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);palette();render();
+ }
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);}
+ @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers)render();}
+ private void palette(){bg=light?0xffeef4f7:0xff0c162b;surface=light?0xfff9fcff:0xff172b40;raised=light?0xffe2eef1:0xff21394b;ink=light?0xff14263a:0xfff5fcff;muted=light?0xff465d70:0xffbdd3e0;accent=light?0xff086d68:0xff72e0ce;onAccent=light?Color.WHITE:0xff10323c;stroke=light?0xffb4ced6:0xff4b6a7c;}
+ private GradientDrawable glass(int top,int bottom,int border,int radius){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;}
+ private LinearLayout vertical(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
+ private LinearLayout row(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
+ private TextView label(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(1),1.07f);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
+ private TextView text(LinearLayout host,String s,int size,int color,boolean bold){TextView v=label(s,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
+ private LinearLayout card(){LinearLayout v=vertical();v.setBackground(glass(raised,surface,stroke,20));v.setPadding(dp(13),dp(12),dp(13),dp(12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));content.addView(v,p);return v;}
+ private Button button(String text,boolean active,Runnable action){Button b=new Button(this);b.setText(text);b.setTextColor(active?onAccent:ink);b.setTextSize(13);b.setAllCaps(false);b.setMinHeight(dp(45));b.setMinimumHeight(dp(45));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(8),dp(4),dp(8),dp(4));b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,active?accent:stroke,12),null));b.setOnClickListener(v->action.run());return b;}
+ private void addButton(LinearLayout row,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,p);}
+ private void fullButton(LinearLayout parent,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));parent.addView(b,p);}
+ private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
+ private void render(){
+   FrameLayout root=new FrameLayout(this);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,light?0xffdae8ef:0xff263c53,bg}));
+   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+   content=vertical();content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);content.setPadding(dp(12),dp(12),dp(12),dp(20));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+   LinearLayout hero=card();LinearLayout bar=row();hero.addView(bar);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hsuite_icon);bar.addView(logo,new LinearLayout.LayoutParams(dp(44),dp(44)));
+   LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);text(heading,"تقویم و اوقات شرعی",21,ink,true);text(heading,"مستقل از رایانه • آفلاین",12,accent,true);
+   Button back=button("بازگشت",false,this::finish);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
+   LinearLayout tabs=row();hero.addView(tabs);addButton(tabs,"تقویم",!prayers,()->{prayers=false;render();});addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;render();});
+   if(prayers)buildPrayers();else buildCalendar();
+   if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
+   setContentView(root);root.requestApplyInsets();
+ }
+ private void move(int direction){LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);int y=d.year,m=d.month+direction;if(m<1){m=12;y--;}if(m>12){m=1;y++;}if(y<1300||y>1500)return;selected=LocalCalendar.toGregorian(y,m,1);render();}
+ private void buildCalendar(){
+   LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);LinearLayout month=card();LinearLayout nav=row();month.addView(nav);
+   addButton(nav,"ماه قبل",false,()->move(-1));TextView name=label(LocalCalendar.MONTHS[d.month-1]+" "+LocalCalendar.fa(d.year),18,ink,true);name.setGravity(Gravity.CENTER);nav.addView(name,new LinearLayout.LayoutParams(0,-2,1.3f));addButton(nav,"ماه بعد",false,()->move(1));
+   fullButton(month,"امروز "+LocalCalendar.fromGregorian(LocalCalendar.today()).label(),false,()->{selected=LocalCalendar.today();render();});
+   LinearLayout weekdays=row();month.addView(weekdays);for(String s:new String[]{"ش","ی","د","س","چ","پ","ج"}){TextView t=label(s,12,muted,true);t.setGravity(Gravity.CENTER);weekdays.addView(t,new LinearLayout.LayoutParams(0,dp(27),1));}
+   LocalDate first=LocalCalendar.toGregorian(d.year,d.month,1);int lead=(first.getDayOfWeek().getValue()+1)%7,days=LocalCalendar.days(d.year,d.month);
+   for(int r=0;r<(lead+days+6)/7;r++){
+     LinearLayout week=row();month.addView(week);
+     for(int col=0;col<7;col++){
+       int number=r*7+col-lead+1;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(47),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+       if(number<1||number>days){week.addView(new View(this),lp);continue;}
+       LocalDate date=LocalCalendar.toGregorian(d.year,d.month,number);LocalCalendar.Date day=LocalCalendar.fromGregorian(date);
+       List<OccasionTable.Item> items=occasions.forDate(day);boolean holiday=date.getDayOfWeek()==DayOfWeek.FRIDAY||items.stream().anyMatch(x->x.holiday);
+       boolean today=date.equals(LocalCalendar.today()),active=date.equals(selected),hasEntry=false;
+       try{hasEntry=!data.entries(date).isEmpty();}catch(IllegalStateException ignored){}
+       TextView cell=label(LocalCalendar.fa(number)+(hasEntry?"\n●":!items.isEmpty()?"\n◆":holiday?"\nـ":""),14,active?onAccent:holiday?(light?0xff8b2136:0xffffb9c7):ink,true);
+       cell.setGravity(Gravity.CENTER);cell.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,today||active?accent:stroke,10),null));
+       cell.setClickable(true);cell.setFocusable(true);
+       cell.setContentDescription(day.label()+(today?"، امروز":"")+(holiday?"، تعطیل":"")+(hasEntry?"، رویداد شخصی":"")+(items.isEmpty()?"":"، مناسبت"));
+       cell.setOnClickListener(v->{selected=date;render();});week.addView(cell,lp);
+     }
+   }
+   text(month,"● یادداشت یا رویداد     ◆ مناسبت     ـ تعطیل",11,muted,false);
+   LinearLayout info=card();text(info,d.label(),19,ink,true);text(info,selected.toString()+" میلادی",12,muted,false);
+   for(OccasionTable.Item item:occasions.forDate(d))text(info,(item.holiday?"تعطیل • ":"مناسبت • ")+item.title,14,item.holiday?(light?0xff8b2136:0xffffb9c7):ink,false);
+   text(info,d.year==1405||d.year==1406?"مناسبت‌های منتخب تقویم رسمی ۱۴۰۵ و ۱۴۰۶ همراه برنامه؛ تغییرات بعدی نیازمند تطبیق رسمی است.":"بسته معتبر قمری این سال همراه برنامه نیست؛ فقط مناسبت‌های ثابت ملی.",11,muted,false);
+   LinearLayout personal=card();text(personal,"برنامهٔ این روز",18,ink,true);
+   try{
+     List<CalendarPrefs.Entry> entries=data.entries(selected);if(entries.isEmpty())text(personal,"هنوز رویدادی ثبت نشده است.",13,muted,false);
+     for(CalendarPrefs.Entry e:entries){fullButton(personal,e.title,false,()->edit(e));}
+     fullButton(personal,"⁺ افزودن رویداد یا یادداشت",true,()->edit(null));
+   }catch(IllegalStateException corrupt){text(personal,"داده محلی قابل خواندن نیست؛ برای جلوگیری از بازنویسی، ویرایش غیرفعال شد.",13,muted,false);}
+   LinearLayout settings=card();text(settings,"ابزارک و همگام‌سازی",18,ink,true);
+   text(settings,"داده فقط روی این گوشی است. اتصال رایانه‌ای یا ارسال خودکار وجود ندارد. مناسبت‌ها از فایل آفلاین برنامه خوانده می‌شوند.",12,muted,false);
+   fullButton(settings,"افزودن ابزارک صفحه اصلی",false,this::pinWidget);
+ }
+ private void edit(CalendarPrefs.Entry item){
+   LinearLayout fields=vertical();fields.setPadding(dp(18),dp(8),dp(18),dp(8));fields.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+   EditText title=new EditText(this);title.setHint("عنوان");title.setTextColor(ink);title.setHintTextColor(muted);title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});title.setSingleLine(true);fields.addView(title);
+   EditText note=new EditText(this);note.setHint("یادداشت");note.setTextColor(ink);note.setHintTextColor(muted);note.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4000)});note.setMinLines(3);fields.addView(note);
+   if(item!=null){title.setText(item.title);note.setText(item.note);}
+   AlertDialog.Builder b=dialog().setTitle(item==null?"رویداد جدید":item.title).setView(fields).setNegativeButton("لغو",null).setPositiveButton("ذخیره",null);
+   if(item!=null)b.setNeutralButton("حذف",(x,n)->dialog().setTitle("این مورد حذف شود؟").setNegativeButton("لغو",null).setPositiveButton("حذف",(q,z)->{try{List<CalendarPrefs.Entry> list=data.entries(selected);list.removeIf(e->e.id.equals(item.id));if(data.save(selected,list)){render();CalendarWidget.updateAll(this);}else toast("ذخیره نشد");}catch(Exception ex){toast("ذخیره نشد");}}).show());
+   AlertDialog dlg=b.create();dlg.setOnShowListener(x->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+     String t=title.getText().toString().trim();if(t.isEmpty()){title.setError("عنوان لازم است");return;}
+     try{List<CalendarPrefs.Entry> list=data.entries(selected);if(item!=null)list.removeIf(e->e.id.equals(item.id));list.add(new CalendarPrefs.Entry(item==null?UUID.randomUUID().toString():item.id,t,note.getText().toString()));
+       if(data.save(selected,list)){dlg.dismiss();render();CalendarWidget.updateAll(this);}else toast("ذخیره نشد");
+     }catch(Exception ex){toast("ذخیره نشد");}
+   }));dlg.show();
+ }
+ private void pinWidget(){
+   AppWidgetManager m=AppWidgetManager.getInstance(this);
+   if(m.isRequestPinAppWidgetSupported()){m.requestPinAppWidget(new ComponentName(this,CalendarWidget.class),null,null);}
+   else toast("از صفحهٔ اصلی گوشی، ابزارک‌ها را باز کنید و تقویم H Suite را انتخاب کنید.");
+ }
+ private void buildPrayers(){
+   LinearLayout times=card();LocalDate today=LocalCalendar.today();text(times,"اوقات شرعی "+data.city().name,20,ink,true);
+   text(times,LocalCalendar.fromGregorian(today).label()+" • "+data.method().label,13,accent,true);
+   Map<PrayerTimes.Prayer,Instant> values=PrayerTimes.calculate(today,data.city(),data.method());
+   Optional<PrayerTimes.Next> next=PrayerTimes.next(Instant.now(),data.city(),data.method(),EnumSet.allOf(PrayerTimes.Prayer.class));
+   text(times,next.map(n->"نماز بعدی: "+n.prayer.label+" • "+PrayerTimes.time(n.instant)).orElse("زمان بعدی قابل محاسبه نیست"),16,ink,true);
+   for(PrayerTimes.Prayer p:PrayerTimes.Prayer.values()){
+     LinearLayout line=row();times.addView(line);TextView name=label(p.label,15,ink,false);line.addView(name,new LinearLayout.LayoutParams(0,dp(44),1));
+     TextView time=label(PrayerTimes.time(values.get(p)),16,accent,true);time.setGravity(Gravity.CENTER);line.addView(time,new LinearLayout.LayoutParams(dp(72),-2));
+     if(p.alarmable()){Switch sw=new Switch(this);sw.setChecked(data.enabled(p));sw.setContentDescription("یادآوری "+p.label);line.addView(sw,new LinearLayout.LayoutParams(-2,-2));sw.setOnCheckedChangeListener((button,checked)->{
+       data.setEnabled(p,checked);
+       if(checked&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_CODE);
+       PrayerAlarm.schedule(this);
+     });}
+   }
+   text(times,"زمان‌ها محاسبات نجومی تقریبی‌اند و جای اعلام رسمی شرعی را نمی‌گیرند. اعلان اختیاری است. به‌طور پیش‌فرض صدای معمول اعلان اندروید است؛ می‌توانید فایل اذان موجود در گوشی خود را جداگانه انتخاب کنید.",12,muted,false);
+   LinearLayout preferences=card();text(preferences,"تنظیم اذان‌گو",18,ink,true);
+   fullButton(preferences,"شهر: "+data.city().name,false,()->{
+     String[] names=Arrays.stream(PrayerTimes.CITIES).map(c->c.name).toArray(String[]::new);
+     dialog().setTitle("انتخاب دستی شهر ایران").setSingleChoiceItems(names,data.cityIndex(),(dlg,i)->{data.setCity(i);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show();
+   });
+   fullButton(preferences,data.method().label,false,()->dialog().setTitle("روش محاسبه (تقریبی)").setSingleChoiceItems(new String[]{"تهران • صبح ۱۷٫۷°، مغرب ۴٫۵°","جعفری قم • صبح ۱۶°، مغرب ۴°"},data.method()==PrayerTimes.Method.JAFARI?1:0,(dlg,i)->{data.setMethod(i==1);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show());
+   fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل صوتی اذان (اختیاری)":"تغییر فایل صوتی اذان",false,()->{
+     Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+     try{startActivityForResult(pick,AUDIO_PICK);}catch(ActivityNotFoundException ex){toast("انتخاب فایل در دسترس نیست");}
+   });
+   if(!data.audioUri().isEmpty()){
+     Switch playback=new Switch(this);playback.setText("پخش فایل انتخاب‌شده هنگام یادآوری نماز");playback.setTextColor(ink);playback.setChecked(data.audioEnabled());preferences.addView(playback);
+     playback.setOnCheckedChangeListener((v,b)->{data.setAudioEnabled(b);if(!b)stopService(new Intent(this,PrayerAudioService.class));});
+     fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));render();});
+   }
+   text(preferences,"فایل انتخابی حداکثر ۳ دقیقه، تنها در حالت عادی صدا، بدون قطع موسیقی دیگر و با دکمه توقف پخش می‌شود. در صورت عدم امکان، یادآوری عادی باقی می‌ماند.",12,muted,false);
+   text(preferences,PrayerAlarm.notificationAllowed(this)?"اعلان اندروید: مجاز":"اعلان اندروید: غیرفعال / مجوز داده نشده",13,muted,true);
+   fullButton(preferences,"تنظیم اعلان‌ها در اندروید",false,()->{Intent intent=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(intent);});
+   text(preferences,PrayerAlarm.exactAllowed(this)?"زمان‌بندی دقیق: مجاز":"زمان‌بندی تقریبی: در حالت کم‌مصرف ممکن است تأخیر داشته باشد",12,muted,false);
+   if(Build.VERSION.SDK_INT>=31&&!PrayerAlarm.exactAllowed(this))fullButton(preferences,"اجازه زمان‌بندی دقیق (اختیاری)",false,()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ex){toast("این تنظیم در دسترس نیست");}});
+   text(preferences,"هیچ مجوز مکان یا اتصال به رایانه لازم نیست. شهر پیش‌فرض قم است؛ فقط در این تنظیمات تغییر می‌کند.",12,muted,false);
+ }
+ private void releaseAudioPermission(String value){if(value.isEmpty())return;try{getContentResolver().releasePersistableUriPermission(Uri.parse(value),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}}
+ @Override protected void onActivityResult(int request,int result,Intent returned){
+   super.onActivityResult(request,result,returned);
+   if(request!=AUDIO_PICK||result!=RESULT_OK||returned==null||returned.getData()==null)return;
+   Uri uri=returned.getData();
+   try{
+     if(!"content".equals(uri.getScheme()))throw new SecurityException("invalid URI");
+     getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+     if(!data.audioUri().equals(uri.toString()))releaseAudioPermission(data.audioUri());
+     data.setAudioUri(uri.toString());stopService(new Intent(this,PrayerAudioService.class));toast("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");render();
+   }catch(SecurityException ex){toast("مجوز دسترسی پایدار به فایل داده نشد.");}
+ }
+ private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+ @Override public void onRequestPermissionsResult(int request,String[] perms,int[] grants){super.onRequestPermissionsResult(request,perms,grants);if(request==NOTIFY_CODE){PrayerAlarm.schedule(this);if(!PrayerAlarm.notificationAllowed(this))toast("مجوز اعلان داده نشد؛ هیچ یادآوری پخش نمی‌شود.");render();}}
+}
