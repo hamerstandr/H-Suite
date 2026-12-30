@@ -107,6 +107,7 @@ final class SecureBrowserView {
     void open(){try{load(RemoteLink.address(address.getText().toString()));}catch(IllegalArgumentException e){listener.message("نشانی معتبر نیست","یک نشانی عمومی HTTPS یا عبارت جست‌وجو وارد کن.",true);}}
     void load(String value){
         String url=RemoteLink.navigation(value);if(closed)return;
+        if(BrowserConnectivity.state(owner)==BrowserAccessPolicy.PhoneNetwork.OFFLINE){cancelNavigation(true);lastRequested=url;failed=true;error="اینترنت گوشی در دسترس نیست. Wi-Fi یا دیتای گوشی را بررسی کن؛ رایانه لازم نیست. نشانک‌ها و تاریخچه همچنان در دسترس‌اند.";if(active)address.setText(url);view.stopLoading();notifyUpdated();return;}
         address.clearFocus();((android.view.inputmethod.InputMethodManager)owner.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);
         if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url)){if(active)address.setText(url);view.loadUrl(url);notifyUpdated();return;}if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(url);if(active)address.setText(url);view.loadUrl(url);notifyUpdated();
     }
