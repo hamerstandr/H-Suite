@@ -73,6 +73,26 @@ var ui = new System.Threading.Thread(()=>
             if(content.ActualWidth<=0||content.ActualHeight<=0)throw new Exception("Invalid WPF arrangement");
         }
         var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var workspace=(System.Windows.Controls.Grid)typeof(CalendarWindow).GetField("workspace",flags)!.GetValue(win)!;
+        var editor=(System.Windows.Controls.Border)typeof(CalendarWindow).GetField("editorCard",flags)!.GetValue(win)!;
+        foreach(var width in new[]{440,940})
+        {
+            win.SetResponsiveLayout(width);
+            content.Measure(new System.Windows.Size(width-20,510));content.Arrange(new System.Windows.Rect(0,0,width-20,510));content.UpdateLayout();
+            if(workspace.ColumnDefinitions.Count!=(width>=780?2:1)||System.Windows.Controls.Grid.GetRow(editor)!=(width>=780?0:1))throw new Exception("Responsive grid invalid");
+            if(workspace.ActualWidth>width||editor.ActualWidth<=0)throw new Exception("Responsive grid overflow");
+        }
+        var dayGrid=(System.Windows.Controls.Primitives.UniformGrid)typeof(CalendarWindow).GetField("cards",flags)!.GetValue(win)!;
+        var buttons=dayGrid.Children.OfType<System.Windows.Controls.Button>().ToArray();
+        if(buttons.Length<29||buttons.Length>31||buttons.Any(b=>b.ActualWidth<25))throw new Exception("Day cells inaccessible");
+        var selectedButton=buttons.Single(b=>ReferenceEquals(b.FindResource("PrimaryBrush"),b.Background));
+        foreach(var rgb in new[]{"#32CFC2","#C195FF"})
+        {
+            var accent=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(rgb));win.Resources["PrimaryBrush"]=accent;
+            if(!ReferenceEquals(selectedButton.Background,accent)||CalendarVisuals.Contrast(CalendarVisuals.DeepInk,rgb)<4.5)throw new Exception("Theme accent or contrast");
+        }
+        if(CalendarVisuals.Contrast(CalendarVisuals.Ink,"#25394C")<4.5||CalendarVisuals.Contrast(CalendarVisuals.HolidayInk,"#512D45")<4.5)throw new Exception("Glass text contrast");
+        if(CalendarVisuals.DayBackground(false,true,true)!="CalendarToday"||CalendarVisuals.DayInk(false,true)!="CalendarHolidayInk")throw new Exception("Today/holiday state");
         var titleBox=(System.Windows.Controls.TextBox)typeof(CalendarWindow).GetField("title",flags)!.GetValue(win)!;
         var noteBox=(System.Windows.Controls.TextBox)typeof(CalendarWindow).GetField("note",flags)!.GetValue(win)!;
         titleBox.Text="در حال ویرایش";noteBox.Text="یادداشت ذخیره نشده";
@@ -84,6 +104,6 @@ var ui = new System.Threading.Thread(()=>
 });
 ui.SetApartmentState(System.Threading.ApartmentState.STA);ui.Start();ui.Join();
 if(layoutError!=null)throw new Exception("WPF fixture layout",layoutError);
-Check(true,"WPF fixture arrange at compact and desktop size");Check(true,"refresh preserves unsaved draft");
+Check(true,"WPF fixture arrange at compact and desktop size, accent resources and contrast");Check(true,"refresh preserves unsaved draft");
 File.WriteAllText(path,"{broken");try{store.Load();throw new Exception("corrupt accepted");}catch(System.Text.Json.JsonException){}Check(File.ReadAllText(path)=="{broken","corrupt data preserved");
 }finally{foreach(var f in Directory.GetFiles(root))File.Delete(f);Directory.Delete(root);}

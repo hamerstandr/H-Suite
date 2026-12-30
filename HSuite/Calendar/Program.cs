@@ -48,42 +48,77 @@ public sealed class CalendarWindow : Window
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     readonly CheckBox national=new(){Content="ملی",IsChecked=true},religious=new(){Content="مذهبی",IsChecked=true};
     Guid? editing;
-    static SolidColorBrush Brush(string s)=>new((Color)ColorConverter.ConvertFromString(s));
-    static TextBlock Label(string text,int size=14)=>new(){Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,4)};
-    static Button Btn(string text,Action action)
+    static TextBlock Label(string text,int size=14,bool secondary=false)
     {
-        var b=new Button{Content=text,MinHeight=39,Padding=new Thickness(10,5,10,5),Margin=new Thickness(3),Background=Brush("#E0F5F5"),Foreground=Brush("#12343F"),BorderBrush=Brush("#78AAA9"),FontSize=14};
+        var label=new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,4)};
+        label.SetResourceReference(FrameworkElement.StyleProperty,secondary?"CalendarSecondary":"CalendarText");return label;
+    }
+    static Button Btn(string text,Action action,bool primary=false)
+    {
+        var b=new Button{Content=text};
+        b.SetResourceReference(FrameworkElement.StyleProperty,primary?"CalendarPrimary":"CalendarButton");
         b.Click+=(_,_)=>action();AutomationProperties.SetName(b,text);return b;
     }
-    static Border Card(UIElement child)=>new(){CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),BorderBrush=Brush("#7EA5B4"),Background=Brush("#25394C"),Padding=new Thickness(14),Margin=new Thickness(4),Child=child};
+    static Border Card(UIElement child)
+    {
+        var box=new Border{CornerRadius=new CornerRadius(20),BorderThickness=new Thickness(1),Padding=new Thickness(14),Margin=new Thickness(4),Child=child};
+        box.SetResourceReference(Border.BackgroundProperty,"CalendarSurface");box.SetResourceReference(Border.BorderBrushProperty,"SuiteRim");return box;
+    }
+    static void StyleText(TextBlock text,bool secondary=false)=>text.SetResourceReference(FrameworkElement.StyleProperty,secondary?"CalendarSecondary":"CalendarText");
+    static void StyleCheck(CheckBox check){check.SetResourceReference(Control.ForegroundProperty,"CalendarInk");check.Margin=new Thickness(6,5,6,4);check.VerticalAlignment=VerticalAlignment.Center;}
+    readonly Grid workspace=new();
+    Border? calendarCard,editorCard;
+    bool? layoutWide;
+    public void SetResponsiveLayout(double width)
+    {
+        bool wide=width>=780;
+        if(layoutWide==wide)return;layoutWide=wide;
+        workspace.ColumnDefinitions.Clear();workspace.RowDefinitions.Clear();
+        workspace.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(wide?1.15:1,GridUnitType.Star)});
+        if(wide)workspace.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        workspace.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        if(!wide)workspace.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        if(editorCard!=null){Grid.SetColumn(editorCard,wide?1:0);Grid.SetRow(editorCard,wide?0:1);}
+    }
     public CalendarWindow(CalendarStore store,bool reportStatus=true)
     {
         this.store=store;remoteCache=new OccasionCache(store.OccasionsFolder);Title="H.Calendar • تقویم و برنامه‌ریزی";
         Width=940;Height=760;MinWidth=440;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         FlowDirection=FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=new FontFamily("Segoe UI, Tahoma");
         Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;
+        H.UI.Glass.Attach(this,true);CalendarVisuals.Apply(this);
+        StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);
+        title.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");note.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");
+        list.SetResourceReference(FrameworkElement.StyleProperty,"CalendarList");StyleCheck(isNote);StyleCheck(national);StyleCheck(religious);StyleCheck(autoRefresh);
+        AutomationProperties.SetName(title,"عنوان رویداد یا یادداشت");AutomationProperties.SetName(note,"توضیحات رویداد یا یادداشت");
         (year,month,_)=CalendarData.Parts(now);
         try{entries=store.Load();}catch(Exception){writable=false;status.Text="فایل تقویم قابل خواندن نیست؛ برای حفظ داده‌ها امکان تغییر موقتاً غیرفعال شد.";}
-        var panel=new StackPanel{Margin=new Thickness(12)};
-        panel.Children.Add(Label("تقویم شمسی  •  H.Calendar",24));
-        panel.Children.Add(Label("برنامه‌ریزی آفلاین، مناسبت‌ها و یادداشت‌های شخصی"));
-        var nav=new DockPanel();var prev=Btn("ماه قبل",()=>Move(-1));var next=Btn("ماه بعد",()=>Move(1));
+        var panel=new StackPanel{Margin=new Thickness(10)};
+        var banner=new DockPanel{LastChildFill=true};
+        var logo=new Image{Source=Icon,Width=52,Height=52,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+        DockPanel.SetDock(logo,Dock.Right);banner.Children.Add(logo);
+        var headline=new StackPanel();var brand=Label("تقویم شمسی",24);brand.FontWeight=FontWeights.Bold;headline.Children.Add(brand);
+        headline.Children.Add(Label("H.Calendar  •  برنامه‌ریزی، مناسبت‌ها و یادداشت‌ها",13,true));
+        banner.Children.Add(headline);panel.Children.Add(Card(banner));panel.Children.Add(workspace);
+        var nav=new DockPanel{Margin=new Thickness(0,0,0,5)};header.FontSize=21;header.VerticalAlignment=VerticalAlignment.Center;
+        var prev=Btn("ماه قبل",()=>Move(-1));var next=Btn("ماه بعد",()=>Move(1));
         DockPanel.SetDock(prev,Dock.Right);DockPanel.SetDock(next,Dock.Left);nav.Children.Add(prev);nav.Children.Add(next);nav.Children.Add(header);
         var filters=new WrapPanel();filters.Children.Add(Btn("امروز",()=>{selected=now=DateTime.Today;(year,month,_)=CalendarData.Parts(now);Render();}));
         filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render();religious.Click+=(_,_)=>Render();
         var calendar=new StackPanel();calendar.Children.Add(nav);calendar.Children.Add(filters);
         var weekdays=new UniformGrid{Columns=7};
-        foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"})weekdays.Children.Add(new TextBlock{Text=day,FontWeight=FontWeights.Bold,TextAlignment=TextAlignment.Center,Margin=new Thickness(3)});
-        calendar.Children.Add(weekdays);calendar.Children.Add(cards);calendar.Children.Add(provenance);
-        var syncRow=new WrapPanel();refreshButton=Btn("به‌روزرسانی مناسبت‌ها",()=>_ = RefreshOccasions(true));syncRow.Children.Add(refreshButton);autoRefresh.IsChecked=remoteCache.AutoEnabled;syncRow.Children.Add(autoRefresh);calendar.Children.Add(syncRow);calendar.Children.Add(syncStatus);panel.Children.Add(Card(calendar));
+        foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"}){var weekday=Label(day,13,true);weekday.FontWeight=FontWeights.SemiBold;weekday.TextAlignment=TextAlignment.Center;weekdays.Children.Add(weekday);}
+        calendar.Children.Add(weekdays);calendar.Children.Add(cards);
+        calendar.Children.Add(Label("● رویداد شخصی     ◆ مناسبت     کادر روشن: امروز",11,true));calendar.Children.Add(provenance);
+        var syncRow=new WrapPanel();refreshButton=Btn("به‌روزرسانی مناسبت‌ها",()=>_ = RefreshOccasions(true));syncRow.Children.Add(refreshButton);autoRefresh.IsChecked=remoteCache.AutoEnabled;syncRow.Children.Add(autoRefresh);calendar.Children.Add(syncRow);calendar.Children.Add(syncStatus);calendarCard=Card(calendar);workspace.Children.Add(calendarCard);
         autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
-        var editor=new StackPanel();editor.Children.Add(details);editor.Children.Add(occasions);
+        var editor=new StackPanel();var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);list.SelectionChanged+=(_,_)=>{if(list.SelectedItem is CalendarEntry item){editing=item.Id;title.Text=item.Title;note.Text=item.Note;isNote.IsChecked=item.IsNote;}};
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
-        var actions=new WrapPanel();actions.Children.Add(Btn("جدید",Clear));actions.Children.Add(Btn("ذخیره",Save));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
-        editor.Children.Add(actions);editor.Children.Add(status);panel.Children.Add(Card(editor));
-        Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        H.UI.Glass.Attach(this,true);
+        var actions=new WrapPanel();actions.Children.Add(Btn("جدید",Clear));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
+        editor.Children.Add(actions);editor.Children.Add(status);editorCard=Card(editor);workspace.Children.Add(editorCard);
+        Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        SetResponsiveLayout(Width);SizeChanged+=(_,_)=>SetResponsiveLayout(ActualWidth);
         if(reportStatus){var pub=new CompanionStatus.Publisher("calendar",()=>entries.Count(x=>x.Day==DateTime.Today));Closed+=(_,_)=>pub.Dispose();}
         Render();
         if(reportStatus){Loaded+=(_,_)=>{refreshTimer.Start();_=RefreshOccasions(false);};refreshTimer.Tick+=(_,_)=>_ = RefreshOccasions(false);}
@@ -120,11 +155,17 @@ public sealed class CalendarWindow : Window
         {
             var date=CalendarData.Date(year,month,d);var ev=VisibleEvents(year,month,d).ToList();var cnt=entries.Count(x=>x.Day==date);
             var holiday=DayEvents(year,month,d).Any(x=>x.Holiday)||date.DayOfWeek==DayOfWeek.Friday;
-            var text=CalendarData.Fa(d)+(cnt>0?" •":"")+(ev.Count>0?" ◆":"");
-            var b=Btn(text,()=>{selected=date;Render();});b.MinWidth=37;b.Padding=new Thickness(2);b.Margin=new Thickness(2);
-            b.Background=date==selected?Brush("#0B7184"):date==now?Brush("#D8F2D0"):holiday?Brush("#F9DFDF"):Brush("#E2EDF2");
-            b.Foreground=date==selected?Brushes.White:holiday?Brush("#8B2535"):Brush("#12343F");
-            var tooltip=CalendarData.Persian(date)+(ev.Count>0?" • "+string.Join("، ",ev.Select(x=>x.Title)):"");
+            bool isSelected=date==selected,isToday=date==now;
+            var b=Btn(CalendarData.Fa(d),()=>{selected=date;Render();},isSelected);
+            b.MinWidth=28;b.MinHeight=43;b.Padding=new Thickness(2);b.Margin=new Thickness(2);
+            b.SetResourceReference(Control.BackgroundProperty,CalendarVisuals.DayBackground(isSelected,isToday,holiday));
+            b.SetResourceReference(Control.ForegroundProperty,CalendarVisuals.DayInk(isSelected,holiday));
+            if(isToday||isSelected){b.SetResourceReference(Control.BorderBrushProperty,"PrimaryBrush");b.BorderThickness=new Thickness(2);}
+            var dayContent=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            dayContent.Children.Add(new TextBlock{Text=CalendarData.Fa(d),TextAlignment=TextAlignment.Center,FontSize=15,FontWeight=isSelected||isToday?FontWeights.Bold:FontWeights.SemiBold});
+            dayContent.Children.Add(new TextBlock{Text=(cnt>0?"●":"")+(ev.Count>0?" ◆":"")+(holiday?" ـ":""),TextAlignment=TextAlignment.Center,FontSize=10,Height=13});
+            b.Content=dayContent;
+            var tooltip=CalendarData.Persian(date)+(isToday?" • امروز":"")+(holiday?" • تعطیل":"")+(cnt>0?" • "+CalendarData.Fa(cnt)+" رویداد یا یادداشت":"")+(ev.Count>0?" • "+string.Join("، ",ev.Select(x=>x.Title)):"");
             b.ToolTip=tooltip;AutomationProperties.SetName(b,tooltip);cards.Children.Add(b);
         }
         RenderDetails(preserveEditor);
@@ -133,7 +174,7 @@ public sealed class CalendarWindow : Window
     {
         details.Text=CalendarData.Persian(selected)+" | "+selected.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
         var p=CalendarData.Parts(selected);occasions.Children.Clear();
-        foreach(var x in VisibleEvents(p.Year,p.Month,p.Day))occasions.Children.Add(Label((x.Holiday?"تعطیل • ":"مناسبت • ")+x.Title));
+        foreach(var x in VisibleEvents(p.Year,p.Month,p.Day)){var row=Label((x.Holiday?"تعطیل • ":"مناسبت • ")+x.Title,13);if(x.Holiday)row.SetResourceReference(TextBlock.ForegroundProperty,"CalendarHolidayInk");occasions.Children.Add(row);}
         if(!preserveEditor){list.ItemsSource=entries.Where(x=>x.Day==selected).OrderBy(x=>x.Title).ToList();Clear();}
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
