@@ -1,10 +1,10 @@
 name: H Suite developer packages and source prerelease
 on:
   push:
-    tags: ['v1.2.10']
+    tags: ['v1.2.11']
 permissions: {}
 concurrency:
-  group: hsuite-publication-v1.2.10
+  group: hsuite-publication-v1.2.11
   cancel-in-progress: false
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $source = 'https://nuget.pkg.github.com/hamerstandr/index.json'
           foreach($package in @('hamerstandr.HSuite.Core','hamerstandr.HSuite.UI')){
-            dotnet nuget push "packages/$package.1.2.10.nupkg" --source $source --api-key $env:NUGET_AUTH_TOKEN --skip-duplicate
+            dotnet nuget push "packages/$package.1.2.11.nupkg" --source $source --api-key $env:NUGET_AUTH_TOKEN --skip-duplicate
             if($LASTEXITCODE){throw "Package publication failed: $package"}
           }
 
@@ -72,10 +72,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = 'refs/tags/v1.2.10'
-          test -s docs/releases/v1.2.10.md
-          if gh release view v1.2.10 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          test "$GITHUB_REF" = 'refs/tags/v1.2.11'
+          test -s docs/releases/v1.2.11.md
+          if gh release view v1.2.11 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; leaving unchanged."
           else
-            gh release create v1.2.10 --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "H Suite 1.2.10 (source prerelease)" --notes-file docs/releases/v1.2.10.md
+            gh release create v1.2.11 --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "H Suite 1.2.11 (source prerelease)" --notes-file docs/releases/v1.2.11.md
           fi
