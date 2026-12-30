@@ -670,7 +670,7 @@ public final class MainActivity extends Activity {
    dialog().setTitle("حریم خصوصی مرورگر").setView(content).setNegativeButton("لغو",null).setPositiveButton("ذخیره",(d,w)->{browserPrefs().edit().putBoolean("history-enabled",history.isChecked()).apply();if(!history.isChecked())browserResume=null;if(browserShowingStart)renderBrowserStart();}).setNeutralButton("پاک کردن تاریخچه",(d,w)->clearBrowserHistory()).show();
  }
  private void browserLoad(String url){
-   if(secureBrowser==null)return;try{browserShowingStart=false;secureBrowser.load(url);renderBrowserTab();}
+   if(secureBrowser==null){state("مرورگر آماده نیست","از دکمه تلاش دوباره در صفحه آغاز استفاده کن.",true,false);return;}try{browserShowingStart=false;secureBrowser.load(url);renderBrowserTab();}
    catch(IllegalArgumentException e){state("پیوند قابل باز شدن نیست","فقط نشانی عمومی HTTPS مجاز است.",true,false);}
  }
  private int browserControlHeight(boolean stacked){return dp((stacked?54:48)+Math.round(Math.max(0f,Math.min(1f,getResources().getConfiguration().fontScale-1f))*20));}
@@ -699,7 +699,7 @@ public final class MainActivity extends Activity {
 
  private void renderBrowserStart(){
    if(browserStart==null)return;actions.removeIf(v->{for(ViewParent parent=v.getParent();parent!=null;parent=parent.getParent())if(parent==browserStart)return true;return false;});browserStart.removeAllViews();LinearLayout c=card(browserStart,surface);
-   text(c,"مرور اینترنت، مستقل از رایانه",22,ink,true);text(c,"با اینترنت گوشی نشانی یا عبارت را بالا وارد کن. دانلود روی رایانه تنها یک امکان اختیاری است.",14,muted,false);gap(c,8);
+   if(secureBrowser==null){text(c,"موتور مرورگر آماده نیست",16,ink,true);text(c,"برای باز کردن سایت‌ها Android System WebView را بررسی کن. نشانک‌ها و تاریخچه روی گوشی باقی مانده‌اند.",13,muted,false);iconButton(c,"تلاش دوباره برای مرورگر","refresh",true,this::newBrowserTab);gap(c,8);}text(c,"مرور اینترنت، مستقل از رایانه",22,ink,true);text(c,"با اینترنت گوشی نشانی یا عبارت را بالا وارد کن. دانلود روی رایانه تنها یک امکان اختیاری است.",14,muted,false);gap(c,8);
    if(browserHistoryEnabled()&&browserResume!=null){
      String resume=browserResume;iconButton(c,"ادامهٔ آخرین سایت: "+BrowserLibrary.label(resume),"browser",false,()->browserLoad(resume));}
    iconPair(c,"نشانک‌ها","bookmark",()->browserCollection(true),"تاریخچه","history",()->browserCollection(false));
@@ -711,7 +711,7 @@ public final class MainActivity extends Activity {
    SecureBrowserView tab=secureBrowser;boolean start=browserShowingStart||(tab.url()==null&&!tab.loading()&&tab.error().isEmpty());
    browserLanding.setVisibility(start?View.VISIBLE:View.GONE);tab.view().setVisibility(start?View.GONE:View.VISIBLE);
    browserProgress.setProgress(tab.progress());browserProgress.setVisibility(tab.loading()&&!start?View.VISIBLE:View.GONE);
-   browserPrev.setEnabled(tab.canBack());browserNext.setEnabled(tab.canForward());
+   browserPrev.setEnabled(tab.canBack());browserNext.setEnabled(tab.canForward());browserRefresh.setEnabled(true);
    String refreshLabel=tab.loading()?"توقف":"تازه";if(!refreshLabel.contentEquals(browserRefresh.getText())){browserRefresh.setText(refreshLabel);browserControlIcon(browserRefresh,tab.loading()?"stop":"refresh",false,true);}browserRefresh.setContentDescription(tab.loading()?"توقف بارگذاری":"بارگذاری دوباره");
    browserTabButton.setText("زبانه "+browserTabs.size());browserTabButton.setContentDescription("زبانه‌ها، "+browserTabs.size());
    browserTitle.setText(start?"مرورگر H Suite":tab.title().isEmpty()?"مرورگر H Suite":tab.title());
@@ -728,17 +728,35 @@ public final class MainActivity extends Activity {
  }
  private void newBrowserTab(){
    if(browserTabs.size()>=BrowserLibrary.MAX_TABS){state("حد زبانه‌ها","برای سبک ماندن برنامه تا سه زبانه هم‌زمان باز است؛ یک زبانه را ببند.",false,false);return;}
-   final android.webkit.WebView web;try{web=new android.webkit.WebView(this);}catch(RuntimeException e){state("مرورگر در دسترس نیست","Android System WebView را بررسی کن.",true,false);return;}
-   web.setBackgroundColor(surface);web.setVisibility(View.GONE);browserWebHost.addView(web,new FrameLayout.LayoutParams(-1,-1));
-   SecureBrowserView tab=new SecureBrowserView(this,web,browserAddress,new SecureBrowserView.Listener(){
-     public void download(String url){if(page==Page.BROWSER&&!busy)confirmEnqueue(url,false);}
-     public void message(String title,String body,boolean error){if(page==Page.BROWSER&&!busy)state(title,body,error,false);}
-     public void updated(SecureBrowserView tab){if(tab==secureBrowser)renderBrowserTab();}
-     public void visited(String url){browserVisited(url);}
-     public void crashed(SecureBrowserView tab){if(page==Page.BROWSER){boolean current=tab==secureBrowser;browserTabs.remove(tab);if(current){secureBrowser=null;if(browserTabs.isEmpty())newBrowserTab();else browserSelect(browserTabs.get(0));}if(secureBrowser!=null)renderBrowserTab();state("زبانه بسته شد","موتور مرورگر متوقف شد؛ دوباره زبانه را باز کن.",true,false);}}
-   });
+   android.webkit.WebView web=null;SecureBrowserView tab=null;
+   try{
+     web=new android.webkit.WebView(this);web.setBackgroundColor(surface);web.setVisibility(View.GONE);
+     // Configure all security settings before mounting; never fall back to an insecure WebView.
+     tab=new SecureBrowserView(this,web,browserAddress,new SecureBrowserView.Listener(){
+       public void download(String url){if(page==Page.BROWSER&&!busy)confirmEnqueue(url,false);}
+       public void message(String title,String body,boolean error){if(page==Page.BROWSER&&!busy)state(title,body,error,false);}
+       public void updated(SecureBrowserView tab){if(tab==secureBrowser)renderBrowserTab();}
+       public void visited(String url){browserVisited(url);}
+       public void crashed(SecureBrowserView tab){if(page==Page.BROWSER){boolean current=tab==secureBrowser;browserTabs.remove(tab);if(current){secureBrowser=null;if(browserTabs.isEmpty())newBrowserTab();else browserSelect(browserTabs.get(0));}if(secureBrowser!=null)renderBrowserTab();state("زبانه بسته شد","موتور مرورگر متوقف شد؛ دوباره زبانه را باز کن.",true,false);}}
+     });browserWebHost.addView(web,new FrameLayout.LayoutParams(-1,-1));
+   }catch(RuntimeException|LinkageError problem){
+     android.util.Log.w("HSuiteBrowser","WebView configuration failed: "+problem.getClass().getSimpleName());
+     // A partly configured view must never remain mounted or carry on with network requests.
+     if(web!=null){
+       try{web.stopLoading();}catch(RuntimeException|LinkageError ignored){}
+       try{ViewParent parent=web.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(web);}catch(RuntimeException|LinkageError ignored){}
+       try{web.destroy();}catch(RuntimeException|LinkageError ignored){}
+     }
+     if(secureBrowser==null){
+       browserShowingStart=true;browserLanding.setVisibility(View.VISIBLE);browserProgress.setVisibility(View.GONE);
+       browserPrev.setEnabled(false);browserNext.setEnabled(false);browserRefresh.setEnabled(false);
+       browserTabButton.setText("زبانه "+browserTabs.size());renderBrowserStart();
+     }
+     state("مرورگر در دسترس نیست","Android System WebView را بررسی کن و دوباره تلاش کن. نشانک‌ها و تاریخچه همچنان در گوشی در دسترس‌اند.",true,false);return;
+   }
    browserTabs.add(tab);browserSelect(tab);
  }
+
  private void closeBrowserTab(){
    if(secureBrowser==null)return;int index=browserTabs.indexOf(secureBrowser);SecureBrowserView old=secureBrowser;secureBrowser=null;
    browserTabs.remove(old);old.close();if(browserTabs.isEmpty())newBrowserTab();else browserSelect(browserTabs.get(Math.max(0,Math.min(index,browserTabs.size()-1))));
@@ -800,7 +818,7 @@ public final class MainActivity extends Activity {
    browserPcButton=browserButton(down,"فهرست دانلود","list",false,false,()->{if(browserRemoteReady())showPage(Page.DOWNLOADS);else connectFromBrowser();});
    LinearLayout statusRow=row();outer.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));statusMark=label("●",14,accent,true);statusRow.addView(statusMark,new LinearLayout.LayoutParams(dp(24),-2));LinearLayout detail=vertical();statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));statusTitle=text(detail,"مرورگر مستقل آماده است",12,ink,true);status=text(detail,"برای باز کردن سایت رایانه لازم نیست؛ فقط اینترنت گوشی کافی است.",11,muted,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);spinner=new ProgressBar(this);spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
    back.setOnClickListener(v->{if(!busy){if(session!=null)showPage(Page.DASHBOARD);else home();}});
-   go.setOnClickListener(v->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.open();renderBrowserTab();}});
+   go.setOnClickListener(v->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.open();renderBrowserTab();}else state("مرورگر آماده نیست","از دکمه تلاش دوباره در صفحه آغاز استفاده کن.",true,false);});
    browserAddress.setOnEditorActionListener((v,a,event)->{if(a==android.view.inputmethod.EditorInfo.IME_ACTION_GO){go.performClick();return true;}return false;});
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return insets;});else root.setFitsSystemWindows(true);
    setContentView(root);root.requestApplyInsets();newBrowserTab();renderBrowserStart();
