@@ -84,7 +84,7 @@ namespace TrafficWatch
         {
             if (!chkWebServerEnabled.IsChecked.HasValue || !chkWebServerEnabled.IsChecked.Value)
             {
-                txtAccessInfo.Text = "Server is currently disabled. Enable it to see access information.";
+                txtAccessInfo.Text = "سرور غیرفعال است؛ برای مشاهده نشانی محلی، آن را فعال کنید.";
                 return;
             }
             
@@ -94,13 +94,13 @@ namespace TrafficWatch
 
                 string localIp = "127.0.0.1";
                 
-                txtAccessInfo.Text = $"Server is running!\n\n" +
-                                   $"Local Access: http://127.0.0.1:{port}/state/\n" +
-                                    "Local access only. No LAN listener.";
+                txtAccessInfo.Text = $"سرور فعال است.\n\n" +
+                                   $"نشانی محلی: http://127.0.0.1:{port}/state/\n" +
+                                    "فقط همین رایانه؛ اتصال از شبکه محلی فعال نیست.";
             }
             catch
             {
-                txtAccessInfo.Text = "Invalid port number.";
+                txtAccessInfo.Text = "شماره درگاه نامعتبر است.";
             }
         }
         
@@ -212,17 +212,17 @@ namespace TrafficWatch
                 
                 if (isServerEnabled)
                 {
-                    txtServerStatus.Text = "Server is RUNNING";
+                    txtServerStatus.Text = "سرور فعال";
                     txtServerStatus.Foreground = Brushes.Green;
                     txtServerPort.Text = $"Port: {port}";
-                    txtServerIP.Text = $"Local IP: {localIp}";
+                    txtServerIP.Text = $"نشانی محلی: {localIp}";
                 }
                 else
                 {
-                    txtServerStatus.Text = "Server is STOPPED";
+                    txtServerStatus.Text = "سرور متوقف";
                     txtServerStatus.Foreground = Brushes.Red;
-                    txtServerPort.Text = $"Configured Port: {port}";
-                    txtServerIP.Text = $"Local IP: {localIp}";
+                    txtServerPort.Text = $"درگاه تنظیم‌شده: {port}";
+                    txtServerIP.Text = $"نشانی محلی: {localIp}";
                 }
             }
             catch (Exception ex)

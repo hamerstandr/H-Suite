@@ -431,14 +431,11 @@
                                           Unchecked="chkSecurityEnabled_Unchecked"/>
                                 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Label Content="Security Token:" 
+                                    <Label Content="توکن امنیتی:"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource WindowForeground}"
                                            Width="120"/>
-                                    <TextBox x:Name="txtSecurityToken" 
-                                             Width="200" 
-                                             Height="25"
-                                             Margin="5,0,0,0"/>
+                                    <local:PrivateTokenEntry x:Name="txtSecurityToken" Width="220" MinHeight="32" Margin="5,0,0,0"/>
                                     <Button x:Name="btnGenerateToken" 
                                             Content="ایجاد"
                                             Width="80" 
@@ -448,17 +445,17 @@
                                 </StackPanel>
                                 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                                    <Label Content="Allowed IPs:" 
+                                    <Label Content="نشانی مجاز:"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource WindowForeground}"
                                            Width="120"/>
                                     <TextBox x:Name="txtAllowedIPs" 
                                              Width="250" 
                                              Height="25"
-                                             ToolTip="Comma-separated list of allowed IP prefixes (e.g., 127.0.0.1,192.168.)"
+                                             ToolTip="فقط دسترسی محلی همین رایانه مجاز است." IsReadOnly="True"
                                              Margin="5,0,0,0"/>
                                 </StackPanel>
-                                <TextBlock Text="Enter IP prefixes separated by commas. Example: 127.0.0.1,192.168.,10.0." 
+                                <TextBlock Text="سرور فقط روی 127.0.0.1 در همین رایانه در دسترس است؛ اتصال شبکه محلی فعال نیست."
                                            FontSize="10" 
                                            Foreground="{DynamicResource WindowForeground}"
                                            Margin="125,5,0,0"

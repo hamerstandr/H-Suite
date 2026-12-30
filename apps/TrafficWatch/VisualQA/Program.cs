@@ -47,6 +47,17 @@ static class Program
       using var file=File.Create(Path.Combine(args[0],name+".png"));encoder.Save(file);
       Console.WriteLine("PASS "+name+" "+window.Height);
     }
+  var tokenEntry=new TrafficWatch.PrivateTokenEntry { Text="synthetic-token-not-real" };
+  var masked=(PasswordBox)tokenEntry.Children[0];
+  var plain=(TextBox)tokenEntry.Children[1];
+  var toggle=(Button)tokenEntry.Children[2];
+  if(masked.Visibility!=Visibility.Visible || plain.Visibility!=Visibility.Collapsed || plain.Text!="") throw new Exception("Token not masked by default");
+  toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  if(plain.Text!="synthetic-token-not-real" || plain.Visibility!=Visibility.Visible) throw new Exception("Explicit token reveal failed");
+  plain.Text="synthetic-edited";
+  toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  if(plain.Text!="" || plain.Visibility!=Visibility.Collapsed || tokenEntry.Text!="synthetic-edited") throw new Exception("Token did not remask or preserve edits");
+  Console.WriteLine("PASS token masking and explicit reveal/remask (synthetic only)");
   var monitor=new TrafficWatch.View.Monitor.MonitorProcess(-1);
   monitor.NewData(new System.Collections.Generic.List<TrafficWatch.Services.Detail.UDOneItem>{new(-1,512,1024)},1);
   if(monitor.Icon is null) throw new Exception("Missing taskbar icon");
