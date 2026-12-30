@@ -57,7 +57,9 @@ QR تنها برای جفت‌سازی یک مرورگر و یک ابزار مع
 
 ### Local discovery for Android
 
-Start secure Android pairing on the PC. On the phone, tap «یافتن رایانه‌های نزدیک» and select the PC. Compare all three groups of the displayed mark on both devices before approving on Windows. Reject any mismatch and start a fresh session. The phone pins the short-lived TLS certificate and sends a fresh random challenge over HTTPS. Both screens derive the mark from that fingerprint and challenge. Only explicit Windows approval issues the session cookie. A request consumes the invitation even on rejection.
+در H.Remote نشست امن اندروید را آغاز کنید. روی گوشی «یافتن رایانه‌های نزدیک» را بزنید و رایانه را انتخاب کنید. در اولین اتصال هر سه بخش نشان را تطبیق دهید و درخواست را روی ویندوز تأیید کنید. ثبت گوشی در ابتدا خاموش است. اگر روی گوشی اجازهٔ ارسال شناسه و روی ویندوز ثبت اعتماد را فعال کنید، اتصال‌های بعدی از مسیر کشف محلی پس از بررسی امضای گوشی برای گواهی تازهٔ نشست، فقط اعلان دارند. از بخش «گوشی‌های مورد اعتماد» می‌توانید اعتماد را حذف کنید. اجازهٔ اشتراک و دریافت فایل جداگانه است.
+
+در پخش‌کننده، افزودن فایل یا پوشه تنها فهرست را تغییر می‌دهد. برای شروع، دکمهٔ پخش را بزنید.
 
 On UDP 17485 a scoped, rate-limited unicast reply to `HSUITE_DISCOVER_2` contains `HSUITE_FOUND_2|IPv4|17484|SHA256` with the public certificate fingerprint. Discovery carries no pairing secret, token, or files. Version 1 queries still receive the address-only reply. QR and manual pairing remain available for older peers or networks blocking broadcast.
 

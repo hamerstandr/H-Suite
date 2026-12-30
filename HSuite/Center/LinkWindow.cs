@@ -250,7 +250,7 @@ public sealed class LinkWindow:Window
         bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();
         qr.Source=bitmap;
         start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
-        status.Text=native?"در گوشی «یافتن رایانه‌های نزدیک» را بزنید و این رایانه را انتخاب کنید. فقط اگر نشان دو دستگاه یکسان است، اتصال را تأیید کنید.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
+        status.Text=native?"در گوشی «یافتن رایانه‌های نزدیک» را بزنید و این رایانه را انتخاب کنید. برای گوشی جدید نشان دو دستگاه را تطبیق دهید. اتصال گوشی مورد اعتماد فقط با اعلان انجام می‌شود.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
         if(native)status.Text+=discovery!=null?"\nنشانی این رایانه در اسکن خودکار قابل شناسایی است.":"\nاسکن خودکار در این شبکه در دسترس نیست؛ از QR یا ورود دستی استفاده کنید.";
         if(native && mode=="remote" && allowPlaylist.IsChecked==true)
             status.Text+=sharedPlaylist.Length>0?$"\n{sharedPlaylist.Length} آهنگ از فهرست پخش در این نشست در دسترس است.":
@@ -306,6 +306,24 @@ public sealed class LinkWindow:Window
         dialog.ShowDialog();
     }
 
+    System.Windows.Forms.NotifyIcon? trustedNotice;
+
+    bool NotifyTrusted(string id)
+    {
+        try{
+            trustedNotice??=new System.Windows.Forms.NotifyIcon{
+                Icon=System.Drawing.SystemIcons.Information,Text="H Suite • H.Remote",Visible=true
+            };
+            trustedNotice.ShowBalloonTip(5000,"گوشی مورد اعتماد متصل شد",
+                "H.Remote • "+id[..16],System.Windows.Forms.ToolTipIcon.Info);
+            status.Text="گوشی مورد اعتماد متصل شد • "+id[..16];
+            return true;
+        }catch(System.ComponentModel.Win32Exception){
+            status.Text="نمایش اعلان ممکن نشد. نشست را دوباره راه‌اندازی کنید.";
+            return false;
+        }
+    }
+
     async Task<bool> ConfirmNearby(string mark, string? deviceId, CancellationToken disconnected){
         await StopDiscovery();
         return await Dispatcher.InvokeAsync(()=>{
@@ -314,7 +332,7 @@ public sealed class LinkWindow:Window
                 return MessageBox.Show(this,$"نشان اتصال گوشی\n\u200e{mark}\nفقط اگر همین نشان روی گوشی شماست، اتصال را تأیید کنید.",
                     Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
 
-            bool trusted=TrustedPhones.Contains(deviceId);
+            if(TrustedPhones.Contains(deviceId))return NotifyTrusted(deviceId);
             var prompt=new Window{
                 Owner=this,Title="درخواست اتصال اندروید",SizeToContent=SizeToContent.Height,Width=420,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize
@@ -322,7 +340,7 @@ public sealed class LinkWindow:Window
             CenterChrome.Window(prompt,"remote");
             var content=new StackPanel{Margin=new Thickness(16)};
             content.Children.Add(new TextBlock{
-                Text=trusted?"گوشی مورد اعتماد":"گوشی جدید",FontWeight=FontWeights.SemiBold
+                Text="گوشی جدید",FontWeight=FontWeights.SemiBold
             });
             content.Children.Add(new TextBlock{
                 Text="شناسهٔ گوشی  "+deviceId[..16],TextWrapping=TextWrapping.Wrap
@@ -336,8 +354,8 @@ public sealed class LinkWindow:Window
                 TextAlignment=TextAlignment.Center,Margin=new Thickness(0,4,0,12)
             });
             var remember=new CheckBox{
-                Content="این گوشی را به‌عنوان دستگاه مورد اعتماد ثبت کن",
-                Foreground=CenterChrome.Text,Visibility=trusted?Visibility.Collapsed:Visibility.Visible,
+                Content=new TextBlock{Text="اعتماد به این گوشی و اتصال بعدی فقط با اعلان",TextWrapping=TextWrapping.Wrap},
+                Foreground=CenterChrome.Text,IsChecked=false,
                 Margin=new Thickness(0,0,0,12)
             };
             content.Children.Add(remember);
@@ -377,6 +395,7 @@ public sealed class LinkWindow:Window
     async Task Stop(){
         transferGeneration++;SetSharingEditable(true);
         if(mode=="remote"){
+            trustedNotice?.Dispose();trustedNotice=null;
             allowRemoteFiles.IsChecked=false;
             allowPlaylist.IsChecked=false;
             remoteSelected=Array.Empty<string>();

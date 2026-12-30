@@ -262,7 +262,7 @@ namespace MusicPlayerH.Services
             }
         }
 
-        internal async Task Import(string[] files, bool autoplay=true)
+        internal async Task Import(string[] files)
         {
             if (_disposed) return;
             var known = new System.Collections.Generic.HashSet<string>(
@@ -280,7 +280,6 @@ namespace MusicPlayerH.Services
                 });
                 if (++added % 64 == 0) await Dispatcher.Yield(DispatcherPriority.Background);
             }
-            if (autoplay && !_disposed && CurrentTrack == null && Playlist.Count > 0) PlayTrack(Playlist[0]);
         }
 
         private bool IsMediaFile(string path) => MediaHandoff.IsMedia(path);

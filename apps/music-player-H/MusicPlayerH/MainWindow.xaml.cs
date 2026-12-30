@@ -23,7 +23,7 @@ namespace MusicPlayerH
                 if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
                 Activate();
                 if(MessageBox.Show(this, "فایل زیر به صف پخش افزوده شود؟\n"+local,"افزودن فایل محلی",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)
-                    await _viewModel.Import(new[]{local},false);
+                    await _viewModel.Import(new[]{local});
             }
             finally{offering=false;}
         }

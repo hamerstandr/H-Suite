@@ -69,9 +69,9 @@ namespace MusicPlayerH
                 vm.Volume=0;vm.RepeatMode=0;
                 var files=Directory.GetFiles(folder).Where(MediaHandoff.IsMedia).OrderBy(x=>x).ToArray();
                 if(files.Length<5)throw new InvalidOperationException("Insufficient fixtures");
-                await vm.Import(files,false);
+                await vm.Import(files);
                 if(vm.Playlist.Count!=files.Length || vm.IsPlaying)throw new InvalidOperationException("Explicit queue import");
-                await vm.Import(files,false);
+                await vm.Import(files);
                 if(vm.Playlist.Count!=files.Length)throw new InvalidOperationException("Duplicate queue");
                 if(MediaHandoff.TryLocal(@"\\server\share\test.mp3",out _) || MediaHandoff.TryLocal("https://example.test/a.mp3",out _) || MediaHandoff.TryLocal("relative.mp3",out _))throw new InvalidOperationException("Disallowed paths");
                 using(var report=new StreamWriter(reportPath))
@@ -116,7 +116,7 @@ namespace MusicPlayerH
                 if(files.Length==0||!Services.MainViewModel.TrySubtitle(sub,out _)||vm.AttachSubtitle(sub))throw new InvalidOperationException("Subtitle validation");
                 var junction=Path.Combine(folder,"junction");
                 if(Directory.Exists(junction) && (MediaHandoff.TryLocal(Path.Combine(junction,"h264.mp4"),out _) || Services.MainViewModel.TrySubtitle(Path.Combine(junction,"persian.srt"),out _)))throw new InvalidOperationException("Reparse ancestor accepted");
-                await vm.Import(files,false);
+                await vm.Import(files);
                 using(var report=new StreamWriter(reportPath))
                 {
                     report.WriteLine("PASS valid UTF-8 SRT, no-video rejection, explicit import; reparse ancestor fixture="+Directory.Exists(junction));
