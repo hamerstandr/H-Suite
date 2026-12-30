@@ -22,6 +22,38 @@ final class SuiteIcon extends Drawable {
                 rect(c,2,4,16,20);line(c,16,10,22,6);line(c,22,6,22,18);line(c,22,18,16,14);break;
             case "more":
                 c.drawCircle(5,12,1,paint);c.drawCircle(12,12,1,paint);c.drawCircle(19,12,1,paint);break;
+            case "arrow-right":
+                line(c,3,12,21,12);line(c,21,12,14,5);line(c,21,12,14,19);break;
+            case "arrow-left":
+                line(c,21,12,3,12);line(c,3,12,10,5);line(c,3,12,10,19);break;
+            case "arrow-up":
+                line(c,12,21,12,3);line(c,12,3,5,10);line(c,12,3,19,10);break;
+            case "arrow-down":
+                line(c,12,3,12,21);line(c,12,21,5,14);line(c,12,21,19,14);break;
+            case "home":
+                line(c,2,10,12,2);line(c,12,2,22,10);line(c,5,8,5,21);line(c,5,21,19,21);line(c,19,21,19,8);
+                line(c,10,21,10,14);line(c,10,14,14,14);line(c,14,14,14,21);break;
+            case "tabs":
+                rect(c,2,7,17,22);line(c,7,7,7,3);line(c,7,3,22,3);line(c,22,3,22,17);line(c,22,17,17,17);break;
+            case "tab-active":
+                rect(c,3,5,21,21);line(c,3,9,21,9);line(c,7,15,10,18);line(c,10,18,17,12);break;
+            case "bookmark":
+                Path mark=new Path();mark.moveTo(6,3);mark.lineTo(18,3);mark.lineTo(18,22);mark.lineTo(12,17);mark.lineTo(6,22);mark.close();c.drawPath(mark,paint);break;
+            case "history":
+                c.drawArc(3,3,21,21,215,305,false,paint);line(c,3,4,3,11);line(c,3,11,10,11);line(c,12,7,12,12);line(c,12,12,16,14);break;
+            case "list":
+                for(int y:new int[]{5,12,19}){c.drawCircle(4,y,0.9f,paint);line(c,8,y,21,y);}break;
+            case "tools":
+                line(c,3,6,8,6);line(c,12,6,21,6);c.drawCircle(10,6,2,paint);
+                line(c,3,12,14,12);line(c,18,12,21,12);c.drawCircle(16,12,2,paint);
+                line(c,3,18,6,18);line(c,10,18,21,18);c.drawCircle(8,18,2,paint);break;
+            case "copy":
+                rect(c,6,6,21,21);line(c,3,16,3,3);line(c,3,3,16,3);break;
+            case "phone":
+                rect(c,6,2,18,22);line(c,10,5,14,5);line(c,10,19,14,19);break;
+            case "add":
+                line(c,12,5,12,19);line(c,5,12,19,12);break;
+
             case "qr":
                 rect(c,2,2,9,9);rect(c,15,2,22,9);rect(c,2,15,9,22);
                 line(c,16,15,20,15);line(c,20,15,20,19);line(c,15,19,15,22);line(c,19,22,22,22);break;

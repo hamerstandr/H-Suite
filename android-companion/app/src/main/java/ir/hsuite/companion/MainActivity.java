@@ -586,9 +586,9 @@ public final class MainActivity extends Activity {
    for(String url:rows)labels.add(BrowserLibrary.label(url));
    if(!rows.isEmpty())labels.add(bookmarks?"مدیریت و حذف نشانک‌ها":"پاک کردن تاریخچه");
    if(labels.isEmpty()){dialog().setTitle(bookmarks?"نشانک‌ها":"تاریخچهٔ سایت‌ها").setMessage(bookmarks?"هنوز نشانکی اضافه نشده. از گزینه‌های مرورگر ذخیره کن.":"هنوز سایتی در تاریخچهٔ محلی ثبت نشده.").setPositiveButton("بستن",null).show();return;}
-   dialog().setTitle(bookmarks?"نشانک‌ها":"تاریخچهٔ سایت‌ها").setItems(labels.toArray(new String[0]),(d,i)->{
+   String[] kinds=new String[labels.size()];java.util.Arrays.fill(kinds,bookmarks?"bookmark":"history");kinds[kinds.length-1]="delete";dialog().setTitle(bookmarks?"نشانک‌ها":"تاریخچهٔ سایت‌ها").setAdapter(browserIconRows(labels.toArray(new String[0]),kinds),(d,i)->{
      if(i<rows.size())browserLoad(rows.get(i));else if(bookmarks){
-       dialog().setTitle("حذف یک نشانک").setItems(labels.subList(0,rows.size()).toArray(new String[0]),(x,j)->{java.util.List<String> now=browserEntries(true);now.remove(rows.get(j));writeBrowserEntries(true,now);browserCollection(true);}).setNegativeButton("بستن",null).show();
+       String[] deleteKinds=new String[rows.size()];java.util.Arrays.fill(deleteKinds,"delete");dialog().setTitle("حذف یک نشانک").setAdapter(browserIconRows(labels.subList(0,rows.size()).toArray(new String[0]),deleteKinds),(x,j)->{java.util.List<String> now=browserEntries(true);now.remove(rows.get(j));writeBrowserEntries(true,now);browserCollection(true);}).setNegativeButton("بستن",null).show();
      }else clearBrowserHistory();
    }).setNegativeButton("بستن",null).show();
  }
@@ -606,17 +606,37 @@ public final class MainActivity extends Activity {
    if(busy||secureBrowser==null)return;try{browserShowingStart=false;secureBrowser.load(url);renderBrowserTab();}
    catch(IllegalArgumentException e){state("پیوند قابل باز شدن نیست","فقط نشانی عمومی HTTPS مجاز است.",true,false);}
  }
- private Button browserButton(LinearLayout host,String name,boolean primary,Runnable action){
-   Button b=compact(name,primary);b.setPadding(dp(4),dp(5),dp(4),dp(5));b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setContentDescription(name);
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMarginEnd(dp(3));host.addView(b,lp);b.setOnClickListener(v->{if(!busy)action.run();});actions.add(b);return b;
+ private int browserControlHeight(boolean stacked){return dp((stacked?54:48)+Math.round(Math.max(0f,Math.min(1f,getResources().getConfiguration().fontScale-1f))*20));}
+ private void browserControlIcon(Button b,String kind,boolean primary,boolean stacked){
+   SuiteIcon graphic=new SuiteIcon(kind,primary?onAccent:ink);int size=dp(stacked?17:19);graphic.setBounds(0,0,size,size);
+   if(stacked)b.setCompoundDrawablesRelative(null,graphic,null,null);else b.setCompoundDrawablesRelative(graphic,null,null,null);
+   b.setCompoundDrawablePadding(dp(stacked?2:5));
  }
+ private void browserInputIcon(EditText input,String kind){
+   SuiteIcon graphic=new SuiteIcon(kind,muted);graphic.setBounds(0,0,dp(18),dp(18));input.setCompoundDrawablesRelative(graphic,null,null,null);input.setCompoundDrawablePadding(dp(6));
+ }
+ private Button browserButton(LinearLayout host,String name,String kind,boolean primary,boolean stacked,Runnable action){
+   Button b=compact(name,primary);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setTextSize(12);b.setMaxLines(2);b.setMinWidth(dp(44));b.setMinimumWidth(dp(44));b.setMinHeight(dp(48));b.setContentDescription(name);browserControlIcon(b,kind,primary,stacked);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,browserControlHeight(stacked),1);lp.setMarginEnd(dp(3));host.addView(b,lp);b.setOnClickListener(v->{if(!busy)action.run();});actions.add(b);return b;
+ }
+ private ArrayAdapter<String> browserIconRows(String[] labels,String[] kinds){
+   return new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){
+     @Override public View getView(int position,View convert,ViewGroup parent){
+       TextView row=convert instanceof TextView?(TextView)convert:new TextView(MainActivity.this);
+       row.setText(getItem(position));row.setTextColor(ink);row.setTextSize(15);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+       row.setMinHeight(dp(52));row.setPaddingRelative(dp(20),dp(8),dp(20),dp(8));row.setMaxLines(3);row.setEllipsize(TextUtils.TruncateAt.END);
+       SuiteIcon graphic=new SuiteIcon(kinds[position],ink);graphic.setBounds(0,0,dp(22),dp(22));row.setCompoundDrawablesRelative(graphic,null,null,null);row.setCompoundDrawablePadding(dp(12));return row;
+     }
+   };
+ }
+
  private void renderBrowserStart(){
    if(browserStart==null)return;actions.removeIf(v->{for(ViewParent parent=v.getParent();parent!=null;parent=parent.getParent())if(parent==browserStart)return true;return false;});browserStart.removeAllViews();LinearLayout c=card(browserStart,surface);
    text(c,"مرور و دانلود در یک جا",22,ink,true);text(c,"عبارت یا نشانی را بالا وارد کن. برای فایل عمومی، گزینهٔ دانلود روی رایانه را بزن.",14,muted,false);gap(c,8);
    if(browserHistoryEnabled()&&browserResume!=null){
      String resume=browserResume;iconButton(c,"ادامهٔ آخرین سایت: "+BrowserLibrary.label(resume),"browser",false,()->browserLoad(resume));}
-   iconPair(c,"نشانک‌ها","browser",()->browserCollection(true),"تاریخچه","list",()->browserCollection(false));
-   iconButton(c,"حریم خصوصی مرورگر","settings",false,this::browserPrivacy);
+   iconPair(c,"نشانک‌ها","bookmark",()->browserCollection(true),"تاریخچه","history",()->browserCollection(false));
+   iconButton(c,"حریم خصوصی مرورگر","lock",false,this::browserPrivacy);
    gap(c,8);text(c,"مرور درون گوشی",14,ink,true);text(c,"اتصال HTTPS لازم است. ورود و اطلاعات مرورگر جدا از ارتباط امن H Suite هستند؛ برای دانلود فقط لینک عمومی با تأیید ارسال می‌شود.",13,muted,false);
  }
  private void renderBrowserTab(){
@@ -625,7 +645,7 @@ public final class MainActivity extends Activity {
    browserLanding.setVisibility(start?View.VISIBLE:View.GONE);tab.view().setVisibility(start?View.GONE:View.VISIBLE);
    browserProgress.setProgress(tab.progress());browserProgress.setVisibility(tab.loading()&&!start?View.VISIBLE:View.GONE);
    browserPrev.setEnabled(!busy&&tab.canBack());browserNext.setEnabled(!busy&&tab.canForward());
-   browserRefresh.setText(tab.loading()?"توقف":"تازه");browserRefresh.setContentDescription(tab.loading()?"توقف بارگذاری":"بارگذاری دوباره");
+   String refreshLabel=tab.loading()?"توقف":"تازه";if(!refreshLabel.contentEquals(browserRefresh.getText())){browserRefresh.setText(refreshLabel);browserControlIcon(browserRefresh,tab.loading()?"stop":"refresh",false,true);}browserRefresh.setContentDescription(tab.loading()?"توقف بارگذاری":"بارگذاری دوباره");
    browserTabButton.setText("زبانه "+browserTabs.size());browserTabButton.setContentDescription("زبانه‌ها، "+browserTabs.size());
    browserTitle.setText(start?"مرورگر H Suite":tab.title().isEmpty()?"مرورگر H Suite":tab.title());
    browserError.setText(tab.error());browserError.setVisibility(tab.error().isEmpty()||start?View.GONE:View.VISIBLE);
@@ -655,9 +675,9 @@ public final class MainActivity extends Activity {
    browserTabs.remove(old);old.close();if(browserTabs.isEmpty())newBrowserTab();else browserSelect(browserTabs.get(Math.max(0,Math.min(index,browserTabs.size()-1))));
  }
  private void showBrowserTabs(){
-   ArrayList<String> rows=new ArrayList<>();ArrayList<SecureBrowserView> tabs=new ArrayList<>(browserTabs);
-   for(SecureBrowserView tab:tabs){String t=tab.title();if(t.isEmpty())t=tab.url()==null?"زبانه تازه":BrowserLibrary.label(tab.url());rows.add((tab==secureBrowser?"● ":"○ ")+t);}
-   rows.add("＋ زبانه جدید");rows.add("بستن زبانه فعلی");dialog().setTitle("زبانه‌ها • حداکثر سه").setItems(rows.toArray(new String[0]),(d,i)->{
+   ArrayList<String> rows=new ArrayList<>();ArrayList<String> kinds=new ArrayList<>();ArrayList<SecureBrowserView> tabs=new ArrayList<>(browserTabs);
+   for(SecureBrowserView tab:tabs){String t=tab.title();if(t.isEmpty())t=tab.url()==null?"زبانه تازه":BrowserLibrary.label(tab.url());rows.add((tab==secureBrowser?"فعال: ":"")+t);kinds.add(tab==secureBrowser?"tab-active":"tabs");}
+   rows.add("زبانه جدید");kinds.add("add");rows.add("بستن زبانه فعلی");kinds.add("clear");dialog().setTitle("زبانه‌ها • حداکثر سه").setAdapter(browserIconRows(rows.toArray(new String[0]),kinds.toArray(new String[0])),(d,i)->{
      if(i<tabs.size()){if(browserTabs.contains(tabs.get(i)))browserSelect(tabs.get(i));}else if(i==tabs.size())newBrowserTab();else closeBrowserTab();}).setNegativeButton("بستن",null).show();
  }
  private void hideBrowserFind(){
@@ -671,7 +691,7 @@ public final class MainActivity extends Activity {
  private void browserMenu(){
    if(secureBrowser==null)return;boolean desktop=secureBrowser.desktop();
    String[] opts={"نشانک‌ها","افزودن یا حذف نشانک","تاریخچه","جست‌وجو در صفحه",desktop?"نمای موبایل":"نمای رومیزی","کپی نشانی صفحه","حریم خصوصی"};
-   dialog().setTitle("ابزارهای مرورگر").setItems(opts,(d,i)->{
+   String[] kinds={"bookmark","add","history","search",desktop?"phone":"desktop","copy","lock"};dialog().setTitle("ابزارهای مرورگر").setAdapter(browserIconRows(opts,kinds),(d,i)->{
      switch(i){case 0->browserCollection(true);case 1->browserBookmark();case 2->browserCollection(false);case 3->showBrowserFind();case 4->secureBrowser.desktop(!desktop);
        case 5->{String url=secureBrowser.url();if(url!=null){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("URL",url));state("نشانی کپی شد","فقط در کلیپ‌بورد گوشی قرار گرفت.",false,false);}else state("نشانی موجود نیست","ابتدا صفحه‌ای باز کن.",true,false);}
        case 6->browserPrivacy();}
@@ -682,33 +702,33 @@ public final class MainActivity extends Activity {
    FrameLayout root=new FrameLayout(this);root.setBackgroundColor(background);LinearLayout outer=vertical();outer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
    outer.setPadding(dp(8),dp(7),dp(8),dp(6));root.addView(outer,new FrameLayout.LayoutParams(-1,-1));panel=null;body=null;
    LinearLayout top=row();outer.addView(top,new LinearLayout.LayoutParams(-1,-2));
-   Button back=compact("خروج",false);top.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(back);
+   Button back=compact("خروج",false);browserControlIcon(back,"clear",false,false);back.setContentDescription("خروج از مرورگر");top.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(back);
    LinearLayout headings=vertical();LinearLayout.LayoutParams title=new LinearLayout.LayoutParams(0,-2,1);title.setMarginStart(dp(8));top.addView(headings,title);browserTitle=text(headings,"مرورگر H Suite",15,ink,true);browserTitle.setMaxLines(1);browserTitle.setEllipsize(TextUtils.TruncateAt.END);
    browserConnection=text(headings,"مرور مستقل",11,muted,false);browserConnection.setMaxLines(1);browserConnection.setEllipsize(TextUtils.TruncateAt.END);
-   Button menu=compact("ابزارها",false);top.addView(menu,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(menu);menu.setOnClickListener(v->{if(!busy)browserMenu();});
+   Button menu=compact("ابزارها",false);browserControlIcon(menu,"tools",false,false);menu.setContentDescription("ابزارهای مرورگر");top.addView(menu,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(menu);menu.setOnClickListener(v->{if(!busy)browserMenu();});
    LinearLayout bar=row();bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);outer.addView(bar,new LinearLayout.LayoutParams(-1,-2));
    browserAddress=new EditText(this);browserAddress.setSingleLine(true);browserAddress.setTextDirection(View.TEXT_DIRECTION_LTR);browserAddress.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);browserAddress.setTextColor(ink);browserAddress.setHintTextColor(muted);browserAddress.setTextSize(14);browserAddress.setHint("نشانی یا جست‌وجو");
    browserAddress.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);browserAddress.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);browserAddress.setFilters(new InputFilter[]{new InputFilter.LengthFilter(RemoteLink.MAX_URL)});browserAddress.setSaveEnabled(false);browserAddress.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);browserAddress.setBackground(rounded(surface,12,stroke));browserAddress.setPadding(dp(10),0,dp(10),0);
-   browserAddress.setSelectAllOnFocus(true);browserAddress.setContentDescription("نشانی HTTPS یا جست‌وجو");
-   bar.addView(browserAddress,new LinearLayout.LayoutParams(0,dp(48),1));Button go=compact("برو",true);bar.addView(go,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(go);
+   browserInputIcon(browserAddress,"search");browserAddress.setSelectAllOnFocus(true);browserAddress.setContentDescription("نشانی HTTPS یا جست‌وجو");
+   bar.addView(browserAddress,new LinearLayout.LayoutParams(0,dp(48),1));Button go=compact("برو",true);browserControlIcon(go,"arrow-right",true,false);go.setContentDescription("باز کردن نشانی یا جست‌وجو");bar.addView(go,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(go);
    LinearLayout nav=row();outer.addView(nav,new LinearLayout.LayoutParams(-1,-2));
-   browserPrev=browserButton(nav,"قبلی",false,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.back();renderBrowserTab();}});
-   browserNext=browserButton(nav,"بعدی",false,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.forward();renderBrowserTab();}});
-   browserRefresh=browserButton(nav,"تازه",false,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.reloadOrStop();renderBrowserTab();}});
-   browserButton(nav,"خانه",false,()->{browserShowingStart=true;hideBrowserFind();browserAddress.setText("");renderBrowserStart();renderBrowserTab();});
-   browserTabButton=browserButton(nav,"زبانه ۱",false,this::showBrowserTabs);
+   browserPrev=browserButton(nav,"قبلی","arrow-right",false,true,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.back();renderBrowserTab();}});
+   browserNext=browserButton(nav,"بعدی","arrow-left",false,true,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.forward();renderBrowserTab();}});
+   browserRefresh=browserButton(nav,"تازه","refresh",false,true,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.reloadOrStop();renderBrowserTab();}});
+   browserButton(nav,"خانه","home",false,true,()->{browserShowingStart=true;hideBrowserFind();browserAddress.setText("");renderBrowserStart();renderBrowserTab();});
+   browserTabButton=browserButton(nav,"زبانه ۱","tabs",false,true,this::showBrowserTabs);
    browserFindRow=vertical();browserFindRow.setVisibility(View.GONE);outer.addView(browserFindRow,new LinearLayout.LayoutParams(-1,-2));LinearLayout findInputRow=row();browserFindRow.addView(findInputRow,new LinearLayout.LayoutParams(-1,-2));LinearLayout findActionsRow=row();browserFindRow.addView(findActionsRow,new LinearLayout.LayoutParams(-1,-2));
    browserFind=new EditText(this);browserFind.setSingleLine(true);browserFind.setTextColor(ink);browserFind.setHintTextColor(muted);browserFind.setHint("جست‌وجوی متن");browserFind.setTextSize(13);browserFind.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});browserFind.setSaveEnabled(false);browserFind.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);browserFind.setBackground(rounded(surface,12,stroke));
-   browserFind.setContentDescription("جست‌وجو در متن صفحه");browserFind.setMinHeight(dp(48));findInputRow.addView(browserFind,new LinearLayout.LayoutParams(0,dp(48),1));browserFindCount=label("۰",12,muted,false);browserFindCount.setGravity(Gravity.CENTER);findInputRow.addView(browserFindCount,new LinearLayout.LayoutParams(dp(72),dp(48)));browserFindCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-   browserButton(findActionsRow,"نتیجه قبلی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(false);}).setContentDescription("نتیجهٔ قبلی جست‌وجوی صفحه");browserButton(findActionsRow,"نتیجه بعدی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(true);}).setContentDescription("نتیجهٔ بعدی جست‌وجوی صفحه");browserButton(findActionsRow,"بستن",false,this::hideBrowserFind).setContentDescription("بستن جست‌وجوی صفحه");
+   browserInputIcon(browserFind,"search");browserFind.setContentDescription("جست‌وجو در متن صفحه");browserFind.setMinHeight(dp(48));findInputRow.addView(browserFind,new LinearLayout.LayoutParams(0,dp(48),1));browserFindCount=label("۰",12,muted,false);browserFindCount.setGravity(Gravity.CENTER);findInputRow.addView(browserFindCount,new LinearLayout.LayoutParams(dp(72),dp(48)));browserFindCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+   browserButton(findActionsRow,"نتیجه قبلی","arrow-up",false,false,()->{if(secureBrowser!=null)secureBrowser.findNext(false);}).setContentDescription("نتیجهٔ قبلی جست‌وجوی صفحه");browserButton(findActionsRow,"نتیجه بعدی","arrow-down",false,false,()->{if(secureBrowser!=null)secureBrowser.findNext(true);}).setContentDescription("نتیجهٔ بعدی جست‌وجوی صفحه");browserButton(findActionsRow,"بستن","clear",false,false,this::hideBrowserFind).setContentDescription("بستن جست‌وجوی صفحه");
    browserFind.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){SecureBrowserView tab=secureBrowser;if(tab==null)return;if(s.length()==0){tab.clearFind();browserFindCount.setText("۰");}else tab.find(s.toString(),(active,total,done)->{if(tab==secureBrowser&&done)browserFindCount.setText(total==0?"۰":(active+1)+" / "+total);});}public void afterTextChanged(Editable s){}});
    browserProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);browserProgress.setMax(100);browserProgress.setProgressTintList(ColorStateList.valueOf(accent));browserProgress.setVisibility(View.GONE);outer.addView(browserProgress,new LinearLayout.LayoutParams(-1,dp(3)));
    LinearLayout errorRow=row();outer.addView(errorRow,new LinearLayout.LayoutParams(-1,-2));browserError=label("",12,ink,false);errorRow.addView(browserError,new LinearLayout.LayoutParams(0,-2,1));browserError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);browserError.setVisibility(View.GONE);
-   browserRetry=compact("تلاش دوباره",false);errorRow.addView(browserRetry,new LinearLayout.LayoutParams(-2,dp(48)));browserRetry.setVisibility(View.GONE);actions.add(browserRetry);browserRetry.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.reload();});
+   browserRetry=compact("تلاش دوباره",false);browserControlIcon(browserRetry,"refresh",false,false);browserRetry.setContentDescription("تلاش دوباره برای بارگذاری صفحه");errorRow.addView(browserRetry,new LinearLayout.LayoutParams(-2,dp(48)));browserRetry.setVisibility(View.GONE);actions.add(browserRetry);browserRetry.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.reload();});
    browserWebHost=new FrameLayout(this);outer.addView(browserWebHost,new LinearLayout.LayoutParams(-1,0,1));
    browserLanding=new ScrollView(this);browserLanding.setFillViewport(true);browserStart=vertical();browserStart.setPadding(0,dp(10),0,dp(10));browserLanding.addView(browserStart,new ScrollView.LayoutParams(-1,-2));browserWebHost.addView(browserLanding,new FrameLayout.LayoutParams(-1,-1));
-   LinearLayout down=row();outer.addView(down,new LinearLayout.LayoutParams(-1,-2));browserButton(down,"دانلود روی رایانه",true,()->{if(secureBrowser!=null)secureBrowser.requestCurrent(browserShowingStart);});
-   browserButton(down,"فهرست دانلود",false,()->{if(session!=null)showPage(Page.DOWNLOADS);else{state("ابتدا به رایانه وصل شو","فهرست دانلودها پس از اتصال در دسترس است.",false,false);}});
+   LinearLayout down=row();outer.addView(down,new LinearLayout.LayoutParams(-1,-2));browserButton(down,"دانلود روی رایانه","download",true,false,()->{if(secureBrowser!=null)secureBrowser.requestCurrent(browserShowingStart);});
+   browserButton(down,"فهرست دانلود","list",false,false,()->{if(session!=null)showPage(Page.DOWNLOADS);else{state("ابتدا به رایانه وصل شو","فهرست دانلودها پس از اتصال در دسترس است.",false,false);}});
    LinearLayout statusRow=row();outer.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));statusMark=label("●",14,accent,true);statusRow.addView(statusMark,new LinearLayout.LayoutParams(dp(24),-2));LinearLayout detail=vertical();statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));statusTitle=text(detail,"مرور آماده",12,ink,true);status=text(detail,"فقط لینک عمومی، با تأیید تو به رایانه فرستاده می‌شود.",11,muted,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);spinner=new ProgressBar(this);spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
    back.setOnClickListener(v->{if(!busy){if(session!=null)showPage(Page.DASHBOARD);else home();}});
    go.setOnClickListener(v->{if(!busy&&secureBrowser!=null){browserShowingStart=false;secureBrowser.open();renderBrowserTab();}});
