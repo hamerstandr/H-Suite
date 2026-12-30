@@ -628,7 +628,13 @@ public sealed class LinkWindow:Window
             if(prior<0||Interlocked.CompareExchange(ref paired,-1,prior)!=prior)return Results.Unauthorized();
             bool accepted=renewing ? trustedNotice!=null&&await trustedNotice(deviceId!) : reconnect!=null ? enroll!=null&&mark!=null&&deviceId!=null&&await enroll(mark,deviceId,ctx.RequestAborted)
                 : mark!=null ? await confirmNearby!(mark,deviceId,ctx.RequestAborted) : confirmPair==null || await confirmPair();
-            if(!accepted || ctx.RequestAborted.IsCancellationRequested){Volatile.Write(ref paired,prior);return Results.StatusCode(403);}
+            if(!accepted || ctx.RequestAborted.IsCancellationRequested){
+                // A declined/aborted invitation is consumed, even on the first attempt.
+                // Only an already-enrolled renewal can restore its previous session; its
+                // fresh challenge is independently consumed before this reservation.
+                if(renewing)Volatile.Write(ref paired,prior);
+                return Results.StatusCode(403);
+            }
             if(reconnect!=null){trustedDevice=deviceId;if(!TrustedValid()){Volatile.Write(ref paired,0);return Results.Unauthorized();}session=Token();}
             Volatile.Write(ref paired,1);
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
