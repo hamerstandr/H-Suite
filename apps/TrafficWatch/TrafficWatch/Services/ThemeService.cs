@@ -14,6 +14,7 @@ namespace TrafficWatch.Services
         {
             if (!SystemParameters.HighContrast)
             {
+                foreach (string key in new[]{"TrafficMuted","TrafficAccent","TrafficSend"}) dictionary.Remove(key);
                 dictionary["WindowBackground"] = new SolidColorBrush(Color.FromArgb((byte)(IsWindowTransparencyEnabled ? 238 : 255), 20, 34, 55));
                 dictionary["WindowForeground"] = new SolidColorBrush(Color.FromRgb(238, 248, 255));
                 dictionary["HeaderBackground"] = new SolidColorBrush(Color.FromArgb(220, 36, 61, 82));
@@ -23,9 +24,12 @@ namespace TrafficWatch.Services
                 dictionary["CottonSwabSliderThumbPressed"] = new SolidColorBrush(Color.FromRgb(156, 169, 252));
                 return;
             }
-            dictionary["WindowBackground"] = new SolidColorBrush(GetWindowBackgroundColor());
+            dictionary["WindowBackground"] = SystemColors.WindowBrush;
+            dictionary["TrafficMuted"] = SystemColors.WindowTextBrush;
+            dictionary["TrafficAccent"] = SystemColors.WindowTextBrush;
+            dictionary["TrafficSend"] = SystemColors.WindowTextBrush;
 
-            SetBrush(dictionary, "WindowForeground", "ImmersiveApplicationTextDarkTheme");
+            dictionary["WindowForeground"] = SystemColors.WindowTextBrush;
             ReplaceBrush(dictionary, "CottonSwabSliderThumb", "ImmersiveSystemAccent");
             ReplaceBrushWithOpacity(dictionary, "HeaderBackground", "ImmersiveSystemAccent", 0.4);
             ReplaceBrush(dictionary, "CottonSwabSliderTrackFill", "ImmersiveSystemAccentLight1");
