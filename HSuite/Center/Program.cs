@@ -63,6 +63,7 @@ public static class Program
         }),null,-1,false);
         main.Closed+=(_,_)=>listener.Unregister(null);
         if(!background)main.Show();
+        main.Dispatcher.BeginInvoke(new Action(()=>LinkWindow.StartRemembered(main)));
         app.Run();
     }
     internal static Window BuildWindow(Application app,string mode,bool firstRun)

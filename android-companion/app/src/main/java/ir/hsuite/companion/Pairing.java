@@ -6,7 +6,11 @@ import java.util.*;
 import javax.net.ssl.*;
 final class Pairing {
  final String ip, pin, code;
- private Pairing(String ip,String pin,String code){this.ip=ip;this.pin=pin;this.code=code;}
+ final boolean trusted;
+ volatile String observedKeyPin;
+ private Pairing(String ip,String pin,String code){this(ip,pin,code,false);}
+ private Pairing(String ip,String pin,String code,boolean trusted){this.ip=ip;this.pin=pin;this.code=code;this.trusted=trusted;}
+ static Pairing saved(String ip,String keyPin){if(!privateIp(ip)||!keyPin.matches("[0-9A-F]{64}"))throw new IllegalArgumentException("Invalid trusted host");return new Pairing(ip,keyPin,null,true);}
  static Pairing nearby(String ip,String pin){
    if(!privateIp(ip)||!pin.matches("[0-9A-F]{64}"))throw new IllegalArgumentException("Invalid host");
    return new Pairing(ip,pin,null);
@@ -38,7 +42,7 @@ final class Pairing {
    try {
      certificate.checkValidity(time);
      if(!MessageDigest.isEqual(pin.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-       hex(MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded())).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new CertificateException("Certificate mismatch");
+       hex(MessageDigest.getInstance("SHA-256").digest(trusted?certificate.getPublicKey().getEncoded():certificate.getEncoded())).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new CertificateException("Certificate mismatch");
      boolean san=false;
      Collection<List<?>> names=certificate.getSubjectAlternativeNames();
      if(names!=null)for(List<?> n:names)if(n.size()==2 && Integer.valueOf(7).equals(n.get(0)) && ip.equals(n.get(1)))san=true;
@@ -46,6 +50,7 @@ final class Pairing {
      java.util.List<String> usage=certificate.getExtendedKeyUsage();
      if(usage==null || !usage.contains("1.3.6.1.5.5.7.3.1")) throw new CertificateException("Not a server certificate");
      certificate.verify(certificate.getPublicKey());
+     observedKeyPin=hex(MessageDigest.getInstance("SHA-256").digest(certificate.getPublicKey().getEncoded()));
    }catch(GeneralSecurityException e){throw new CertificateException("Pairing certificate rejected",e);}
  }
  SSLSocketFactory factory() throws GeneralSecurityException {
@@ -56,7 +61,7 @@ final class Pairing {
    };
    SSLContext context=SSLContext.getInstance("TLS");context.init(null,new TrustManager[]{trust},new SecureRandom());return context.getSocketFactory();
  }
- static boolean allowedPath(String path){return path!=null&&path.matches("/(?:pair|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6]|audio(?:/[0-9]+)?|downloads|download/[0-9]+|download-center(?:/enqueue|/[0-9]+/(?:file|remove|delete|stream(?:/[A-F0-9]{48})?))?)");}
+ static boolean allowedPath(String path){return path!=null&&path.matches("/(?:pair|trusted-challenge|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6]|audio(?:/[0-9]+)?|downloads|download/[0-9]+|download-center(?:/enqueue|/[0-9]+/(?:file|remove|delete|stream(?:/[A-F0-9]{48})?))?)");}
  HttpsURLConnection connect(String path) throws Exception {
    if(!allowedPath(path))throw new IllegalArgumentException("Invalid request");
    HttpsURLConnection c=(HttpsURLConnection)new URL("https",ip,17484,path).openConnection(Proxy.NO_PROXY);

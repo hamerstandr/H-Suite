@@ -27,6 +27,9 @@ public sealed class LinkWindow:Window
     readonly CancellationTokenSource life=new();
     X509Certificate2? nativeCertificate;
     SharedAudio[] sharedPlaylist=Array.Empty<SharedAudio>();
+    ReconnectGrant? reconnectGrant;
+    readonly CheckBox phoneDownloads=new(){Content="پس از اعتماد: دانلود عمومی، دریافت، پخش و حذف فقط سابقه با تأیید گوشی (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly CheckBox rememberReconnect=new(){Content="اتصال مجدد این گوشی بدون تأیید رایانه (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox allowDownloadCenter=new(){Content="مرکز دانلود گوشی؛ نمایش صف و درخواست عملیات با تأیید رایانه",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox allowPlaylist=new(){
         Content="اشتراک فهرست پخش Music Player H با گوشی",
@@ -138,24 +141,33 @@ public sealed class LinkWindow:Window
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         panel.Children.Add(manageTrust);
-        if(mode=="remote"){panel.Children.Add(allowPlaylist);panel.Children.Add(allowDownloadCenter);}
+        if(mode=="remote"){panel.Children.Add(allowPlaylist);panel.Children.Add(allowDownloadCenter);panel.Children.Add(rememberReconnect);panel.Children.Add(phoneDownloads);
+            panel.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. فایل‌های منتخب، کلیپ‌بورد و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
             nativeStart.IsEnabled=false;start.IsEnabled=false;SetSharingEditable(false);
-            try{if(server!=null)await Stop();else await Launch(true);}
+            try{if(server!=null){if(reconnectGrant!=null)ReconnectGrant.Revoke();await Stop();}else await Launch(true);}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
             finally{nativeStart.IsEnabled=true;start.IsEnabled=true;SetSharingEditable(server==null);}
         };
         start.Click+=async(_,_)=>{
             start.IsEnabled=false;nativeStart.IsEnabled=false;SetSharingEditable(false);
-            try{if(server!=null)await Stop();else await Launch();}
+            try{if(server!=null){if(reconnectGrant!=null)ReconnectGrant.Revoke();await Stop();}else await Launch();}
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
             finally{start.IsEnabled=true;nativeStart.IsEnabled=true;SetSharingEditable(server==null);}
         };
         Closed+=async(_,_)=>{life.Cancel();await Stop();};
     }
+    internal static void StartRemembered(Window owner){
+        if(ReconnectGrant.Load()?.Active()!=true)return;
+        var window=new LinkWindow("remote"){ShowActivated=false,WindowState=WindowState.Minimized};
+        owner.Closed+=(_,_)=>window.Close();
+        window.Show();
+        _=window.RestoreRemembered();
+    }
+    async Task RestoreRemembered(){try{await Launch(true,true);}catch(Exception e){await Stop();status.Text=FriendlyError(e);}}
     void UpdateRemoteSelection(){
         remoteSelection.Text=remoteSelected.Length==0?"فایلی برای ارسال انتخاب نشده است.":
             $"{remoteSelected.Length} فایل برای ارسال در نشست اندروید انتخاب شده است.";
@@ -166,10 +178,18 @@ public sealed class LinkWindow:Window
         allowRemoteFiles.IsEnabled=enabled;
         allowRemoteClipboard.IsEnabled=enabled;
         allowPlaylist.IsEnabled=enabled;
-        allowDownloadCenter.IsEnabled=enabled;
+        allowDownloadCenter.IsEnabled=enabled;rememberReconnect.IsEnabled=enabled;phoneDownloads.IsEnabled=enabled;
         clearRemoteFiles.IsEnabled=enabled;
     }
-    async Task Launch(bool native=false){
+    async Task Launch(bool native=false,bool restore=false){
+        if(restore){
+            reconnectGrant=ReconnectGrant.Load();
+            if(reconnectGrant==null||!reconnectGrant.Active())return;
+            rememberReconnect.IsChecked=true;allowDownloadCenter.IsChecked=reconnectGrant.Downloads;phoneDownloads.IsChecked=reconnectGrant.PhoneDownloads;
+            url.Text="https://"+reconnectGrant.Ip+":17484/";
+        }else reconnectGrant=null;
+        bool reusable=native&&mode=="remote"&&rememberReconnect.IsChecked==true;
+        if(reusable&&!restore&&ReconnectGrant.Load()!=null)throw new InvalidOperationException("ابتدا اعتماد قبلی را در مدیریت گوشی‌ها لغو کنید.");
         if(native){
             var configured=Environment.GetEnvironmentVariable("HSUITE_LAN_IP");
             if(Uri.TryCreate(url.Text.Trim(),UriKind.Absolute,out var supplied) && IPAddress.TryParse(supplied.Host,out var parsed) && PrivateIPv4(parsed)) configured=parsed.ToString();
@@ -178,7 +198,7 @@ public sealed class LinkWindow:Window
             if(chosen==null && candidates.Length==1)chosen=candidates[0];
             if(chosen==null)throw new InvalidOperationException("نشانی خصوصی IPv4 رایانه را مانند https://IP:17484/ وارد کنید؛ گوشی و رایانه باید در یک شبکهٔ مطمئن باشند.");
             url.Text="https://"+chosen+":17484/";
-            if(MessageBox.Show(this,"نشست خصوصی ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(!restore&&MessageBox.Show(this,"نشست خصوصی ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         }
         var address=new Uri(url.Text.Trim());
         if(address.Scheme!="https" || address.PathAndQuery!="/" || address.Fragment!="" || address.UserInfo!="")
@@ -188,14 +208,14 @@ public sealed class LinkWindow:Window
         ManagedDownloadEntry[]? remoteDownloads=null;
         bool remoteDownloadCenterEnabled=false;
         if(native && mode=="remote"){
-            remoteFilesEnabled=allowRemoteFiles.IsChecked==true;
+            remoteFilesEnabled=!reusable&&allowRemoteFiles.IsChecked==true;
             if(remoteFilesEnabled)files=remoteSelected;
             if(allowDownloadCenter.IsChecked==true){
                 var result=await DownloadCenterPipe.SendAsync(new("list"),life.Token);
                 remoteDownloadCenterEnabled=result is {Ok:true,Entries:not null};
-                if(!remoteDownloadCenterEnabled)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Studio را روشن کنید. مرکز دانلود در این نشست فعال نیست.",Title);
+                if(!remoteDownloadCenterEnabled&&!restore)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Studio را روشن کنید. مرکز دانلود در این نشست فعال نیست.",Title);
             }
-            if(!remoteDownloadCenterEnabled&&MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
+            if(!reusable&&!remoteDownloadCenterEnabled&&MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
                 var snapshot=await ManagedDownloadPipe.ReadAsync(life.Token);
                 if(snapshot==null)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Suite را روشن کنید، سپس نشست تازه‌ای بسازید. فهرست دانلود در این نشست فعال نیست.",Title);
@@ -210,7 +230,7 @@ public sealed class LinkWindow:Window
             files=dropSelected;
             if(files.Length==0){dropChoice.Text="ابتدا فایل‌های ارسال را انتخاب کنید.";return;}
         }
-        if(native && mode=="remote" && allowPlaylist.IsChecked==true){
+        if(!reusable && native && mode=="remote" && allowPlaylist.IsChecked==true){
             var playlist=await ManagedDownloadPipe.ReadPlaylistAsync(life.Token);
             if(playlist==null)throw new InvalidOperationException("استودیو و پخش‌کننده را باز کنید و ارتباط محلی استودیو را روشن کنید.");
             if(life.IsCancellationRequested)return;
@@ -231,7 +251,7 @@ public sealed class LinkWindow:Window
         var bytes=ip.GetAddressBytes();
         X509Certificate2? cert=null;
         if(native){
-            nativeCertificate=CreateNativeCertificate(ip);cert=nativeCertificate;
+            nativeCertificate=reusable?ReconnectGrant.Certificate(ip):CreateNativeCertificate(ip);cert=nativeCertificate;
         }else if(!ip.Equals(IPAddress.Loopback)){
             if(bytes.Length!=4 || !(bytes[0]==10 || bytes[0]==192&&bytes[1]==168 || bytes[0]==172&&bytes[1]>=16&&bytes[1]<=31))
                 throw new InvalidOperationException("نشانی IPv4 خصوصی لازم است.");
@@ -243,18 +263,33 @@ public sealed class LinkWindow:Window
         }else if(address.IsLoopback) throw new InvalidOperationException("برای اتصال از مرورگر، نشانی خصوصی و گواهی HTTPS معتبر تنظیم کنید؛ یا روش جفت‌سازی امن اندروید را انتخاب کنید.");
         var key=Token();
         var generation=++transferGeneration;
-        bool remoteClipboardEnabled=native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
+        bool directDownloads=reusable&&remoteDownloadCenterEnabled&&phoneDownloads.IsChecked==true;
+        bool remoteClipboardEnabled=!reusable&&native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
         var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,remoteClipboardEnabled:remoteClipboardEnabled,
-            confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update),remoteDownloadCenterEnabled:remoteDownloadCenterEnabled);
+            confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update),remoteDownloadCenterEnabled:remoteDownloadCenterEnabled,
+            reconnect:reusable?()=>reconnectGrant:null,
+            trustedNotice:reusable?device=>Dispatcher.InvokeAsync(()=>NotifyTrusted(device)).Task:null,
+            enroll:reusable&&!restore?async (mark,device,ct)=>{
+                await StopDiscovery();
+                return await Dispatcher.InvokeAsync(()=>{
+                    var network=ReconnectGrant.NetworkAt(ip);
+                    if(device==null||network==null||ct.IsCancellationRequested||server==null)return false;
+                    if(MessageBox.Show(this,"نشان گوشی را با این نشان تطبیق دهید: "+mark+"\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟ "+(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. " + (directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه بدون تأیید رایانه؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است.") + "":"فقط فرمان رسانه و صف دانلودها."),
+                        Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes||ct.IsCancellationRequested)return false;
+                    var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,Guid.NewGuid().ToString("N"));
+                    grant.Save();reconnectGrant=grant;return true;
+                }).Task;
+            }:null);
         server=app;
         await app.StartAsync(life.Token);
         if(life.IsCancellationRequested){await Stop();return;}
+        SetSharingEditable(false);
         string qrPayload=native?"HSUITE1|"+ip+"|17484|"+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"|"+key:address.AbsoluteUri+"#"+key;
         if(native){
             nativeCode.Text=qrPayload;nativeCode.Visibility=Visibility.Visible;
             manualDetails.Text="IP: "+ip+"\nپورت: 17484\nSHA-256: "+cert!.GetCertHashString(HashAlgorithmName.SHA256)+"\nکد: "+key;
             manualDetails.Visibility=Visibility.Visible;
-            discovery=LanDiscovery.Start(ip,life.Token,cert!.GetCertHashString(HashAlgorithmName.SHA256));
+            if(!restore)discovery=LanDiscovery.Start(ip,life.Token,cert!.GetCertHashString(HashAlgorithmName.SHA256));
         }
         using var data=QRCodeGenerator.GenerateQrCode(qrPayload,QRCodeGenerator.ECCLevel.M);
         using var image=new PngByteQRCode(data);
@@ -285,14 +320,17 @@ public sealed class LinkWindow:Window
     internal static X509Certificate2 CreateNativeCertificate(IPAddress ip){
         if(!PrivateIPv4(ip) && !ip.Equals(IPAddress.Loopback))throw new InvalidOperationException("نشانی IPv4 خصوصی لازم است.");
         using var rsa=RSA.Create(2048);
+        using var generated=CreateCertificate(ip,rsa);
+        byte[] pfx=generated.Export(X509ContentType.Pfx);
+        try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
+    }
+    internal static X509Certificate2 CreateCertificate(IPAddress ip,RSA rsa){
         var req=new CertificateRequest("CN="+ip,rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
         var san=new SubjectAlternativeNameBuilder();san.AddIpAddress(ip);req.CertificateExtensions.Add(san.Build());
         req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
         req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature|X509KeyUsageFlags.KeyEncipherment,true));
         var usages=new OidCollection{new Oid("1.3.6.1.5.5.7.3.1")};req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(usages,true));
-        using var generated=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
-        byte[] pfx=generated.Export(X509ContentType.Pfx);
-        try{return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet);}finally{CryptographicOperations.ZeroMemory(pfx);}
+        return req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
     }
     void ManageTrustedPhones(){
         var dialog=new Window{
@@ -304,6 +342,11 @@ public sealed class LinkWindow:Window
         void Refresh(){
             content.Children.Clear();
             var phones=TrustedPhones.List();
+            if(ReconnectGrant.Load() is {} grant){
+                var revoke=new Button{Content="لغو اعتماد ماندگار "+grant.Device[..16]};
+                revoke.Click+=async(_,_)=>{if(MessageBox.Show(dialog,"اتصال خودکار لغو و نشست بسته شود؟",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){ReconnectGrant.Revoke();await Stop();Refresh();}};
+                content.Children.Add(revoke);
+            }
             if(phones.Length==0)content.Children.Add(new TextBlock{Text="گوشی مورد اعتمادی ثبت نشده است."});
             foreach(var id in phones){
                 var remove=new Button{Content="حذف اعتماد به گوشی  "+id[..16]};
@@ -404,8 +447,11 @@ public sealed class LinkWindow:Window
     }
     static string Token()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     async Task Expire(WebApplication app){
-        try{await Task.Delay(TimeSpan.FromMinutes(15),life.Token);if(server==app)await Stop();}
-        catch(OperationCanceledException){}
+        try{await Task.Delay(TimeSpan.FromMinutes(15),life.Token);if(server==app){
+            bool resume=reconnectGrant?.Active()==true;await Stop();
+            if(resume&&!life.IsCancellationRequested)await Launch(true,true);
+        }}
+        catch(OperationCanceledException){}catch(Exception e){await Stop();status.Text=FriendlyError(e);}
     }
     async Task Stop(){
         allowDownloadCenter.IsChecked=false;
@@ -467,6 +513,8 @@ public sealed class LinkWindow:Window
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes?"OK":null;
         }
         if(action.StartsWith("dc_",StringComparison.Ordinal)){
+            if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g && g.Active()
+                && action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
             string? message=action switch{
                 "dc_enqueue"=>"این پیوند عمومی به صف دانلود رایانه اضافه و شروع شود؟",
                 "dc_remove"=>"فقط این ردیف از فهرست مدیر دانلود حذف شود؟ فایل رایانه باقی می‌ماند.",
@@ -501,7 +549,9 @@ public sealed class LinkWindow:Window
         try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){return null;}
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteDownloadCenterEnabled=false,Func<DownloadCenterRequest,CancellationToken,Task<DownloadCenterReply?>>? downloadCenterExchange=null,bool remoteClipboardEnabled=false)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteDownloadCenterEnabled=false,Func<DownloadCenterRequest,CancellationToken,Task<DownloadCenterReply?>>? downloadCenterExchange=null,bool remoteClipboardEnabled=false,
+        Func<ReconnectGrant?>? reconnect=null,Func<string,Task<bool>>? trustedNotice=null,
+        Func<string,string?,CancellationToken,Task<bool>>? enroll=null)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -511,16 +561,21 @@ public sealed class LinkWindow:Window
             else o.Listen(ip,port,p=>p.UseHttps(cert));
         });
         var app=builder.Build();var session=Token();int paired=0,busy=0;
+        var challenges=new ReconnectChallenge();
+        string? trustedDevice=null;
+        string? stablePin=reconnect!=null&&cert!=null?ReconnectGrant.KeyPin(cert):null;
+        bool TrustedValid()=>trustedDevice!=null && reconnect?.Invoke() is {} g && g.Device==trustedDevice && g.Active();
         var page=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"companion.html"));
         app.Use(async(ctx,next)=>{
             var req=ctx.Request;
+            if(reconnect!=null&&!ReconnectGrant.LocalPeer(ip,ctx.Connection.RemoteIpAddress)){ctx.Response.StatusCode=403;return;}
             ctx.Response.Headers["Cache-Control"]="no-store";
             ctx.Response.Headers["X-Content-Type-Options"]="nosniff";
             ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; frame-ancestors 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'";
             ctx.Response.Headers["Referrer-Policy"]="no-referrer";
             if(req.Path!="/" && (req.Headers["Sec-Fetch-Site"]=="cross-site" ||
               (req.Method=="POST" && req.Headers["X-HSuite"]!="1") ||
-              (req.Path!="/pair" && (paired!=1 || req.Cookies["h_"+mode]!=session)))){
+              (req.Path!="/pair" && req.Path!="/trusted-challenge" && (paired!=1 || req.Cookies["h_"+mode]!=session || (reconnect!=null&&!TrustedValid()))))){
                 ctx.Response.StatusCode=403;return;
             }
             await next();
@@ -539,14 +594,23 @@ public sealed class LinkWindow:Window
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
         bool downloadCenterEnabled=mode=="remote"&&cert!=null&&confirmPair!=null&&remoteDownloadCenterEnabled;
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
+            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled,trustedReconnect=TrustedValid()?stablePin:null,phoneDownloads=TrustedValid()&&reconnect?.Invoke()?.PhoneDownloads==true, trustedRemainingMillis=TrustedValid()&&cert!=null?(long)Math.Clamp((cert.NotAfter.ToUniversalTime()-DateTime.UtcNow).TotalMilliseconds,0,900000):0});
         app.MapGet("/session",SessionInfo);
-        if(downloadCenterEnabled)new DownloadCenterSession(downloadCenterExchange??DownloadCenterPipe.SendAsync,confirm,()=>downloadCenterExchange!=null||Bus.Enabled).Map(app);
+        app.MapGet("/trusted-challenge",IResult ()=>reconnect?.Invoke()?.Active()==true&&challenges.Issue(DateTimeOffset.UtcNow) is {} nonce ? Results.Text(nonce):Results.Unauthorized());
+        if(downloadCenterEnabled)new DownloadCenterSession(downloadCenterExchange??DownloadCenterPipe.SendAsync,confirm,()=>(reconnect==null||TrustedValid())&&(downloadCenterExchange!=null||Bus.Enabled)).Map(app);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
             string? mark=null;
             string? deviceId=null;
-            if(headers.ContainsKey("X-HSuite-Nearby")){
+            bool renewing=headers.ContainsKey("X-HSuite-Trusted");
+            if(renewing){
+                var nonce=headers["X-HSuite-Trusted"].ToString();
+                if(stablePin==null || reconnect?.Invoke() is not {} grant || !grant.Active()
+                    || headers.ContainsKey("X-Code") || headers.ContainsKey("X-HSuite-Nearby") || nonce.Length!=48 || !nonce.All(char.IsAsciiHexDigitUpper)
+                    || !challenges.Consume(nonce,DateTimeOffset.UtcNow))return Results.Unauthorized();
+                deviceId=TrustedPhones.VerifiedId(headers["X-HSuite-Device"].ToString(),headers["X-HSuite-Device-Proof"].ToString(),stablePin,nonce);
+                if(deviceId!=grant.Device)return Results.Unauthorized();
+            }else if(headers.ContainsKey("X-HSuite-Nearby")){
                 var nonce=headers["X-HSuite-Nearby"].ToString();
                 if(confirmNearby==null || confirmPair==null || cert==null || headers.ContainsKey("X-Code") ||
                     nonce.Length!=48 || !nonce.All(char.IsAsciiHexDigitUpper))return Results.Unauthorized();
@@ -558,11 +622,14 @@ public sealed class LinkWindow:Window
                 }
                 var hash=SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(pin+nonce));
                 mark=Convert.ToHexString(hash.AsSpan(0,6)).Insert(8,"-").Insert(4,"-");
-            }else if(headers["X-Code"]!=key)return Results.Unauthorized();
+            }else if(reconnect!=null||headers["X-Code"]!=key)return Results.Unauthorized();
             // Reserve the one-shot invitation while the desktop owner compares both screens.
-            if(Interlocked.CompareExchange(ref paired,-1,0)!=0)return Results.Unauthorized();
-            bool accepted=mark!=null ? await confirmNearby!(mark,deviceId,ctx.RequestAborted) : confirmPair==null || await confirmPair();
-            if(!accepted || ctx.RequestAborted.IsCancellationRequested)return Results.StatusCode(403);
+            int prior=renewing?Volatile.Read(ref paired):0;
+            if(prior<0||Interlocked.CompareExchange(ref paired,-1,prior)!=prior)return Results.Unauthorized();
+            bool accepted=renewing ? trustedNotice!=null&&await trustedNotice(deviceId!) : reconnect!=null ? enroll!=null&&mark!=null&&deviceId!=null&&await enroll(mark,deviceId,ctx.RequestAborted)
+                : mark!=null ? await confirmNearby!(mark,deviceId,ctx.RequestAborted) : confirmPair==null || await confirmPair();
+            if(!accepted || ctx.RequestAborted.IsCancellationRequested){Volatile.Write(ref paired,prior);return Results.StatusCode(403);}
+            if(reconnect!=null){trustedDevice=deviceId;if(!TrustedValid()){Volatile.Write(ref paired,0);return Results.Unauthorized();}session=Token();}
             Volatile.Write(ref paired,1);
             ctx.Response.Cookies.Append("h_"+mode,session,new CookieOptions{HttpOnly=true,SameSite=SameSiteMode.Strict,Secure=true,MaxAge=TimeSpan.FromMinutes(15)});
             return SessionInfo();

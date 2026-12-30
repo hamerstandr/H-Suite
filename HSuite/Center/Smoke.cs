@@ -11,6 +11,8 @@ namespace H.Center;
 internal static class Smoke
 {
  internal static async Task Run(){
+    ReconnectSmoke.Run();
+    if(Environment.GetEnvironmentVariable("HSUITE_RECONNECT_SMOKE_ONLY")=="1")return;
     await RemoteClipboardSmoke.Run();
     if(Environment.GetEnvironmentVariable("HSUITE_CLIPBOARD_SMOKE_ONLY")=="1")return;
     await DownloadCenterSmoke.Run();

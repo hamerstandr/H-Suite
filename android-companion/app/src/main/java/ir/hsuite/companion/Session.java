@@ -9,7 +9,7 @@ final class Session {
  private String nearbyNonce;
  private boolean shareDeviceIdentity;
  String comparison(boolean shareIdentity) throws java.security.GeneralSecurityException {
-   if(pairing.code!=null)return null;
+   if(pairing.code!=null||pairing.trusted)return null;
    shareDeviceIdentity=shareIdentity;
    byte[] bytes=new byte[24];
    new java.security.SecureRandom().nextBytes(bytes);
@@ -18,9 +18,10 @@ final class Session {
  }
  private final java.util.function.LongSupplier elapsedNanos;
  private final long createdNanos;
- long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,elapsedNanos.getAsLong());}
+ private volatile long trustedUntil=Long.MAX_VALUE;
+ long remainingAudioMillis(){long now=elapsedNanos.getAsLong(); return Math.min(PlaybackPolicy.remainingMillis(createdNanos,now),trustedUntil==Long.MAX_VALUE?Long.MAX_VALUE:Math.max(0,(trustedUntil-now)/1_000_000L));}
  void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
- private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,dropUpload,dropSelected;
+ private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,phoneDownloads,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
  Session(Pairing p){this(p,System::nanoTime);}
  Session(Pairing p,java.util.function.LongSupplier clock){pairing=p;elapsedNanos=clock;createdNanos=clock.getAsLong();}
@@ -33,7 +34,11 @@ final class Session {
    try {
      if(cookie!=null)c.setRequestProperty("Cookie",cookie);
      if(path.equals("/pair")){
-       if(pairing.code!=null)c.setRequestProperty("X-Code",pairing.code);
+       if(pairing.trusted){
+         if(nearbyNonce==null)throw new IOException("Missing fresh challenge");
+         c.setRequestProperty("X-HSuite-Trusted",nearbyNonce);
+         DeviceIdentity.prove(pairing.pin,nearbyNonce).addHeaders(c);
+       }else if(pairing.code!=null)c.setRequestProperty("X-Code",pairing.code);
        else if(nearbyNonce!=null){
          c.setRequestProperty("X-HSuite-Nearby",nearbyNonce);
          if(shareDeviceIdentity)DeviceIdentity.prove(pairing.pin,nearbyNonce).addHeaders(c);
@@ -54,6 +59,11 @@ final class Session {
  }
  JSONObject pair()throws Exception{return pair(null);}
  JSONObject pair(Runnable awaiting)throws Exception{
+   if(pairing.trusted){
+     HttpsURLConnection challenge=request("/trusted-challenge",null,null,0);
+     try{nearbyNonce=text(challenge,256);if(!nearbyNonce.matches("[0-9A-F]{48}"))throw new IOException("Invalid challenge");}
+     finally{challenge.disconnect();}
+   }
    HttpsURLConnection c=request("/pair",new byte[0],null,0,awaiting);
    try{
      JSONObject info=new JSONObject(text(c,65536));
@@ -66,7 +76,11 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));cookie=parts[0];return info;
+     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneDownloads=downloadCenter&&Boolean.TRUE.equals(info.opt("phoneDownloads"));
+     if(info.optString("trustedReconnect","").equals(pairing.observedKeyPin)){
+       long duration=info.optLong("trustedRemainingMillis",0);
+       if(duration>0&&duration<=900000)trustedUntil=elapsedNanos.getAsLong()+duration*1_000_000L;
+     }cookie=parts[0];return info;
    }finally{c.disconnect();}
  }
  boolean isClosed(){return closed;}
@@ -85,6 +99,7 @@ final class Session {
  boolean canUpload(){return !closed&&(dropUpload||remoteFiles);}
  boolean canReadSelected(){return !closed&&(dropSelected||"gallery".equals(mode)||remoteFiles);}
  boolean canReadDownloads(){return !closed&&(remoteDownloads||downloadCenter);}
+ boolean canPhoneManageDownloads(){return !closed&&phoneDownloads;}
  boolean canManageDownloads(){return !closed&&downloadCenter;}
  boolean canClipboard(){return !closed&&remoteClipboard;}
  void enqueueDownload(String url)throws Exception{if(!canManageDownloads())throw new IOException("Download center unavailable");post("/download-center/enqueue",RemoteLink.direct(url));}

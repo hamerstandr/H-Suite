@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
    }else home();
    if(b!=null&&session==null)scanHost=b.getString("scanHost");
    consumeShare(getIntent());
+   if(session==null&&scanHost==null)getWindow().getDecorView().post(()->{if(!busy&&session==null)resumeTrusted();});
    if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);}catch(RuntimeException e){reportStartup(e);}});
  }
  @Override protected void onSaveInstanceState(Bundle state){
@@ -129,7 +130,8 @@ public final class MainActivity extends Activity {
    long remaining=session.remainingAudioMillis();
    if(session.isClosed()||remaining<=0){
      home();
-     state("نشست پایان یافت","برای ادامه، نشست تازه‌ای در رایانه آغاز کن.",true,false);
+     if(visible&&savedPc()!=null){final int id=epoch;connectionHandler.postDelayed(()->{if(visible&&id==epoch)resumeTrusted();},3000);}
+     else state("نشست پایان یافت","برای ادامه، نشست تازه‌ای در رایانه آغاز کن.",true,false);
    }else connectionHandler.postDelayed(checkExpiry,remaining);
  }
  private void palette(){
@@ -264,6 +266,13 @@ public final class MainActivity extends Activity {
        getPreferences(MODE_PRIVATE).edit().putBoolean("shareDeviceIdentity",enabled).apply());
    c.addView(rememberDevice,new LinearLayout.LayoutParams(-1,-2));
    actions.add(rememberDevice);
+   if(savedPc()!=null){
+     iconButton(c,"اتصال به رایانهٔ مورد اعتماد","lock",true,this::resumeTrusted);
+     iconButton(c,"فراموش کردن رایانه","clear",false,()->{
+       dialog().setTitle("لغو اعتماد روی گوشی").setMessage("اتصال ذخیره‌شده پاک می‌شود. برای لغو از سمت رایانه نیز در H Center گوشی را حذف کنید.")
+           .setNegativeButton("انصراف",null).setPositiveButton("فراموش کن",(d,w)->{getPreferences(MODE_PRIVATE).edit().remove("trustedIp").remove("trustedKeyPin").apply();home();}).show();
+     });
+   }
 
    LinearLayout extra=vertical();c.addView(extra,new LinearLayout.LayoutParams(-1,-2));
    Button show=button(extra,codeOpen?"بستن گزینه‌های پیشرفته ▲":"گزینه‌های پیشرفتهٔ اتصال ▼",false,()->{});
@@ -363,6 +372,11 @@ public final class MainActivity extends Activity {
        .setMessage("نشانی رایانه: "+p.ip+" . فقط در صورت مطابقت با H Center ادامه بده.")
        .setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->connect(p)).show();
  }
+ private Pairing savedPc(){
+   try{return Pairing.saved(getPreferences(MODE_PRIVATE).getString("trustedIp",""),getPreferences(MODE_PRIVATE).getString("trustedKeyPin",""));}
+   catch(IllegalArgumentException e){return null;}
+ }
+ private void resumeTrusted(){Pairing p=savedPc();if(p!=null&&!busy&&session==null)connect(p);}
  private void connect(Pairing p){
    if(busy)return;
    wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");
@@ -377,13 +391,18 @@ public final class MainActivity extends Activity {
      String mark=next.comparison(shareIdentity);
      JSONObject info=next.pair(()->ui(()->{
        if(epoch!=id)return;
-       if(mark==null)state("منتظر تأیید رایانه","درخواست را در رایانه تأیید کن.",false,true);
+       if(p.trusted)state("اتصال مورد اعتماد","در حال اعتبارسنجی گوشی و رایانه…",false,true);
+       else if(mark==null)state("منتظر تأیید رایانه","درخواست را در رایانه تأیید کن.",false,true);
        else state("\u200e"+mark,"فقط اگر همین نشان روی رایانه است، آنجا اتصال را تأیید کن.",false,true);
      }));
      ui(()->{
        if(epoch!=id)return;
        session=next;
        pendingSession=null;
+       String trustedPin=info.optString("trustedReconnect","");
+       if(shareIdentity&&p.code==null&&trustedPin.matches("[0-9A-F]{64}")&&trustedPin.equals(p.observedKeyPin)){
+         getPreferences(MODE_PRIVATE).edit().putString("trustedIp",p.ip).putString("trustedKeyPin",trustedPin).apply();
+       }
        try{tools(info);}
        catch(RuntimeException e){
          reportStartup(e);
@@ -579,8 +598,8 @@ public final class MainActivity extends Activity {
      dialog().setTitle("ابتدا به رایانه متصل شو").setMessage("این پیوند را تا اتصال بعدی نگه دارم؟ هنوز هیچ درخواستی ارسال نشده است.").setNegativeButton("لغو",null).setPositiveButton("نگه‌داشتن لینک",(d,w)->{pendingShare=validated;shareOffered=false;home();state("لینک در انتظار ارسال","مرکز دانلود H Suite را در رایانه فعال کن و دوباره متصل شو.",false,false);}).show();return;
    }
    final Session current=session;final int requestEpoch=epoch;final String sharedAtSend=pendingShare;
-   dialog().setTitle("دانلود فایل روی رایانه؟").setMessage(validated+"\n\nمقصد: مدیر دانلود رایانهٔ "+current.pairing.ip+"\nفقط لینک عمومی ارسال می‌شود؛ تأیید نهایی در رایانه لازم است.")
-       .setNegativeButton("لغو",null).setPositiveButton("ارسال لینک",(d,w)->run("واگذاری دانلود","منتظر تأیید رایانه…",false,()->{
+   dialog().setTitle("دانلود فایل روی رایانه؟").setMessage(validated+"\n\nمقصد: مدیر دانلود رایانهٔ "+current.pairing.ip+"\nفقط لینک عمومی ارسال می‌شود. "+(current.canPhoneManageDownloads()?"تأیید شما در این گوشی کافی است.":"تأیید نهایی در رایانه لازم است.")+"")
+       .setNegativeButton("لغو",null).setPositiveButton("ارسال لینک",(d,w)->run("واگذاری دانلود",current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
           current.enqueueDownload(validated);ui(()->{if(epoch==requestEpoch&&session==current){if(fromShare&&java.util.Objects.equals(pendingShare,sharedAtSend)){pendingShare=null;shareOffered=false;}state("لینک به مدیر دانلود رسید","دانلود و صف آن روی رایانه مدیریت می‌شود.",false,false);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}});
        })).show();
  }
@@ -603,14 +622,14 @@ public final class MainActivity extends Activity {
  private void removeManaged(RemoteDownloadItem item,boolean delete){
    if(session==null||!session.canManageDownloads())return;Session current=session;int id=epoch;
    dialog().setTitle(delete?"انتقال فایل به سطل بازیافت رایانه؟":"حذف فقط از فهرست؟")
-       .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\nتأیید جداگانهٔ رایانه لازم است.")
-       .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف","منتظر تأیید رایانه…",false,()->{
+       .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\n"+(delete||!current.canPhoneManageDownloads()?"تأیید جداگانهٔ رایانه لازم است.":"تأیید شما در گوشی کافی است."))
+       .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف",!delete&&current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
          current.removeManaged(item,delete);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
        })).show();
  }
  private void streamManaged(RemoteDownloadItem item){
    if(session==null||!session.canManageDownloads()||!item.canStream())return;final Session current=session;final int id=epoch;
-   run("درخواست پخش امن","منتظر تأیید رایانه…",false,()->{
+   run("درخواست پخش امن",current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
      ManagedStreamLease lease=current.approveStream(item);ui(()->{if(epoch!=id||session!=current)return;
        if(lease.video){stopAudio("");if(managedVideo!=null)managedVideo.close();managedVideo=new ManagedVideoDialog(this,current,lease);}
        else {if(managedVideo!=null){managedVideo.close();managedVideo=null;}
