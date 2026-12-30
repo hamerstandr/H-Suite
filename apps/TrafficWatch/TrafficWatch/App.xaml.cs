@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Timers;
 using System.Windows;
 using TrafficWatch.Extensions;
@@ -44,6 +45,8 @@ namespace TrafficWatch
         public static History _History ;
         private readonly System.Timers.Timer timer;
         private View.WelcomeWindow welcomeWindow;
+        private readonly CancellationTokenSource startupCancellation = new CancellationTokenSource();
+        private bool startupComplete, exiting;
         private CompanionStatus.Publisher? publisher;
         internal string CompanionSummary {get;private set;} = "H Suite • آفلاین";
         
@@ -63,55 +66,62 @@ namespace TrafficWatch
             }
             if(TrafficWatch.Properties.Settings.Default.Startup)
                 Program.SetStartup();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Init();
-            
-            // Initialize Dashboard Addon Service
-            DashboardAddonService.Instance.Initialize();
-            
-            publisher = new CompanionStatus.Publisher("traffic",()=>1,
-                online=>CompanionSummary=online?"H Suite • آنلاین":"H Suite • آفلاین");
-            Exit+=(_,_)=>publisher.Dispose();
-            
-            _Server = new Server();
-            if (TrafficWatch.Properties.Settings.Default.WebServerEnabled)
-            {
-                _Server.Start();
-            }
         }
         public static Server _Server;
         #region Show Trafick
-        void Init()
+        private async void Init()
         {
-            // There is no instance until now.
             captureManager = new CaptureManager(udMap);
             welcomeWindow = new View.WelcomeWindow();
+            welcomeWindow.Closed += (_, _) => { if (!startupComplete) TryToExit(); };
             welcomeWindow.Show();
-            Thread t = new Thread(new ThreadStart(() =>
+            var token = startupCancellation.Token;
+            try
             {
-                    //如果用户按的足够快，先按了exit，那么会先执行Exit，后执行captureManager.InitAndStart() !!! This is a bug, but it will not trigger unless user is really really fast !!!.
-                    if (!captureManager.InitAndStart())
+                // A native driver call cannot reliably be interrupted. One background worker only:
+                // cancellation prevents a late result from ever creating another UI or capture session.
+                var result = await StartupDeadline.RunAsync(() =>
                 {
-                    Dispatcher.InvokeAsync(new Action(() =>
-                    {
-                        MessageBox.Show("WinPcap is one dependency of NetSpeedMonitor.\nYou can visit https://www.winpcap.org/ to install this software.\nAnd make sure WinPcap is properly installed on the local machine. \n\n[NetSpeedMonitor]");
-                        Process.Start("https://www.winpcap.org/");
-                        Shutdown();
-                    }));
-                }
-                else
+                    if (!captureManager.InitAndStart(token))
+                        throw new InvalidOperationException("Capture device initialization unavailable.");
+                    token.ThrowIfCancellationRequested();
+                    DashboardAddonService.Instance.Initialize();
+                    token.ThrowIfCancellationRequested();
+                }, TimeSpan.FromSeconds(15), startupCancellation);
+                if (exiting) return;
+                if (result != StartupDeadline.Result.Ready)
                 {
-                    Dispatcher.InvokeAsync(new Action(() =>
-                    {
-                        InitViewAndNeedClosedResourcees();
-                        welcomeWindow.ReduceAndClose(new Point(mainWindow.Left + mainWindow.Width / 2, mainWindow.Top + mainWindow.Height / 2));
-                    }));
+                    StopCaptureInBackground();
+                    welcomeWindow.Fail(result == StartupDeadline.Result.TimedOut);
+                    return;
                 }
-            }));
-            t.Start();
-            //if(VersionHelper.IsWindows10OrGreater())
-            //    PinAllVirtualDesktop();
-
+                InitViewAndNeedClosedResourcees();
+                publisher = new CompanionStatus.Publisher("traffic",()=>1,
+                    online=>CompanionSummary=online?"H Suite | Online":"H Suite | Offline");
+                _Server = new Server();
+                if (Settings.Default.WebServerEnabled) _Server.Start();
+                startupComplete = true;
+                MainWindow = mainWindow;
+                welcomeWindow.Close();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("TrafficWatch startup: {0}", ex.GetType().Name);
+                startupCancellation.Cancel();
+                timer.Stop();
+                mainWindow?.Hide();
+                StopCaptureInBackground();
+                if (!exiting) welcomeWindow.Fail(false);
+            }
         }
+        private void StopCaptureInBackground()
+        {
+            if (captureManager != null && Interlocked.Exchange(ref captureStopRequested,1) == 0)
+                new Thread(captureManager.Stop) { IsBackground = true, Name = "TrafficWatch capture cleanup" }.Start();
+        }
+        private int captureStopRequested;
         public static void Pin(Window w)
         {
             if (VersionHelper.IsWindows10OrGreater())
@@ -199,18 +209,23 @@ namespace TrafficWatch
         }
         public void TryToExit()
         {
+            if (exiting) return;
+            exiting = true;
+            startupCancellation.Cancel();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
             SystemParameters.StaticPropertyChanged -= SystemParameters_StaticPropertyChanged;
-            PopWindow.Me.RegisterAppBar(false);
-            portProcessMap.UnRegisterCustomer(this);
             timer.Stop();
-            
-            _Server?.Abort();
-            PopWindow.Me.Disposenotification();
+            portProcessMap.UnRegisterCustomer(this);
+            if (mainWindow != null)
+            {
+                try { mainWindow.RegisterAppBar(false); mainWindow.Disposenotification(); }
+                catch (Exception ex) { Trace.TraceError("TrafficWatch shutdown: {0}", ex.GetType().Name); }
+            }
+            try { _Server?.Abort(); publisher?.Dispose(); }
+            catch (Exception ex) { Trace.TraceError("TrafficWatch shutdown: {0}", ex.GetType().Name); }
+            StopCaptureInBackground();
             FreeMutex();
             Shutdown();
-            Thread t = new Thread(captureManager.Stop);
-            t.Start();
         }
         private void SystemEvents_DisplaySettingsChanged(object sender, EventArgs e)
         {

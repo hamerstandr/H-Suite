@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -89,7 +89,7 @@ namespace TrafficWatch.Services.Detail
             timer = new Timer
             {
                 AutoReset = true,
-                Interval = 1,
+                Interval = 100,
                 Enabled = false
             };
             map = new Dictionary<Port, int>();
@@ -135,27 +135,34 @@ namespace TrafficWatch.Services.Detail
             }
         }
 
+        private int pendingSnapshot;
         private void Timer_Elapsed(object sender, ElapsedEventArgs e)
         {
-            List<TcpProcessRecord> tcps = PortProcessMapWrapper.GetAllTcpConnections();
-            List<UdpProcessRecord> udps = PortProcessMapWrapper.GetAllUdpConnections();
-            lock (mapLock)
+            if (System.Threading.Interlocked.Exchange(ref pendingSnapshot, 1) != 0) return;
+            try
             {
-                activeProcessId.Clear();
-                foreach (TcpProcessRecord i in tcps)
+                List<TcpProcessRecord> tcps = PortProcessMapWrapper.GetAllTcpConnections();
+                List<UdpProcessRecord> udps = PortProcessMapWrapper.GetAllUdpConnections();
+                lock (mapLock)
                 {
-                    Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.TCP);
-                    map[p] = i.ProcessId;
-                    activeProcessId.Add(i.ProcessId);
+                    activeProcessId.Clear();
+                    foreach (TcpProcessRecord i in tcps)
+                    {
+                        Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.TCP);
+                        map[p] = i.ProcessId;
+                        activeProcessId.Add(i.ProcessId);
+                    }
+                    foreach (UdpProcessRecord i in udps)
+                    {
+                        Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.UDP);
+                        map[p] = i.ProcessId;
+                        activeProcessId.Add(i.ProcessId);
+                    }
                 }
-                foreach (UdpProcessRecord i in udps)
-                {
-                    Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.UDP);
-                    map[p] = i.ProcessId;
-                    activeProcessId.Add(i.ProcessId);
-                }
-            }
 
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TrafficWatch socket snapshot: {0}", ex.GetType().Name); }
+            finally { System.Threading.Interlocked.Exchange(ref pendingSnapshot, 0); }
         }
 
         private HashSet<object> customers = new HashSet<object>();

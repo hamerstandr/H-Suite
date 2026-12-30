@@ -1,11 +1,11 @@
-﻿using SharpPcap;
+using SharpPcap;
 using SharpPcap.LibPcap;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Text;
-using System.Threading.Tasks;
+using System.Threading;
 
 namespace TrafficWatch.Services.Detail
 {/// <summary>
@@ -26,87 +26,90 @@ namespace TrafficWatch.Services.Detail
         /// Start the capture threads. This function cost several minutes.
         /// </summary>
         /// <returns>True, success. False, maybe need Winpcap.</returns>
-        public bool InitAndStart()
+        public bool InitAndStart(CancellationToken token = default)
         {
             lock (lockDevices)
             {
+                if (started) return true;
                 try
                 {
-                    if (devices == null)
-                    {
-                        devices = CaptureDeviceList.Instance;
-                    }
-                    if (devices != null && !started)
-                    {
-                        NetworkChange.NetworkAddressChanged += NetworkChange_NetworkAddressChanged;
-                        RestartDevices();
-                        started = true;
-                    }
+                    token.ThrowIfCancellationRequested();
+                    devices = CaptureDeviceList.Instance;
+                    token.ThrowIfCancellationRequested();
+                    if (devices == null) return false;
+                    RefreshNetworkStructure();
+                    token.ThrowIfCancellationRequested();
+                    RestartDevices(token);
+                    token.ThrowIfCancellationRequested();
+                    if (openedDevices.Count == 0) return false;
+                    started = true;
+                    NetworkChange.NetworkAddressChanged += NetworkChange_NetworkAddressChanged;
                     return true;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    System.Diagnostics.Trace.TraceError("TrafficWatch capture initialization: {0}", ex.GetType().Name);
+                    StopLocked();
                     return false;
                 }
             }
         }
 
-        /// <summary>
-        /// Stop capture threads. This function costs several minutes.
-        /// </summary>
         public void Stop()
         {
-            lock (lockDevices)
-            {
-                if (devices != null && started)
-                {
-                    foreach (ICaptureDevice i in devices)
-                    {
-                        StopDevice(i);
-                    }
-                    delayRunManager.RemoveMission(RefreshDeviceList);
-                    started = false;
-                }
-            }
+            // Prevent new refresh jobs immediately, even when a native call holds lockDevices.
+            Interlocked.Exchange(ref stopRequested, 1);
+            lock (lockDevices) StopLocked();
+        }
+
+        private void StopLocked()
+        {
+            NetworkChange.NetworkAddressChanged -= NetworkChange_NetworkAddressChanged;
+            started = false;
+            delayRunManager.RemoveMission(RefreshDeviceList);
+            foreach (var device in openedDevices.ToArray()) StopDevice(device);
+            openedDevices.Clear();
         }
 
         private void NetworkChange_NetworkAddressChanged(object sender, EventArgs e)
         {
-            Console.WriteLine("NetworkChange Time:" + DateTime.Now.ToLongTimeString());
-            delayRunManager.RunAfter(RefreshDeviceList, 5000);
+            if (Volatile.Read(ref stopRequested) == 0)
+                delayRunManager.RunAfter(RefreshDeviceList, 5000);
         }
 
-        private void RestartDevices()
+        private void RestartDevices(CancellationToken token = default)
         {
-            foreach (ICaptureDevice i in devices)
+            foreach (ICaptureDevice device in devices)
             {
-                if (i is LibPcapLiveDevice d)
+                token.ThrowIfCancellationRequested();
+                if (Volatile.Read(ref stopRequested) != 0) break;
+                if (device is not LibPcapLiveDevice) continue;
+                try { StartDevice(device, token); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
                 {
-                    StartDevice(d);
+                    // A disabled/unusable adapter must not discard working adapters.
+                    System.Diagnostics.Trace.TraceWarning("TrafficWatch adapter unavailable: {0}", ex.GetType().Name);
                 }
             }
-            RefreshNetworkStructure();
         }
 
         private void RefreshDeviceList()
         {
             lock (lockDevices)
             {
-                DateTime start = DateTime.Now;
+                if (!started || Volatile.Read(ref stopRequested) != 0) return;
                 try
                 {
+                    foreach (var device in openedDevices.ToArray()) StopDevice(device);
+                    openedDevices.Clear();
                     devices.Refresh();
+                    RefreshNetworkStructure();
+                    RestartDevices();
                 }
-                catch (Exception e)
-                {
-                    Console.WriteLine(e.ToString());
-                }
-                DateTime end = DateTime.Now;
-                Console.WriteLine("Refresh Time Cost:" + end.Subtract(start).TotalMilliseconds + "ms");
-                RestartDevices();
+                catch (Exception ex) { System.Diagnostics.Trace.TraceError("TrafficWatch capture refresh: {0}", ex.GetType().Name); }
             }
         }
-
         private void RefreshNetworkStructure()
         {
             List<Network> networks = new List<Network>();
@@ -141,39 +144,33 @@ namespace TrafficWatch.Services.Detail
 
         private void StopDevice(ICaptureDevice device)
         {
+            device.OnPacketArrival -= I_OnPacketArrival;
+            try { if (device.Started) device.StopCapture(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TrafficWatch capture stop: {0}", ex.GetType().Name); }
+            try { device.Close(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TrafficWatch capture close: {0}", ex.GetType().Name); }
+            openedDevices.Remove(device);
+        }
+
+        private void StartDevice(ICaptureDevice device, CancellationToken token)
+        {
+            if (openedDevices.Contains(device)) return;
             try
             {
-                if (device.Started)
-                {
-                    device.OnPacketArrival -= I_OnPacketArrival;
-                    device.StopCapture();
-                    device.Close();
-                }
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e);
-            }
-
-        }
-
-        private void StartDevice(ICaptureDevice device)
-        {
-            if (!device.Started)
-            {
-                device.OnPacketArrival += I_OnPacketArrival;
                 device.Open(DeviceModes.None);
+                token.ThrowIfCancellationRequested();
+                if (Volatile.Read(ref stopRequested) != 0) throw new OperationCanceledException();
+                device.OnPacketArrival += I_OnPacketArrival;
                 device.StartCapture();
+                openedDevices.Add(device);
+                token.ThrowIfCancellationRequested();
             }
-            else
+            catch
             {
                 StopDevice(device);
-                device.OnPacketArrival += I_OnPacketArrival;
-                device.Open(DeviceModes.None);
-                device.StartCapture();
+                throw;
             }
         }
-
         private void I_OnPacketArrival(object sender, PacketCapture e)
         {
             int len = 0;
@@ -190,6 +187,8 @@ namespace TrafficWatch.Services.Detail
         private CaptureDeviceList devices;
         private object lockDevices = new object();
         private bool started = false;
+        private int stopRequested;
+        private readonly HashSet<ICaptureDevice> openedDevices = new HashSet<ICaptureDevice>();
 
         private NetworkStructure networkStructure = new NetworkStructure(new List<Network>());
         private DelayRunManager delayRunManager = new DelayRunManager();
