@@ -12,6 +12,8 @@ final class SuiteIcon extends Drawable {
     @Override public void draw(Canvas c){
         Rect b=getBounds();c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);
         switch(kind){
+            case "calendar":
+                rect(c,3,5,21,22);line(c,3,10,21,10);line(c,7,3,7,7);line(c,17,3,17,7);for(int y:new int[]{14,18})for(int x:new int[]{7,12,17})c.drawCircle(x,y,.6f,paint);break;
             case "browser":
                 c.drawCircle(12,12,10,paint);c.drawOval(7,2,17,22,paint);line(c,2,12,22,12);break;
             case "download":
