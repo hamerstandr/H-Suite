@@ -40,6 +40,7 @@ public sealed class LinkWindow:Window
     string dropDirection="receive";
     string[] dropSelected=Array.Empty<string>();
     string[] remoteSelected=Array.Empty<string>();
+    readonly CheckBox allowRemoteClipboard=new(){Content="اشتراک متن و کلیپ‌بورد در نشست اندروید",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox allowRemoteFiles=new(){Content="اجازهٔ ارسال و دریافت فایل در نشست اندروید",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly Button clearRemoteFiles=new(){Content="پاک کردن فایل‌های منتخب",Padding=new Thickness(10)};
     readonly TextBlock remoteSelection=new(){Text="فایلی برای ارسال انتخاب نشده است.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
@@ -92,6 +93,8 @@ public sealed class LinkWindow:Window
         if(mode=="remote"){
             panel.Children.Add(Step("اشتراک فایل با گوشی"));
             panel.Children.Add(allowRemoteFiles);
+            panel.Children.Add(allowRemoteClipboard);
+            panel.Children.Add(new TextBlock{Text="متن فقط با درخواست مستقیم و تأیید هر بار در رایانه مبادله می‌شود؛ هیچ پایش خودکار کلیپ‌بوردی انجام نمی‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
             var fileActions=new StackPanel();
             panel.Children.Add(fileActions);
             sendAction.Content="انتخاب فایل برای ارسال به گوشی";
@@ -160,6 +163,7 @@ public sealed class LinkWindow:Window
         sendAction.IsEnabled=enabled;
         receiveAction.IsEnabled=enabled;
         allowRemoteFiles.IsEnabled=enabled;
+        allowRemoteClipboard.IsEnabled=enabled;
         allowPlaylist.IsEnabled=enabled;
         clearRemoteFiles.IsEnabled=enabled;
     }
@@ -231,7 +235,8 @@ public sealed class LinkWindow:Window
         }else if(address.IsLoopback) throw new InvalidOperationException("برای اتصال از مرورگر، نشانی خصوصی و گواهی HTTPS معتبر تنظیم کنید؛ یا روش جفت‌سازی امن اندروید را انتخاب کنید.");
         var key=Token();
         var generation=++transferGeneration;
-        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,
+        bool remoteClipboardEnabled=native&&mode=="remote"&&allowRemoteClipboard.IsChecked==true;
+        var app=Create(mode,files,key,ip,cert,Approve,summary,native?ConfirmNativePair:null,playlist:sharedPlaylist,remoteFilesEnabled:remoteFilesEnabled,completedDownloads:remoteDownloads,remoteClipboardEnabled:remoteClipboardEnabled,
             confirmNearby:native?ConfirmNearby:null,dropDirection:dropDirection,receiveApproval:ApproveUpload,progress:update=>PublishProgress(generation,update));
         server=app;
         await app.StartAsync(life.Token);
@@ -255,6 +260,7 @@ public sealed class LinkWindow:Window
         if(native && mode=="remote" && allowPlaylist.IsChecked==true)
             status.Text+=sharedPlaylist.Length>0?$"\n{sharedPlaylist.Length} آهنگ از فهرست پخش در این نشست در دسترس است.":
                 "\nآهنگ قابل پخش پیدا نشد. در Music Player H فایل صوتی محلی به فهرست اضافه کنید و نشست تازه‌ای بسازید.";
+        if(remoteClipboardEnabled)status.Text+="\nاشتراک متن با تأیید جداگانه فعال است.";
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
         if(remoteDownloads!=null)status.Text+="\nدانلودهای کامل قابل نمایش: "+remoteDownloads.Length+"؛ هر دریافت با اجازهٔ رایانه.";
         _=Expire(app);
@@ -397,6 +403,7 @@ public sealed class LinkWindow:Window
         if(mode=="remote"){
             trustedNotice?.Dispose();trustedNotice=null;
             allowRemoteFiles.IsChecked=false;
+            allowRemoteClipboard.IsChecked=false;
             allowPlaylist.IsChecked=false;
             remoteSelected=Array.Empty<string>();
             UpdateRemoteSelection();
@@ -449,16 +456,30 @@ public sealed class LinkWindow:Window
             return MessageBox.Show(this,"گوشی جفت‌شده می‌خواهد این دانلود کامل را دریافت کند:\n"+value+"\nاجازه می‌دهید؟",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes?"OK":null;
         }
+        if(action is not ("read" or "write"))return null;
         bool read=action=="read";
-        string text=read?Clipboard.GetText():value;
+        string text;
+        try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){return null;}
         if(text.Length>8192)return null;
         string prompt=read?"این متن را به گوشی جفت‌شده ارسال می‌کنید؟":"متن کلیپ‌بورد رایانه جایگزین شود؟";
-        if(MessageBox.Show(this,prompt+"\n\n"+text.Substring(0,Math.Min(text.Length,300))+"\n("+text.Length+")",Title,
-            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes || server==null)return null;
-        if(!read)Clipboard.SetText(text);
+        // Show the entire immutable text, not merely a truncated preview. Approval is per exchange.
+        var dialog=new Window{Owner=this,Title="تأیید اشتراک متن",Width=520,Height=380,MinWidth=340,MinHeight=280,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        CenterChrome.Window(dialog,"clipboard");
+        var layout=new DockPanel{Margin=new Thickness(12),LastChildFill=true};
+        var heading=new TextBlock{Text=prompt+" ("+text.Length.ToString("N0")+" نویسه)",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};
+        DockPanel.SetDock(heading,Dock.Top);layout.Children.Add(heading);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
+        var deny=new Button{Content="لغو",IsCancel=true,MinWidth=94,Margin=new Thickness(4)};
+        var allow=new Button{Content=read?"ارسال همین متن":"جایگزینی متن",MinWidth=124,Margin=new Thickness(4)};
+        deny.Click+=(_,_)=>dialog.DialogResult=false;allow.Click+=(_,_)=>dialog.DialogResult=true;
+        actions.Children.Add(deny);actions.Children.Add(allow);DockPanel.SetDock(actions,Dock.Bottom);layout.Children.Add(actions);
+        var preview=new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8),AcceptsReturn=true};
+        layout.Children.Add(preview);dialog.Content=CenterChrome.Card(layout);dialog.Loaded+=(_,_)=>deny.Focus();
+        if(dialog.ShowDialog()!=true||server==null||life.IsCancellationRequested)return null;
+        try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){return null;}
         return read?text:"OK";
     }).Task;
-    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null)
+    internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteClipboardEnabled=false)
     {
         var builder=WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.Logging.ClearProviders();
@@ -490,11 +511,12 @@ public sealed class LinkWindow:Window
         bool selectedEnabled=(mode=="gallery"||filesEnabled)&&(mode!="drop"||dropDirection!="receive");
         void Report(TransferUpdate update){try{progress?.Invoke(update);}catch(InvalidOperationException){}}
         Stream Track(Stream stream,string name)=>progress==null?stream:new ProgressReadStream(stream,name,Report);
+        bool clipboardEnabled=mode=="clipboard"||(mode=="remote"&&confirmPair!=null&&cert!=null&&remoteClipboardEnabled);
         bool downloadsEnabled=mode=="remote"&&confirmPair!=null&&completedDownloads!=null;
         var remoteFiles=(mode=="remote"&&filesEnabled)||(mode=="drop"&&selectedEnabled)?RemoteTransfer.Selected(files):Array.Empty<ManagedDownloadEntry>();
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
+            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled});
         app.MapGet("/session",SessionInfo);
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
@@ -582,12 +604,12 @@ public sealed class LinkWindow:Window
                 Report(new("receive",file.Name,count,file.Size,"error"));return Results.BadRequest();
             }finally{Interlocked.Exchange(ref busy,0);}
         });
-        if(mode=="clipboard")app.MapPost("/clip/{action}",async Task<IResult> (string action,HttpContext ctx)=>{
-            if(action is not ("read" or "write") || ctx.Request.ContentLength is null or >32768 || Interlocked.Exchange(ref busy,1)!=0)return Results.BadRequest();
+        if(clipboardEnabled)app.MapPost("/clip/{action}",async Task<IResult> (string action,HttpContext ctx)=>{
+            if(action is not ("read" or "write") || ctx.Request.ContentLength is null or <0 or >32768 || Interlocked.Exchange(ref busy,1)!=0)return Results.BadRequest();
             try{
                 using var reader=new StreamReader(ctx.Request.Body);
                 var value=await reader.ReadToEndAsync(ctx.RequestAborted);
-                if(value.Length>8192 || action=="write" && value.Length==0)return Results.BadRequest();
+                if(value.Length>8192 || action=="write" && value.Length==0 || action=="read" && value.Length!=0)return Results.BadRequest();
                 var response=await confirm(action,value);
                 return response==null?Results.StatusCode(403):Results.Text(response);
             }finally{Interlocked.Exchange(ref busy,0);}
