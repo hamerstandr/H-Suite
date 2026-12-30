@@ -24,6 +24,12 @@ jobs:
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release
       - run: ./HSuite/Build.ps1
+      - name: Verify published TrafficWatch tray icon resource
+        shell: pwsh
+        run: |
+          $resource = Get-ChildItem 'apps/TrafficWatch/TrafficWatch/obj/Release' -Recurse -Filter 'TrafficWatch.g.resources' | Where-Object FullName -Match '[\\/]win-x64[\\/]' | Select-Object -First 1
+          if (!$resource) { throw 'Published TrafficWatch WPF resource file not found' }
+          ./apps/TrafficWatch/tests/StartupDeadline/Verify-TrayResource.ps1 -ResourceFile $resource.FullName
       - uses: actions/upload-artifact@v4
         with:
           name: H-Suite-Windows-x64
