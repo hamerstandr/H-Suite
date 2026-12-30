@@ -1,0 +1,49 @@
+package ir.hsuite.companion;
+
+import java.net.URI;
+import java.net.IDN;
+import java.net.URLEncoder;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Only normal, public HTTP(S) links. DNS is independently validated by Windows before fetching. */
+final class RemoteLink {
+    static final int MAX_URL=2048,MAX_TEXT=8192;
+    private static final Pattern URL=Pattern.compile("(?i)https?://[^\\s<>\"'\\u0000-\\u001f]+");
+    private RemoteLink(){}
+    private static URI validated(String value){
+        if(value==null||value.length()>MAX_URL||!value.equals(value.trim())||value.matches("(?s).*[\\p{Cntrl}\\u202a-\\u202e\\u2066-\\u2069\\\\].*"))throw new IllegalArgumentException("Invalid URL");
+        URI u=URI.create(value);String scheme=u.getScheme(),host=u.getHost();
+        if(scheme==null||(!scheme.equalsIgnoreCase("http")&&!scheme.equalsIgnoreCase("https"))||host==null||u.getRawUserInfo()!=null)throw new IllegalArgumentException("Unsupported URL");
+        String h=IDN.toASCII(host.toLowerCase(Locale.ROOT));
+        if(!h.contains(".")||h.endsWith(".")||h.contains(":")||h.matches("[0-9.]+")||h.endsWith(".local")||h.endsWith(".localhost")||h.endsWith(".internal")||h.endsWith(".home")||h.endsWith(".home.arpa")||h.endsWith(".test")||h.endsWith(".invalid"))throw new IllegalArgumentException("Public host required");
+        int port=u.getPort();if(port!=-1&&port!=(scheme.equalsIgnoreCase("https")?443:80))throw new IllegalArgumentException("Nonstandard port");
+        return u;
+    }
+    static String direct(String value){
+        URI u=validated(value);String q=u.getRawQuery(),host=u.getHost().toLowerCase(Locale.ROOT);
+        if(q!=null||u.getRawFragment()!=null)throw new IllegalArgumentException("Parameterized or private URL not allowed");
+        for(String domain:new String[]{"youtube.com","youtu.be","youtube-nocookie.com","googlevideo.com","ytimg.com","youtube.googleapis.com","youtubei.googleapis.com"})
+            if(host.equals(domain)||host.endsWith("."+domain))throw new IllegalArgumentException("Protected media not supported");
+        if(u.getPath().toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|m3u)$"))throw new IllegalArgumentException("Media manifests not supported");
+        return u.toASCIIString();
+    }
+    static String navigation(String value){
+        URI u=validated(value);if(!u.getScheme().equalsIgnoreCase("https"))throw new IllegalArgumentException("HTTPS required");
+        return u.toASCIIString();
+    }
+    static String address(String value){
+        String v=value==null?"":value.trim();if(v.isEmpty()||v.length()>MAX_URL)throw new IllegalArgumentException("Invalid address");
+        if(v.matches("(?i)^[a-z][a-z0-9+.-]*:.*"))return navigation(v);
+        if(v.contains(".")&&!v.matches(".*\\s.*"))return navigation("https://"+v);
+        try{return "https://www.google.com/search?q="+URLEncoder.encode(v,"UTF-8");}catch(java.io.UnsupportedEncodingException impossible){throw new AssertionError(impossible);}
+    }
+    static String singleSharedUrl(String text){
+        if(text==null||text.length()>MAX_TEXT)return null;
+        Matcher m=URL.matcher(text);if(!m.find())return null;String candidate=m.group();
+        if(m.find())return null;
+        try{return direct(candidate);}catch(IllegalArgumentException e){return null;}
+    }
+    static boolean validSharedText(String value){return value!=null&&!value.trim().isEmpty()&&value.length()<=MAX_TEXT;}
+}

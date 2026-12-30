@@ -20,7 +20,7 @@ final class Session {
  private final long createdNanos;
  long remainingAudioMillis(){return PlaybackPolicy.remainingMillis(createdNanos,elapsedNanos.getAsLong());}
  void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
- private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,dropUpload,dropSelected;
+ private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
  Session(Pairing p){this(p,System::nanoTime);}
  Session(Pairing p,java.util.function.LongSupplier clock){pairing=p;elapsedNanos=clock;createdNanos=clock.getAsLong();}
@@ -66,7 +66,7 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));cookie=parts[0];return info;
+     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));cookie=parts[0];return info;
    }finally{c.disconnect();}
  }
  boolean isClosed(){return closed;}
@@ -84,7 +84,26 @@ final class Session {
  String post(String path,String content)throws Exception{HttpsURLConnection c=request(path,content.getBytes(StandardCharsets.UTF_8),null,0);try{return text(c,65536);}finally{c.disconnect();}}
  boolean canUpload(){return !closed&&(dropUpload||remoteFiles);}
  boolean canReadSelected(){return !closed&&(dropSelected||"gallery".equals(mode)||remoteFiles);}
- boolean canReadDownloads(){return !closed&&remoteDownloads;}
+ boolean canReadDownloads(){return !closed&&(remoteDownloads||downloadCenter);}
+ boolean canManageDownloads(){return !closed&&downloadCenter;}
+ boolean canClipboard(){return !closed&&remoteClipboard;}
+ void enqueueDownload(String url)throws Exception{if(!canManageDownloads())throw new IOException("Download center unavailable");post("/download-center/enqueue",RemoteLink.direct(url));}
+ void removeManaged(RemoteDownloadItem item,boolean delete)throws Exception{
+   if(!canManageDownloads()||item==null||(delete?!item.canDelete():!item.canRemove()))throw new IOException("Action unavailable");
+   post("/download-center/"+item.id+(delete?"/delete":"/remove"),"");
+ }
+ ManagedStreamLease approveStream(RemoteDownloadItem item)throws Exception{
+   if(!canManageDownloads()||item==null||!item.canStream())throw new IOException("Stream unavailable");
+   return new ManagedStreamLease(item,post("/download-center/"+item.id+"/stream",""));
+ }
+ HttpsURLConnection openManagedStream(ManagedStreamLease lease,long start,long end)throws Exception {
+   String credential=cookie;
+   if(!canManageDownloads()||remainingAudioMillis()<=0||lease==null||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||
+      start<0||end<start||end-start>=AudioRange.CHUNK||end>=((long)LIMIT+AudioRange.CHUNK))throw new IOException("Media session unavailable");
+   HttpsURLConnection c=pairing.connect(lease.path());c.setRequestMethod("GET");c.setRequestProperty("Cookie",credential);
+   c.setRequestProperty("Range","bytes="+start+"-"+end);c.setRequestProperty("Accept-Encoding","identity");c.setReadTimeout(15000);
+   if(closed){c.disconnect();throw new IOException("Session closed");}return c;
+ }
  void upload(InputStream in,long length)throws Exception{upload(in,length,null,null);}
  void upload(InputStream in,long length,String name,Progress progress)throws Exception{
    if(!canUpload()||length<=0||length>LIMIT)throw new IOException("Upload unavailable");
@@ -92,7 +111,7 @@ final class Session {
  }
  String listDownloads()throws Exception{
    if(!canReadDownloads())throw new IOException("Download list unavailable");
-   return get("/downloads");
+   return get(downloadCenter?"/download-center":"/downloads");
  }
  void download(int id,OutputStream out)throws Exception{download(id,out,null);}
  void download(int id,OutputStream out,Progress progress)throws Exception{
@@ -102,7 +121,8 @@ final class Session {
  void downloadManaged(RemoteDownloadItem item,OutputStream out)throws Exception{downloadManaged(item,out,null);}
  void downloadManaged(RemoteDownloadItem item,OutputStream out,Progress progress)throws Exception{
    if(!canReadDownloads()||item==null||!item.canReceive())throw new IOException("Managed file unavailable");
-   downloadPath("/download/"+item.id,item.size,out,progress);
+   if(item.center&&!canManageDownloads())throw new IOException("Download center unavailable");
+   downloadPath(item.center?"/download-center/"+item.id+"/file":"/download/"+item.id,item.size,out,progress);
  }
  private void downloadPath(String path,long expected,OutputStream out,Progress progress)throws Exception{
    HttpsURLConnection c=request(path,null,null,0);

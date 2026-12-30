@@ -16,7 +16,7 @@ public final class PlaybackService extends Service {
     interface Observer { void changed(String state); }
     static final class Request {
         final Session session; final JSONObject info; String title; int track;
-        String state="preparing"; Observer observer;
+        String state="preparing"; Observer observer; ManagedStreamLease lease;
         Request(Session s,JSONObject i,int track,Observer o){session=s;info=i;this.track=track;title=titleAt(i,track);observer=o;}
     }
     // Main-thread only: a single active stream, no retained activity after detach.
@@ -38,11 +38,21 @@ public final class PlaybackService extends Service {
     }
     static void start(Context c,Session s,JSONObject i,int track,Observer o){
         if(owns(s)&&instance!=null&&instance.request==active){
-            instance.playTrack(track);
+            active.lease=null;instance.playTrack(track);
             return;
         }
         if(active!=null||s==null||s.isClosed()||s.remainingAudioMillis()<=0){o.changed("error");return;}
         Request r=new Request(s,i,track,o);active=r;o.changed("preparing");
+        try{c.startForegroundService(new Intent(c,PlaybackService.class).setAction(START));}
+        catch(RuntimeException e){if(active==r)active=null;o.changed("error");}
+    }
+    static void startDownload(Context c,Session s,JSONObject i,ManagedStreamLease lease,Observer o){
+        if(lease==null||lease.video||s==null||s.isClosed()||s.remainingAudioMillis()<=0){o.changed("error");return;}
+        if(owns(s)&&instance!=null&&instance.request==active){
+            active.lease=lease;active.observer=o;instance.playTrack(-1);return;
+        }
+        if(active!=null){o.changed("error");return;}
+        Request r=new Request(s,i,-1,o);r.lease=lease;r.title=lease.name;active=r;o.changed("preparing");
         try{c.startForegroundService(new Intent(c,PlaybackService.class).setAction(START));}
         catch(RuntimeException e){if(active==r)active=null;o.changed("error");}
     }
@@ -144,15 +154,16 @@ public final class PlaybackService extends Service {
         if(!obtainFocus()){finish("error");return;}
         if(player!=null)player.close();
         current.track=track;
-        current.title=titleAt(current.info,track);
+        current.title=current.lease==null?titleAt(current.info,track):current.lease.name;
         updateMetadata();
         long generation=++playbackGeneration;
-        player=new RemoteAudioPlayer(this,current.session,track,state->main.post(()->{
+        RemoteAudioPlayer.Listener listener=state->main.post(()->{
             if(request!=current||playbackGeneration!=generation)return;
-            if("finished".equals(state)&&track>=0&&track+1<trackCount(current.info))playTrack(track+1);
+            if("finished".equals(state)&&current.lease==null&&track>=0&&track+1<trackCount(current.info))playTrack(track+1);
             else if("finished".equals(state)||"error".equals(state))finish(state);
             else update(state);
-        }));
+        });
+        player=current.lease==null?new RemoteAudioPlayer(this,current.session,track,listener):new RemoteAudioPlayer(this,current.session,current.lease,listener);
         update("preparing");
         player.start();
     }

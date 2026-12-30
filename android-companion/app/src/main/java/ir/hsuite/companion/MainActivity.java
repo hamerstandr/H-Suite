@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
  private ScrollView pendingScroll;
  private TextView status,statusTitle,statusMark,wizardStep,audioState;
  private Button audioToggle;
- private enum Page { DASHBOARD, CONNECTION, MUSIC, MEDIA, DOWNLOADS, FILES, SETTINGS, STATUS, GALLERY, CLIPBOARD }
+ private enum Page { DASHBOARD, CONNECTION, MUSIC, MEDIA, DOWNLOADS, FILES, SETTINGS, STATUS, GALLERY, CLIPBOARD, BROWSER }
  private Page page=Page.DASHBOARD;
  private JSONObject connectedInfo;
  private String scanHost;
@@ -47,6 +47,15 @@ public final class MainActivity extends Activity {
  private File cached;
  private final DocumentFlow documents=new DocumentFlow();
  private Runnable initialDownloads;
+ private SecureBrowserView secureBrowser;
+ private ManagedVideoDialog managedVideo;
+ private String pendingShare;
+ private boolean shareOffered;
+ private boolean visible,autoListInFlight,actionDialogOpen;
+ private LinearLayout downloadListHost;
+ private String lastDownloadSnapshot;
+ private EditText downloadSearch;
+ private final Runnable autoDownloads=this::refreshDownloadsQuietly;
  private boolean light,helpOpen,compatibility,codeOpen,toolsOpen;
  private int background,surface,raised,ink,muted,accent,onAccent,stroke;
  private static final int UPLOAD=11,SAVE=12,QR_SCAN=13;
@@ -62,6 +71,7 @@ public final class MainActivity extends Activity {
      try{tools(playing.info);}catch(RuntimeException e){reportStartup(e);home();}
    }else home();
    if(b!=null&&session==null)scanHost=b.getString("scanHost");
+   consumeShare(getIntent());
    if(Build.VERSION.SDK_INT>=33)getWindow().getDecorView().post(()->{if(isDestroyed()||isFinishing())return;try{getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);}catch(RuntimeException e){reportStartup(e);}});
  }
  @Override protected void onSaveInstanceState(Bundle state){
@@ -70,16 +80,48 @@ public final class MainActivity extends Activity {
  }
  @Override public void onConfigurationChanged(android.content.res.Configuration config){
    super.onConfigurationChanged(config);
-   if(panel!=null){
+   if(panel!=null&&page!=Page.BROWSER){
      ViewGroup.LayoutParams params=panel.getLayoutParams();
      params.width=panelWidth(config.screenWidthDp);
      panel.setLayoutParams(params);
    }
  }
  @Override protected void onResume(){
-   super.onResume();
-   checkSessionExpiry();
+   super.onResume();visible=true;
+   checkSessionExpiry();scheduleDownloads();
  }
+ @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);consumeShare(intent);}
+ private void consumeShare(Intent intent){
+   if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return;
+   final String text;try{CharSequence value=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);if(value==null)return;text=value.toString();}catch(RuntimeException e){if(!busy)state("اشتراک نامعتبر","متن اشتراکی قابل خواندن نیست.",true,false);return;}
+   if(!RemoteLink.validSharedText(text)){if(!busy)state("متن قابل پذیرش نیست","فقط یک پیوند یا متن حداکثر ۸۱۹۲ نویسه قابل اشتراک است.",true,false);return;}
+   pendingShare=text;shareOffered=false;
+   if(!busy){
+     if(session==null){home();state("اشتراک آماده است","به رایانه وصل شو تا پیوند یا متن را با تأیید ارسال کنی.",false,false);}
+     else offerPendingShare();
+   }
+ }
+ private void offerPendingShare(){
+   if(pendingShare==null||shareOffered||busy||session==null||session.isClosed())return;
+   final String value=pendingShare,url=RemoteLink.singleSharedUrl(value);
+   final boolean download=session.canManageDownloads()&&url!=null,clipboard=session.canClipboard();
+   if(!download&&!clipboard){state("اشتراک در انتظار اتصال","برای ارسال لینک، مرکز دانلود را در نشست رایانه فعال کن؛ برای متن، کلیپ‌بورد را فعال کن.",false,false);return;}
+   shareOffered=true;
+   ArrayList<String> choices=new ArrayList<>();if(download)choices.add("دانلود روی رایانه");if(clipboard)choices.add("ارسال متن به کلیپ‌بورد رایانه");
+   dialog().setTitle("اشتراک دریافتی از برنامهٔ دیگر").setItems(choices.toArray(new String[0]),(d,i)->{
+     if(download&&i==0)confirmEnqueue(url,true);
+     else dialog().setTitle("ارسال متن به رایانه؟").setMessage("فقط متن انتخاب‌شده، با تأیید جداگانه در رایانه ارسال خواهد شد.")
+       .setNegativeButton("لغو",null).setPositiveButton("ارسال",(a,w)->sendClipboard(value,true)).show();
+   }).setNegativeButton("بعداً",null).setNeutralButton("پاک کردن",(d,w)->{pendingShare=null;shareOffered=false;if(page!=Page.BROWSER)showPage(page);}).show();
+ }
+ private void pendingCard(LinearLayout target){
+   if(pendingShare==null)return;
+   LinearLayout c=card(target,raised);text(c,"اشتراک در انتظار ارسال",15,ink,true);text(c,"اطلاعات هنوز به رایانه فرستاده نشده است.",13,muted,false);
+   if(session!=null)iconButton(c,"بررسی و ارسال","send",true,()->{shareOffered=false;offerPendingShare();});
+   iconButton(c,"پاک کردن اشتراک","clear",false,()->{pendingShare=null;shareOffered=false;if(session==null)home();else showPage(page);});
+ }
+ @Override protected void onPause(){visible=false;connectionHandler.removeCallbacks(autoDownloads);super.onPause();}
+ @Override protected void onStop(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}super.onStop();}
  private int panelWidth(int widthDp){return widthDp>620?dp(560):-1;}
  private void checkSessionExpiry(){
    connectionHandler.removeCallbacks(checkExpiry);
@@ -205,12 +247,14 @@ public final class MainActivity extends Activity {
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
  }
  private void buildHome(){
-   connectedInfo=null;page=Page.DASHBOARD;scanHost=null;
+   disposeBrowser();clearDownloadPage();connectedInfo=null;page=Page.DASHBOARD;scanHost=null;shareOffered=false;
    epoch++;documents.reset();initialDownloads=null;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
+   pendingCard(body);
    LinearLayout c=card(body,surface);
    text(c,"روش اتصال",16,ink,true);
    text(c,"در H Center جفت‌سازی امن اندروید را روشن کن.",13,muted,false);
    iconButton(c,"یافتن رایانه‌های نزدیک","wifi",true,this::discover);
+   iconButton(c,"مرورگر عمومی","browser",false,this::showBrowser);
    android.widget.Switch rememberDevice=new android.widget.Switch(this);
    rememberDevice.setText("اجازهٔ ثبت این گوشی به‌عنوان دستگاه مورد اعتماد");
    rememberDevice.setTextColor(ink);
@@ -262,7 +306,7 @@ public final class MainActivity extends Activity {
    ImageView iv=new ImageView(this);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);iv.setImageDrawable(new SuiteIcon(mark,accent));iv.setPadding(dp(9),dp(9),dp(9),dp(9));iv.setBackground(rounded(raised,12,stroke));r.addView(iv,new LinearLayout.LayoutParams(dp(42),dp(42)));
    LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;
  }
- private void search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);icon(clear,"clear",false);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});}
+ private EditText search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(rounded(background,14,stroke));field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,dp(48),1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(48));p.setMarginStart(dp(5));r.addView(clear,p);icon(clear,"clear",false);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});return field;}
  private void manualPair(){
    LinearLayout form=vertical();form.setPadding(dp(20),dp(8),dp(20),dp(8));
    text(form,"نشانی و دو مقدار امنیتی را دقیقاً از صفحهٔ جفت‌سازی رایانه وارد کنید. IP به‌تنهایی اجازهٔ اتصال نمی‌دهد.",14,muted,false);
@@ -351,7 +395,7 @@ public final class MainActivity extends Activity {
    });
  }
  private void tools(JSONObject info){
-   connectedInfo=info;
+   connectedInfo=info;shareOffered=false;
    showPage(Page.DASHBOARD);
    checkSessionExpiry();
  }
@@ -366,6 +410,8 @@ public final class MainActivity extends Activity {
    row.setOnClickListener(v->{if(!busy)showPage(target);});
  }
  private void showPage(Page target){
+   if(target==Page.BROWSER){showBrowser();return;}
+   disposeBrowser();clearDownloadPage();
    if(session==null||session.isClosed()||session.remainingAudioMillis()<=0){
      home();
      state("اتصال پایان یافت","برای ادامه دوباره به رایانه متصل شو.",true,false);
@@ -385,18 +431,21 @@ public final class MainActivity extends Activity {
      case STATUS->"وضعیت برنامه‌های رایانه";
      case GALLERY->"نگارخانه";
      case CLIPBOARD->"کلیپ‌بورد";
+     case BROWSER->"مرورگر";
    };
    audioState=null;audioToggle=null;
    initialDownloads=null;
    layout(false,title,session.pairing.ip);state("جفت‌سازی موفق","فقط ابزار انتخاب‌شده در رایانه فعال است. مدت نشست حداکثر ۱۵ دقیقه.",false,false);
    panel.removeView(body);
    if(page!=Page.DASHBOARD)button(panel,"بازگشت به کنترل‌پنل",false,()->showPage(Page.DASHBOARD));
-   if(mode.equals("remote")&&info.optBoolean("audio",false)&&page!=Page.MUSIC){
+   if(mode.equals("remote")&&(info.optBoolean("audio",false)||PlaybackService.owns(session))&&page!=Page.MUSIC){
      LinearLayout player=card(panel,raised);
      buildPlayer(player,info,false);
    }
    panel.addView(body,new LinearLayout.LayoutParams(-1,-2));
    if(page==Page.DASHBOARD){
+     pendingCard(body);
+     destination(body,Page.BROWSER,"browser","مرورگر","مرور وب و واگذاری لینک مستقیم به دانلود منیجر رایانه");
      if(mode.equals("dashboard"))destination(body,Page.STATUS,"desktop","وضعیت برنامه‌ها","مشاهدهٔ برنامه‌های متصل و تازه‌سازی");
      if(mode.equals("remote")){
        destination(body,Page.MUSIC,"music","موسیقی","گوش دادن روی گوشی و پخش در پس‌زمینه");
@@ -405,7 +454,7 @@ public final class MainActivity extends Activity {
      }
      if(mode.equals("remote")||mode.equals("drop"))destination(body,Page.FILES,"file","فایل‌ها","ارسال، دریافت و پیشرفت انتقال");
      if(mode.equals("gallery"))destination(body,Page.GALLERY,"gallery","نگارخانه","مشاهده و ذخیرهٔ تصاویر انتخاب‌شده");
-     if(mode.equals("clipboard"))destination(body,Page.CLIPBOARD,"clipboard","کلیپ‌بورد","ارسال و دریافت متن با تأیید رایانه");
+     if(session.canClipboard())destination(body,Page.CLIPBOARD,"clipboard","کلیپ‌بورد","ارسال و دریافت متن با تأیید رایانه");
      if(session.canReadSelected()||session.canReadDownloads())destination(body,Page.SETTINGS,"lock","تنظیمات","انتخاب شیوهٔ ذخیرهٔ فایل دریافتی");
      destination(body,Page.CONNECTION,"wifi","اتصال","وضعیت نشست و قطع ارتباط");
    }
@@ -423,25 +472,31 @@ public final class MainActivity extends Activity {
    }
    if(page==Page.MUSIC){
      LinearLayout stream=card(body,surface);
-     if(info.optBoolean("audio",false))buildPlayer(stream,info,true);
+     if(info.optBoolean("audio",false)||PlaybackService.owns(session))buildPlayer(stream,info,true);
      else text(stream,"در H.Remote اشتراک فهرست پخش را فعال کن و یک نشست تازه بساز.",14,muted,false);
    }
    if(page==Page.DOWNLOADS){
      LinearLayout downloads=card(body,surface);text(downloads,"مدیریت دانلود رایانه",17,ink,true);
      iconPair(downloads,"توقف موقت","pause",()->control(5,"توقف دانلودها"),"ادامه","play",()->control(6,"ادامه دانلودها"));
+     if(session.canManageDownloads()){
+       iconPair(downloads,"مرورگر","browser",this::showBrowser,"افزودن لینک","download",this::manualDownload);
+       pendingCard(downloads);
+     }
      if(session.canReadDownloads()){
-       text(downloads,"دانلودهای مجاز در این نشست • دریافت فایل کامل پس از تأیید رایانه",13,muted,false);
+       text(downloads,session.canManageDownloads()?"فهرست زندهٔ رایانه؛ روی فایل بزن تا گزینه‌های مجاز را ببینی.":"دانلودهای مجاز در این نشست • دریافت فایل کامل پس از تأیید رایانه",13,muted,false);
        LinearLayout list=vertical();
        iconButton(downloads,"تازه‌سازی فهرست دانلود","refresh",false,()->refreshDownloads(list));
        downloads.addView(list,new LinearLayout.LayoutParams(-1,-2));text(list,"در انتظار فهرست…",13,muted,false);
+       downloadListHost=list;
        final Session current=session;final int requestEpoch=epoch;
        initialDownloads=()->{if(session==current&&epoch==requestEpoch&&!busy)refreshDownloads(list);};
      }else text(downloads,"برای دیدن فهرست دانلود و دریافت فایل‌ها، دسترسی مربوط به این نشست را در رایانه فعال کنید.",13,muted,false);
 
    }
-   if(page==Page.CLIPBOARD){LinearLayout c=card(body,surface);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
-      button(c,"ارسال متن به رایانه  ←",true,()->{String value=clip.getText().toString();if(!value.isEmpty())run("ارسال متن","منتظر تأیید رایانه…",false,()->session.post("/clip/write",value));});
-      button(c,"دریافت متن از رایانه",false,()->run("دریافت متن","منتظر تأیید رایانه…",false,()->{String value=session.post("/clip/read","");ui(()->clip.setText(value));}));
+   if(page==Page.CLIPBOARD&&session.canClipboard()){LinearLayout c=card(body,surface);pendingCard(c);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
+      button(c,"ارسال متن به رایانه",true,()->{String value=clip.getText().toString();if(RemoteLink.validSharedText(value))sendClipboard(value,false);});
+      button(c,"چسباندن متن گوشی",false,()->{ClipData data=((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();if(data!=null&&data.getItemCount()>0){CharSequence value=data.getItemAt(0).getText();if(value!=null&&RemoteLink.validSharedText(value.toString()))clip.setText(value);}});
+      button(c,"دریافت متن از رایانه",false,()->{Session current=session;int id=epoch;EditText field=clip;run("دریافت متن","منتظر تأیید رایانه…",false,()->{String value=current.post("/clip/read","");if(value.length()>RemoteLink.MAX_TEXT)throw new IOException("Oversized clipboard");ui(()->{if(epoch==id&&page==Page.CLIPBOARD)field.setText(value);});});});
       button(c,"کپی متن در گوشی",false,()->{((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("H Suite",clip.getText().toString()));state("متن کپی شد","می‌توانید آن را در برنامهٔ موردنظرتان بچسبانید.",false,false);});}
    if(page==Page.FILES&&!session.canUpload()&&!session.canReadSelected())
      text(card(body,surface),"برای ارسال و دریافت مستقیم، اشتراک فایل را پیش از شروع نشست در H.Remote فعال کن.",14,muted,false);
@@ -470,13 +525,100 @@ public final class MainActivity extends Activity {
    if((page==Page.FILES||page==Page.GALLERY)&&session.canReadSelected()){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
      ArrayList<View> results=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();if(count>0){gap(selected,8);search(selected,"جستجو در موارد منتخب",results,keys);}
      for(int i=0;i<count;i++){final int id=i;String name=RemoteDownloadItem.safeName(names.optString(i),"فایل "+(i+1));LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"دریافت فایل","receive",false,()->fetch(id,name,false));}}
-   mount();
+   mount();scheduleDownloads();
    if(!busy&&initialDownloads!=null){
      Runnable first=initialDownloads;
      initialDownloads=null;
      first.run();
-   }
+   }else if(!busy&&pendingShare!=null&&!shareOffered)offerPendingShare();
  }
+
+ private void disposeBrowser(){if(secureBrowser!=null){secureBrowser.close();secureBrowser=null;}}
+ private void showBrowser(){
+   if(busy)return;disposeBrowser();clearDownloadPage();page=Page.BROWSER;palette();actions.clear();transferProgress=null;transferDetails=null;audioState=null;audioToggle=null;
+   FrameLayout root=new FrameLayout(this);root.setBackgroundColor(background);LinearLayout outer=vertical();outer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+   outer.setPadding(dp(8),dp(7),dp(8),dp(6));root.addView(outer,new FrameLayout.LayoutParams(-1,-1));panel=null;body=null;
+   LinearLayout top=row();outer.addView(top,new LinearLayout.LayoutParams(-1,-2));
+   Button back=compact("بازگشت",false);top.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(back);
+   LinearLayout headings=vertical();LinearLayout.LayoutParams title=new LinearLayout.LayoutParams(0,-2,1);title.setMarginStart(dp(8));top.addView(headings,title);text(headings,"مرورگر H Suite",18,ink,true);
+   text(headings,session!=null&&session.canManageDownloads()?"● آمادهٔ واگذاری دانلود به رایانه":"مرور آزاد • برای دانلود به رایانه متصل شو",11,muted,false);
+   LinearLayout bar=row();bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);outer.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+   EditText address=new EditText(this);address.setSingleLine(true);address.setTextDirection(View.TEXT_DIRECTION_LTR);address.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);address.setTextColor(ink);address.setHintTextColor(muted);address.setTextSize(14);address.setHint("نشانی یا جست‌وجو");
+   address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);address.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);address.setFilters(new InputFilter[]{new InputFilter.LengthFilter(RemoteLink.MAX_URL)});address.setSaveEnabled(false);address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);address.setBackground(rounded(surface,12,stroke));address.setPadding(dp(10),0,dp(10),0);
+   bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));Button go=compact("برو",true);bar.addView(go,new LinearLayout.LayoutParams(-2,dp(48)));actions.add(go);
+   LinearLayout nav=row();outer.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+   Button prev=compact("قبلی",false),next=compact("بعدی",false),refresh=compact("تازه",false);for(Button button:new Button[]{prev,next,refresh}){nav.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));actions.add(button);}
+   iconButton(outer,"لینک مستقیم را در رایانه دانلود کن","download",true,()->{if(secureBrowser!=null)secureBrowser.requestCurrent();});
+   ProgressBar loading=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loading.setMax(100);loading.setProgressTintList(ColorStateList.valueOf(accent));loading.setVisibility(View.GONE);outer.addView(loading,new LinearLayout.LayoutParams(-1,dp(3)));
+   android.webkit.WebView web;
+   try{web=new android.webkit.WebView(this);}catch(RuntimeException e){if(session==null)home();else showPage(Page.DASHBOARD);state("مرورگر در دسترس نیست","Android System WebView را بررسی کنید.",true,false);return;}
+   web.setBackgroundColor(surface);outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+   LinearLayout statusRow=row();outer.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));statusMark=label("●",14,accent,true);statusRow.addView(statusMark,new LinearLayout.LayoutParams(dp(24),-2));LinearLayout detail=vertical();statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));statusTitle=text(detail,"مرور آماده",13,ink,true);status=text(detail,"پیوند مستقیم را انتخاب کن. کوکی و اطلاعات ورود به رایانه ارسال نمی‌شود.",11,muted,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);spinner=new ProgressBar(this);spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
+   secureBrowser=new SecureBrowserView(this,web,address,loading,new SecureBrowserView.Listener(){
+     public void download(String url){if(!busy)confirmEnqueue(url,false);}
+     public void message(String title,String body,boolean error){if(page==Page.BROWSER&&!busy)state(title,body,error,false);}
+   });
+   back.setOnClickListener(v->{if(!busy){if(session!=null)showPage(Page.DASHBOARD);else home();}});
+   go.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.open();});
+   address.setOnEditorActionListener((v,a,event)->{if(a==android.view.inputmethod.EditorInfo.IME_ACTION_GO){if(!busy&&secureBrowser!=null)secureBrowser.open();return true;}return false;});
+   prev.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.back();});
+   next.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.forward();});refresh.setOnClickListener(v->{if(!busy&&secureBrowser!=null)secureBrowser.reload();});
+   if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return insets;});
+   else root.setFitsSystemWindows(true);
+   setContentView(root);root.requestApplyInsets();
+ }
+ private void manualDownload(){
+   LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));EditText link=input(form,"https://example.org/file.zip",2,true);
+   link.setFilters(new InputFilter[]{new InputFilter.LengthFilter(RemoteLink.MAX_URL)});
+   AlertDialog d=dialog().setTitle("افزودن لینک مستقیم").setView(form).setNegativeButton("لغو",null).setPositiveButton("بررسی",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{String url=RemoteLink.direct(link.getText().toString().trim());d.dismiss();confirmEnqueue(url,false);}catch(IllegalArgumentException e){link.setError("فقط پیوند عمومی مستقیم HTTP(S) بدون پارامتر یا توکن");}}));d.show();
+ }
+ private void confirmEnqueue(String url,boolean fromShare){
+   final String validated;try{validated=RemoteLink.direct(url);}catch(IllegalArgumentException e){state("لینک نامعتبر","پیوند باید عمومی، مستقیم و بدون بخش پارامتر یا توکن باشد.",true,false);return;}
+   if(session==null||!session.canManageDownloads()){
+     dialog().setTitle("ابتدا به رایانه متصل شو").setMessage("این پیوند را تا اتصال بعدی نگه دارم؟ هنوز هیچ درخواستی ارسال نشده است.").setNegativeButton("لغو",null).setPositiveButton("نگه‌داشتن لینک",(d,w)->{pendingShare=validated;shareOffered=false;home();state("لینک در انتظار ارسال","مرکز دانلود H Suite را در رایانه فعال کن و دوباره متصل شو.",false,false);}).show();return;
+   }
+   final Session current=session;final int requestEpoch=epoch;final String sharedAtSend=pendingShare;
+   dialog().setTitle("دانلود فایل روی رایانه؟").setMessage(validated+"\n\nمقصد: مدیر دانلود رایانهٔ "+current.pairing.ip+"\nفقط لینک عمومی ارسال می‌شود؛ تأیید نهایی در رایانه لازم است.")
+       .setNegativeButton("لغو",null).setPositiveButton("ارسال لینک",(d,w)->run("واگذاری دانلود","منتظر تأیید رایانه…",false,()->{
+          current.enqueueDownload(validated);ui(()->{if(epoch==requestEpoch&&session==current){if(fromShare&&java.util.Objects.equals(pendingShare,sharedAtSend)){pendingShare=null;shareOffered=false;}state("لینک به مدیر دانلود رسید","دانلود و صف آن روی رایانه مدیریت می‌شود.",false,false);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}});
+       })).show();
+ }
+ private void sendClipboard(String value,boolean fromShare){
+   if(session==null||!session.canClipboard()||!RemoteLink.validSharedText(value))return;
+   Session current=session;int id=epoch;run("ارسال متن","منتظر تأیید رایانه…",false,()->{
+     current.post("/clip/write",value);ui(()->{if(epoch==id&&current==session){if(fromShare&&java.util.Objects.equals(pendingShare,value)){pendingShare=null;shareOffered=false;}state("متن ارسال شد","کلیپ‌بورد رایانه به‌روزرسانی شد.",false,false);}});
+   });
+ }
+ private void downloadOptions(RemoteDownloadItem item){
+   if(busy)return;
+   ArrayList<String> choices=new ArrayList<>();ArrayList<Runnable> callbacks=new ArrayList<>();
+   if(item.canStream()){choices.add(item.isVideo()?"پخش فیلم از رایانه":"پخش صوت از رایانه");callbacks.add(()->streamManaged(item));}
+   if(item.canReceive()){choices.add("دانلود و ذخیره در گوشی");callbacks.add(()->fetchManaged(item));}
+   if(item.canRemove()){choices.add("فقط حذف از فهرست");callbacks.add(()->removeManaged(item,false));}
+   if(item.canDelete()){choices.add("حذف فایل از رایانه (سطل بازیافت)");callbacks.add(()->removeManaged(item,true));}
+   if(choices.isEmpty()){state("گزینه‌ای فعال نیست","پس از تکمیل دانلود یا فعال شدن دسترسی، دوباره فهرست را تازه کن.",false,false);return;}
+   actionDialogOpen=true;AlertDialog options=dialog().setTitle(item.name).setItems(choices.toArray(new String[0]),(d,i)->callbacks.get(i).run()).setNegativeButton("بستن",null).create();options.setOnDismissListener(d->actionDialogOpen=false);options.show();
+ }
+ private void removeManaged(RemoteDownloadItem item,boolean delete){
+   if(session==null||!session.canManageDownloads())return;Session current=session;int id=epoch;
+   dialog().setTitle(delete?"انتقال فایل به سطل بازیافت رایانه؟":"حذف فقط از فهرست؟")
+       .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\nتأیید جداگانهٔ رایانه لازم است.")
+       .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف","منتظر تأیید رایانه…",false,()->{
+         current.removeManaged(item,delete);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
+       })).show();
+ }
+ private void streamManaged(RemoteDownloadItem item){
+   if(session==null||!session.canManageDownloads()||!item.canStream())return;final Session current=session;final int id=epoch;
+   run("درخواست پخش امن","منتظر تأیید رایانه…",false,()->{
+     ManagedStreamLease lease=current.approveStream(item);ui(()->{if(epoch!=id||session!=current)return;
+       if(lease.video){stopAudio("");if(managedVideo!=null)managedVideo.close();managedVideo=new ManagedVideoDialog(this,current,lease);}
+       else {if(managedVideo!=null){managedVideo.close();managedVideo=null;}
+         PlaybackService.startDownload(this,current,connectedInfo,lease,playbackObserver);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}
+     });
+   });
+ }
+
  private void buildPlayer(LinearLayout stream,JSONObject info,boolean expanded){
        int tracks=PlaybackService.trackCount(info);
        audioInfo=info;
@@ -501,20 +643,46 @@ public final class MainActivity extends Activity {
        }
        if(expanded)text(stream,"پخش گوشی در پس‌زمینه ادامه دارد و با قطع اتصال پایان می‌یابد.",12,muted,false);
  }
+
+ private void clearDownloadPage(){
+   connectionHandler.removeCallbacks(autoDownloads);downloadListHost=null;downloadSearch=null;lastDownloadSnapshot=null;
+ }
+ private void scheduleDownloads(){
+   connectionHandler.removeCallbacks(autoDownloads);
+   if(visible&&page==Page.DOWNLOADS&&session!=null&&session.canReadDownloads()&&downloadListHost!=null)
+     connectionHandler.postDelayed(autoDownloads,5000);
+ }
+ private ArrayList<RemoteDownloadItem> parseDownloads(Session current,String raw)throws Exception{
+   JSONArray arr=new JSONArray(raw);
+   if(arr.length()>(current.canManageDownloads()?RemoteDownloadItem.MAX_CENTER_ROWS:RemoteDownloadItem.MAX_ROWS))throw new IOException("Oversized download list");
+   ArrayList<RemoteDownloadItem> items=new ArrayList<>();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
+   for(int i=0;i<arr.length();i++){
+     JSONObject o=arr.getJSONObject(i);
+     RemoteDownloadItem item=current.canManageDownloads()?new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"),o.get("received"),true,Boolean.TRUE.equals(o.opt("canReceive")),Boolean.TRUE.equals(o.opt("canStream")),Boolean.TRUE.equals(o.opt("canRemove")),Boolean.TRUE.equals(o.opt("canDelete"))):new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
+     if(!ids.add(item.id))throw new IOException("Duplicate id");items.add(item);
+   }
+   return items;
+ }
  private void refreshDownloads(LinearLayout host){
    final Session current=session;final int requestEpoch=epoch;
    if(current==null||!current.canReadDownloads())return;
    run("دریافت فهرست دانلود","در حال خواندن فهرست مجاز رایانه…",false,()->{
-     JSONArray arr=new JSONArray(current.listDownloads());
-     if(arr.length()>RemoteDownloadItem.MAX_ROWS)throw new IOException("Oversized download list");
-     ArrayList<RemoteDownloadItem> items=new ArrayList<>();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
-     for(int i=0;i<arr.length();i++){
-       JSONObject o=arr.getJSONObject(i);
-       RemoteDownloadItem item=new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
-       if(!ids.add(item.id))throw new IOException("Duplicate id");
-       items.add(item);
-     }
-     ui(()->{if(epoch!=requestEpoch||session!=current)return;renderDownloads(host,items);});
+     String raw=current.listDownloads();ArrayList<RemoteDownloadItem> items=parseDownloads(current,raw);
+     ui(()->{if(epoch!=requestEpoch||session!=current||downloadListHost!=host)return;lastDownloadSnapshot=raw;renderDownloads(host,items);});
+   });
+ }
+ private void refreshDownloadsQuietly(){
+   final Session current=session;final int id=epoch;final LinearLayout host=downloadListHost;
+   if(!visible||page!=Page.DOWNLOADS||current==null||!current.canReadDownloads()||host==null)return;
+   // No background polling, overlapping jobs, or interruption of an active search/choice.
+   if(busy||autoListInFlight||!hasWindowFocus()||(downloadSearch!=null&&downloadSearch.hasFocus())||actionDialogOpen){scheduleDownloads();return;}
+   autoListInFlight=true;
+   worker.execute(()->{
+     try{
+       String raw=current.listDownloads();ArrayList<RemoteDownloadItem> rows=parseDownloads(current,raw);
+       ui(()->{if(visible&&epoch==id&&session==current&&downloadListHost==host&&!busy&&hasWindowFocus()&&!actionDialogOpen&&(downloadSearch==null||!downloadSearch.hasFocus())&&!raw.equals(lastDownloadSnapshot)){lastDownloadSnapshot=raw;renderDownloads(host,rows);}});
+     }catch(Exception ignored){/* Keep existing results; manual refresh gives a clear error. */}
+     finally{ui(()->{autoListInFlight=false;scheduleDownloads();});}
    });
  }
  private static boolean inside(View view,View parent){
@@ -522,20 +690,32 @@ public final class MainActivity extends Activity {
    return false;
  }
  private void renderDownloads(LinearLayout host,ArrayList<RemoteDownloadItem> items){
+   String filter=downloadSearch==null?"":downloadSearch.getText().toString();int scrollY=pendingScroll==null?0:pendingScroll.getScrollY();downloadSearch=null;
    actions.removeIf(v->inside(v,host));host.removeAllViews();
    if(items.isEmpty()){text(host,"در این نشست دانلود مجازی برای نمایش وجود ندارد.",13,muted,false);return;}
    text(host,java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("fa-IR")).format(items.size())+" مورد در فهرست",13,accent,true);
    ArrayList<View> rows=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
-   search(host,"جست‌وجوی نام دانلود",rows,keys);
+   downloadSearch=search(host,"جست‌وجوی نام دانلود",rows,keys);
    LinearLayout list=vertical();host.addView(list,new LinearLayout.LayoutParams(-1,-2));
    for(RemoteDownloadItem item:items){
      LinearLayout r=card(list,raised);
-     LinearLayout itemRow=row();r.addView(itemRow,new LinearLayout.LayoutParams(-1,-2));if(!compatibility){ImageView fileGlyph=new ImageView(this);fileGlyph.setImageDrawable(new SuiteIcon("file",accent));fileGlyph.setPadding(dp(8),dp(8),dp(8),dp(8));fileGlyph.setBackground(rounded(background,12,stroke));fileGlyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);itemRow.addView(fileGlyph,new LinearLayout.LayoutParams(dp(38),dp(38)));}LinearLayout itemText=vertical();LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(0,-2,1);itemLp.setMarginStart(dp(10));itemRow.addView(itemText,itemLp);
+     LinearLayout itemRow=row();r.addView(itemRow,new LinearLayout.LayoutParams(-1,-2));if(!compatibility){ImageView fileGlyph=new ImageView(this);fileGlyph.setImageDrawable(new SuiteIcon(item.isVideo()?"video":item.isAudio()?"music":"file",accent));fileGlyph.setPadding(dp(8),dp(8),dp(8),dp(8));fileGlyph.setBackground(rounded(background,12,stroke));fileGlyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);itemRow.addView(fileGlyph,new LinearLayout.LayoutParams(dp(38),dp(38)));}LinearLayout itemText=vertical();LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(0,-2,1);itemLp.setMarginStart(dp(10));itemRow.addView(itemText,itemLp);
      TextView name=text(itemText,item.name,14,ink,true);name.setMaxLines(3);name.setEllipsize(TextUtils.TruncateAt.END);
      text(itemText,item.sizeLabel()+"  •  "+item.stateLabel(),12,muted,false);
-     if(item.canReceive())iconButton(r,"دریافت و ذخیره در گوشی","receive",false,()->fetchManaged(item));
+     if(item.center&&!item.state.equals("completed")&&!item.state.equals("missing")){
+       gap(r,6);ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+       progress.setProgressTintList(ColorStateList.valueOf(accent));progress.setMax(100);progress.setIndeterminate(item.progress()<0&&item.state.equals("downloading"));
+       if(item.progress()>=0)progress.setProgress(item.progress());
+       r.addView(progress,new LinearLayout.LayoutParams(-1,dp(8)));text(r,item.receivedLabel()+" دریافت شده",12,muted,false);
+     }
+     if(item.center&&(item.canReceive()||item.canStream()||item.canRemove()||item.canDelete())){
+       itemRow.setFocusable(true);itemRow.setContentDescription(item.name+"، "+item.stateLabel()+"، باز کردن گزینه‌ها");actions.add(itemRow);itemRow.setOnClickListener(v->{if(!busy)downloadOptions(item);});
+       iconButton(r,"گزینه‌های فایل","more",false,()->downloadOptions(item));
+     }else if(item.canReceive())iconButton(r,"دریافت و ذخیره در گوشی","receive",false,()->fetchManaged(item));
      rows.add(r);keys.add(item.name);
    }
+   if(downloadSearch!=null&&!filter.isEmpty())downloadSearch.setText(filter);
+   if(pendingScroll!=null){ScrollView sc=pendingScroll;sc.post(()->{if(page==Page.DOWNLOADS&&pendingScroll==sc)sc.scrollTo(0,scrollY);});}
    setBusy(busy);
  }
  private void openDocument(Intent intent,int request){
@@ -547,6 +727,7 @@ public final class MainActivity extends Activity {
  private void toggleAudio(){
    if(session==null||session.isClosed()||audioState==null||audioInfo==null)return;
    if(PlaybackService.owns(session)){PlaybackService.toggle(session);return;}
+   if(!audioInfo.optBoolean("audio",false))return;
    PlaybackService.start(this,session,audioInfo,PlaybackService.trackCount(audioInfo)>0?0:-1,playbackObserver);
  }
  private void renderAudioState(String state){
@@ -565,12 +746,14 @@ public final class MainActivity extends Activity {
    audioState.setText(message);
    audioToggle.setText("playing".equals(state)?"مکث پخش گوشی":"paused".equals(state)?"ادامهٔ پخش گوشی":"پخش روی گوشی");
    icon(audioToggle,"playing".equals(state)?"pause":"play",true);
-   audioToggle.setEnabled(!"preparing".equals(state));
+   boolean available=PlaybackService.owns(session)||audioInfo!=null&&audioInfo.optBoolean("audio",false);
+   audioToggle.setEnabled(available&&!"preparing".equals(state));
+   if(!available)audioToggle.setText("برای پخش، فایل را دوباره از دانلودها انتخاب کن");
  }
  private void stopAudio(String message){
    PlaybackService.stop(session);
    if(audioState!=null)audioState.setText(message);
-   if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(true);}
+   if(audioToggle!=null){audioToggle.setText("پخش روی گوشی");icon(audioToggle,"play",true);audioToggle.setEnabled(audioInfo!=null&&audioInfo.optBoolean("audio",false));}
  }
  // API 26–32 dispatch Back here. API 33+ registers navigateBack with the platform dispatcher.
  @android.annotation.SuppressLint("GestureBackNavigation")
@@ -580,6 +763,7 @@ public final class MainActivity extends Activity {
      if(session==null)home();
      return;
    }
+   if(page==Page.BROWSER){if(secureBrowser!=null&&secureBrowser.back())return;if(session!=null)showPage(Page.DASHBOARD);else home();return;}
    if(session!=null&&page!=Page.DASHBOARD){showPage(Page.DASHBOARD);return;}
    if(PlaybackService.owns(session)){moveTaskToBack(true);return;}
    if(session!=null){home();return;}
@@ -656,10 +840,11 @@ public final class MainActivity extends Activity {
      setBusy(documents.pending());
      Runnable first=initialDownloads;initialDownloads=null;
      if(first!=null&&!busy)first.run();
+     else if(!busy&&pendingShare!=null&&!shareOffered)offerPendingShare();
    }});}
  });}
- private void closeSessions(){connectionHandler.removeCallbacks(checkExpiry);stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
- @Override protected void onDestroy(){connectionHandler.removeCallbacks(checkExpiry);epoch++;documents.reset();initialDownloads=null;
+ private void closeSessions(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}connectionHandler.removeCallbacks(checkExpiry);stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
+ @Override protected void onDestroy(){disposeBrowser();clearDownloadPage();pendingShare=null;if(managedVideo!=null){managedVideo.close();managedVideo=null;}connectionHandler.removeCallbacks(checkExpiry);epoch++;documents.reset();initialDownloads=null;
    if(PlaybackService.owns(session)){
      PlaybackService.detach(session,playbackObserver);session.cancelActiveRequest();session=null;
      if(pendingSession!=null){pendingSession.close();pendingSession=null;}

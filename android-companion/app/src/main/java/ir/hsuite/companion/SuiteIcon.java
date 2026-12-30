@@ -12,6 +12,16 @@ final class SuiteIcon extends Drawable {
     @Override public void draw(Canvas c){
         Rect b=getBounds();c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);
         switch(kind){
+            case "browser":
+                c.drawCircle(12,12,10,paint);c.drawOval(7,2,17,22,paint);line(c,2,12,22,12);break;
+            case "download":
+                line(c,12,3,12,16);line(c,7,11,12,16);line(c,12,16,17,11);line(c,3,19,21,19);break;
+            case "delete":
+                line(c,3,6,21,6);line(c,8,6,8,3);line(c,8,3,16,3);line(c,16,3,16,6);rect(c,5,6,19,22);line(c,9,10,9,18);line(c,15,10,15,18);break;
+            case "video":
+                rect(c,2,4,16,20);line(c,16,10,22,6);line(c,22,6,22,18);line(c,22,18,16,14);break;
+            case "more":
+                c.drawCircle(5,12,1,paint);c.drawCircle(12,12,1,paint);c.drawCircle(19,12,1,paint);break;
             case "qr":
                 rect(c,2,2,9,9);rect(c,15,2,22,9);rect(c,2,15,9,22);
                 line(c,16,15,20,15);line(c,20,15,20,19);line(c,15,19,15,22);line(c,19,22,22,22);break;

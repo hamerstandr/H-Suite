@@ -12,10 +12,13 @@ final class AudioRange {
     final long start,end,total;
     AudioRange(long s,long e,long t){start=s;end=e;total=t;}
     static AudioRange check(String header,String mime,long requestedStart,long requestedEnd,long contentLength,long knownTotal) throws IOException {
+        return check(header,mime,requestedStart,requestedEnd,contentLength,knownTotal,false);
+    }
+    static AudioRange check(String header,String mime,long requestedStart,long requestedEnd,long contentLength,long knownTotal,boolean video) throws IOException {
         if(header==null||mime==null||requestedStart<0||requestedEnd<requestedStart||requestedEnd-requestedStart>=CHUNK)
             throw new IOException("Invalid audio response");
         String format=mime.split(";",2)[0].trim().toLowerCase(Locale.ROOT);
-        if(!format.matches("audio/(mpeg|mp3|wav|x-wav|flac|ogg|mp4|aac|x-m4a)"))throw new IOException("Audio format not supported");
+        if(!(video?format.matches("video/(mp4|webm|3gpp|quicktime|x-m4v)"):format.matches("audio/(mpeg|mp3|wav|x-wav|flac|ogg|mp4|aac|x-m4a|m4a|x-flac|x-aac)")))throw new IOException("Audio format not supported");
         Matcher m=HEADER.matcher(header);
         if(!m.matches())throw new IOException("Missing byte range");
         try {

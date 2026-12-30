@@ -10,11 +10,13 @@ import javax.net.ssl.HttpsURLConnection;
 final class RemoteAudioDataSource extends MediaDataSource {
     private final Session session;
     private final int track;
+    private final ManagedStreamLease lease;
     private volatile HttpsURLConnection active;
     private volatile boolean closed;
     private long length=-1, cacheStart=-1;
     private byte[] cache;
-    RemoteAudioDataSource(Session session,int track){this.session=session;this.track=track;}
+    RemoteAudioDataSource(Session session,int track){this.session=session;this.track=track;this.lease=null;}
+    RemoteAudioDataSource(Session session,ManagedStreamLease lease){this.session=session;this.track=-1;this.lease=lease;this.length=lease.size;}
     private void ensure(long position)throws IOException {
         if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
         if(cache!=null&&position>=cacheStart&&position-cacheStart<cache.length)return;
@@ -22,12 +24,13 @@ final class RemoteAudioDataSource extends MediaDataSource {
         long end=start+AudioRange.CHUNK-1;
         HttpsURLConnection c=null;
         try {
-            c=session.openAudio(track,start,end);active=c;
+            c=lease==null?session.openAudio(track,start,end):session.openManagedStream(lease,start,end);active=c;
             if(closed||session.isClosed()||session.remainingAudioMillis()<=0)throw new IOException("Audio session closed");
             int status=c.getResponseCode();
             if(status!=206)throw new ConnectionFailure.Refused(status);
+            if(lease!=null&&(c.getContentType()==null||!lease.mime.equalsIgnoreCase(c.getContentType().split(";",2)[0].trim())))throw new IOException("Unexpected media format");
             AudioRange range=AudioRange.check(c.getHeaderField("Content-Range"),c.getContentType(),
-                start,end,c.getContentLengthLong(),length);
+                start,end,c.getContentLengthLong(),length,lease!=null&&lease.video);
             int bytes=(int)(range.end-range.start+1);byte[] part=new byte[bytes];
             try(InputStream in=c.getInputStream()){
                 int received=0,n;
