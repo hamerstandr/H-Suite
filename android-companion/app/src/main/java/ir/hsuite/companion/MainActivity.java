@@ -281,7 +281,7 @@ public final class MainActivity extends Activity {
    if(pairing){e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});}host.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
  private void state(String title,String message,boolean error,boolean running){statusTitle.setText(title);status.setText(message);statusMark.setText(error?"!":running?"◌":"●");statusMark.setTextColor(error?theme.error:accent);spinner.setVisibility(running?View.VISIBLE:View.GONE);}
  private void setBusy(boolean value){busy=value;for(View v:actions){boolean enabled=BrowserAccessPolicy.toolbarEnabled(page==Page.BROWSER,browserPcActions.contains(v),value);v.setEnabled(enabled);v.setAlpha(1f);}if(page==Page.BROWSER)renderBrowserTab();}
- private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
+ private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark);}
  private void home(){
    if(compatibility){buildHome();return;}
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
@@ -537,7 +537,7 @@ public final class MainActivity extends Activity {
      if(session.canClipboard())text(connection,"کلیپ‌بورد: هر تبادل با تأیید رایانه",13,muted,false);
      iconButton(connection,"قطع ارتباط","disconnect",false,this::home);
    }
-   if(page==Page.STATUS){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);button(c,"⟳  تازه‌سازی وضعیت",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
+   if(page==Page.STATUS){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);iconButton(c,"تازه‌سازی وضعیت","refresh",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
    if(page==Page.MEDIA){
      LinearLayout media=card(body,surface);
      text(media,"کنترل موسیقی روی رایانه",18,ink,true);text(media,"این دکمه‌ها پخش رایانه را کنترل می‌کنند.",13,muted,false);
@@ -599,7 +599,7 @@ public final class MainActivity extends Activity {
    JSONArray names=info.optJSONArray("names");
    if((page==Page.FILES||page==Page.GALLERY)&&session.canReadSelected()){LinearLayout selected=card(body,surface);int count=names==null?0:names.length();text(selected,mode.equals("gallery")?"تصاویر انتخاب‌شده":"دریافت",18,ink,true);text(selected,count==0?"هنوز موردی در رایانه انتخاب نشده است.":count+" مورد انتخاب‌شده در این نشست",13,muted,false);
      ArrayList<View> results=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();if(count>0){gap(selected,8);search(selected,"جستجو در موارد منتخب",results,keys);}
-     for(int i=0;i<count;i++){final int id=i;String name=RemoteDownloadItem.safeName(names.optString(i),"فایل "+(i+1));LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,(mode.equals("gallery")?"▧  ":"▤  ")+name,15,ink,true);fileName.setMaxLines(3);fileName.setEllipsize(TextUtils.TruncateAt.END);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"دریافت فایل","receive",false,()->fetch(id,name,false));}}
+     for(int i=0;i<count;i++){final int id=i;String name=RemoteDownloadItem.safeName(names.optString(i),"فایل "+(i+1));LinearLayout item=card(selected,raised);results.add(item);keys.add(name);TextView fileName=text(item,name,15,ink,true);fileName.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);gap(item,5);if(mode.equals("gallery"))pairButtons(item,"نمایش",()->fetch(id,name,true),"ذخیره",()->fetch(id,name,false));else iconButton(item,"دریافت فایل","receive",false,()->fetch(id,name,false));}}
    mount();scheduleDownloads();
    if(!busy&&initialDownloads!=null){
      Runnable first=initialDownloads;
@@ -859,8 +859,13 @@ public final class MainActivity extends Activity {
  private void buildPlayer(LinearLayout stream,JSONObject info,boolean expanded){
        int tracks=PlaybackService.trackCount(info);
        audioInfo=info;
-       audioTitle=text(stream,PlaybackService.titleAt(info,tracks>0?0:-1),14,ink,true);
-       audioState=text(stream,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
+       LinearLayout playerTop=row();stream.addView(playerTop,new LinearLayout.LayoutParams(-1,-2));
+       if(!compatibility){ImageView art=new ImageView(this);art.setImageDrawable(new SuiteIcon("music",accent));art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+         art.setPadding(dp(12),dp(12),dp(12),dp(12));art.setBackground(glass(raised,15,stroke));playerTop.addView(art,new LinearLayout.LayoutParams(dp(expanded?64:48),dp(expanded?64:48)));}
+       LinearLayout metadata=vertical();LinearLayout.LayoutParams metaParams=new LinearLayout.LayoutParams(0,-2,1);metaParams.setMarginStart(dp(9));playerTop.addView(metadata,metaParams);
+       text(metadata,"پخش امن موسیقی",12,accent,true);
+       audioTitle=text(metadata,PlaybackService.titleAt(info,tracks>0?0:-1),expanded?17:14,ink,true);
+       audioState=text(metadata,"پخش در پس‌زمینه و صفحهٔ قفل؛ فقط تا پایان نشست امن.",13,muted,false);
        audioToggle=audioButton(stream,"پخش روی گوشی","play",true,this::toggleAudio);
        if(expanded)audioButton(stream,"قطع پخش گوشی","stop",false,()->stopAudio("پخش گوشی متوقف شد."));
        PlaybackService.attach(session,playbackObserver);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep native dialog focus, scrolling and accessibility while matching H Suite accents. -->
+    <style name="HSuiteDialogLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#086D68</item>
+    </style>
+    <style name="HSuiteDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#84E5D9</item>
+    </style>
+</resources>
