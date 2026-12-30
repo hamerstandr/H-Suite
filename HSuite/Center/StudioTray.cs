@@ -17,10 +17,18 @@ internal static class StudioTray
     {
         void Option(string label,bool value,Action<bool> save){
             var control=new CheckBox{Content=label,IsChecked=value,Foreground=CenterChrome.Text,Margin=new Thickness(5,8,5,8)};
-            control.Click+=(_,_)=>{
+            bool reverting=false;
+            void Changed(object sender,RoutedEventArgs args){
+                if(reverting)return;
                 try{save(control.IsChecked==true);}
-                catch(Exception e){control.IsChecked=!control.IsChecked;MessageBox.Show(e.Message);}
-            };
+                catch(Exception e){
+                    reverting=true;
+                    try{control.IsChecked=!control.IsChecked;}finally{reverting=false;}
+                    MessageBox.Show(e.Message);
+                }
+            }
+            control.Checked+=Changed;
+            control.Unchecked+=Changed;
             panel.Children.Add(control);
         }
         Option("با بستن پنجره، استودیو در پس‌زمینه بماند",Keep,
