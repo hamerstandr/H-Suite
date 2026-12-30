@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.IO;
 using System.Windows;
@@ -34,6 +35,12 @@ static class Program
       var chart=(FrameworkElement)window.FindName("M3");
       if(panel.Visibility!=Visibility.Visible || chart.Visibility!=(graph?Visibility.Visible:Visibility.Collapsed)) throw new Exception("Incorrect layout state");
       if(panel.ActualWidth<240 || panel.ActualHeight<50) throw new Exception("Monitor content clipped");
+      var valueLabels = compact
+        ? panel.FindVisualChildren<Label>().ToArray()
+        : new[]{(Label)window.FindName("lblDownload"),(Label)window.FindName("lblUpload"),(Label)window.FindName("lblBytesSent"),(Label)window.FindName("lblBytesReceived")};
+      if(valueLabels.Length<2 || valueLabels.Any(l=>l.Foreground is not SolidColorBrush brush ||
+          brush.Color.R<160 || brush.Color.G<160 || brush.Color.B<160 || l.ActualHeight<10))
+          throw new Exception("Traffic values have insufficient contrast or height");
       if(!compact)
       {
        var combo=(ComboBox)window.FindName("cmbInterface");
@@ -86,6 +93,15 @@ static class Program
     }
     Console.WriteLine("PASS "+target.Item1+" "+size);
     border.Child=null;
+   }
+ }
+ static System.Collections.Generic.IEnumerable<T> FindVisualChildren<T>(this DependencyObject root) where T:DependencyObject
+ {
+   for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+   {
+     var child=VisualTreeHelper.GetChild(root,i);
+     if(child is T found) yield return found;
+     foreach(var item in child.FindVisualChildren<T>()) yield return item;
    }
  }
 }

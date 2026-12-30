@@ -600,7 +600,7 @@ namespace TrafficWatch
         }
         #endregion
         private const double CompactHeight = 77;
-        private const double ExpandedHeight = 302;
+        private const double ExpandedHeight = 322;
         private const double GraphHeight = 123;
         private void ApplyMonitorLayout(bool compact, bool graph)
         {
