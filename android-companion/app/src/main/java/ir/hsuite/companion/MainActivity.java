@@ -634,7 +634,7 @@ public final class MainActivity extends Activity {
  }
  private void browserSelect(SecureBrowserView tab){
    if(secureBrowser!=null){secureBrowser.active(false);secureBrowser.view().setVisibility(View.GONE);}
-   secureBrowser=tab;browserShowingStart=tab.url()==null&&!tab.loading();if(browserFindRow!=null)hideBrowserFind();
+   secureBrowser=tab;browserShowingStart=tab.url()==null&&!tab.loading()&&tab.error().isEmpty();if(browserFindRow!=null)hideBrowserFind();
    tab.active(true);renderBrowserTab();if(browserShowingStart)renderBrowserStart();
  }
  private void newBrowserTab(){
@@ -697,10 +697,10 @@ public final class MainActivity extends Activity {
    browserRefresh=browserButton(nav,"تازه",false,()->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.reloadOrStop();renderBrowserTab();}});
    browserButton(nav,"خانه",false,()->{browserShowingStart=true;hideBrowserFind();browserAddress.setText("");renderBrowserStart();renderBrowserTab();});
    browserTabButton=browserButton(nav,"زبانه ۱",false,this::showBrowserTabs);
-   browserFindRow=row();browserFindRow.setVisibility(View.GONE);outer.addView(browserFindRow,new LinearLayout.LayoutParams(-1,-2));
+   browserFindRow=vertical();browserFindRow.setVisibility(View.GONE);outer.addView(browserFindRow,new LinearLayout.LayoutParams(-1,-2));LinearLayout findInputRow=row();browserFindRow.addView(findInputRow,new LinearLayout.LayoutParams(-1,-2));LinearLayout findActionsRow=row();browserFindRow.addView(findActionsRow,new LinearLayout.LayoutParams(-1,-2));
    browserFind=new EditText(this);browserFind.setSingleLine(true);browserFind.setTextColor(ink);browserFind.setHintTextColor(muted);browserFind.setHint("جست‌وجوی متن");browserFind.setTextSize(13);browserFind.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});browserFind.setSaveEnabled(false);browserFind.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);browserFind.setBackground(rounded(surface,12,stroke));
-   browserFindRow.addView(browserFind,new LinearLayout.LayoutParams(0,dp(48),2));browserFindCount=text(browserFindRow,"۰",11,muted,false);browserFindCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-   browserButton(browserFindRow,"قبلی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(false);});browserButton(browserFindRow,"بعدی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(true);});browserButton(browserFindRow,"بستن",false,this::hideBrowserFind);
+   browserFind.setContentDescription("جست‌وجو در متن صفحه");browserFind.setMinHeight(dp(48));findInputRow.addView(browserFind,new LinearLayout.LayoutParams(0,dp(48),1));browserFindCount=label("۰",12,muted,false);browserFindCount.setGravity(Gravity.CENTER);findInputRow.addView(browserFindCount,new LinearLayout.LayoutParams(dp(72),dp(48)));browserFindCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+   browserButton(findActionsRow,"نتیجه قبلی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(false);}).setContentDescription("نتیجهٔ قبلی جست‌وجوی صفحه");browserButton(findActionsRow,"نتیجه بعدی",false,()->{if(secureBrowser!=null)secureBrowser.findNext(true);}).setContentDescription("نتیجهٔ بعدی جست‌وجوی صفحه");browserButton(findActionsRow,"بستن",false,this::hideBrowserFind).setContentDescription("بستن جست‌وجوی صفحه");
    browserFind.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){SecureBrowserView tab=secureBrowser;if(tab==null)return;if(s.length()==0){tab.clearFind();browserFindCount.setText("۰");}else tab.find(s.toString(),(active,total,done)->{if(tab==secureBrowser&&done)browserFindCount.setText(total==0?"۰":(active+1)+" / "+total);});}public void afterTextChanged(Editable s){}});
    browserProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);browserProgress.setMax(100);browserProgress.setProgressTintList(ColorStateList.valueOf(accent));browserProgress.setVisibility(View.GONE);outer.addView(browserProgress,new LinearLayout.LayoutParams(-1,dp(3)));
    LinearLayout errorRow=row();outer.addView(errorRow,new LinearLayout.LayoutParams(-1,-2));browserError=label("",12,ink,false);errorRow.addView(browserError,new LinearLayout.LayoutParams(0,-2,1));browserError.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);browserError.setVisibility(View.GONE);

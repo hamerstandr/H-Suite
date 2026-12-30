@@ -19,6 +19,9 @@ final class SecureBrowserView {
     private boolean closed,active,loading,failed,desktop;
     private String title="",error="",lastRequested;
     private int progress;
+    private final NavigationDeadline navigation=new NavigationDeadline();
+    private final android.os.Handler deadlineHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable deadlineTask;
     @SuppressWarnings("deprecation")
     SecureBrowserView(Activity owner,WebView view,EditText address,Listener listener){
         this.owner=owner;this.view=view;this.address=address;this.listener=listener;
@@ -37,9 +40,15 @@ final class SecureBrowserView {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
                 boolean permitted=allowed(request.getUrl().toString());
                 if(!permitted&&request.isForMainFrame()&&active&&!closed)listener.message("پیوند قابل باز کردن نیست","برای امنیت، فقط نشانی عمومی HTTPS در مرورگر باز می‌شود.",true);
-                return !permitted;
+                if(!permitted||!request.isForMainFrame()||closed)return !permitted;
+                String url=request.getUrl().toString();
+                if(navigation.stopped()&&!request.hasGesture())return true;
+                if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url))return false;
+                if((request.isRedirect()||!request.hasGesture())&&navigation.running()){navigation.redirect(url);lastRequested=url;}
+                else if(!navigation.running()||!navigation.matches(url))beginNavigation(url);
+                return false;
             }
-            @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return !allowed(url);}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return !allowed(url)||navigation.stopped();}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
                 String scheme=request.getUrl().getScheme();
                 if("data".equalsIgnoreCase(scheme)||"blob".equalsIgnoreCase(scheme))return null;
@@ -47,29 +56,40 @@ final class SecureBrowserView {
                 catch(IllegalArgumentException e){return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",java.util.Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));}
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                if(!closed){failed=false;error="";title="";if(allowed(url))lastRequested=url;loading=true;progress=0;if(active&&allowed(url)&&!address.hasFocus())address.setText(url);notifyUpdated();}
+                if(closed||!allowed(url))return;
+                if(!navigation.running()){if(navigation.stopped()||navigation.matches(url))return;beginNavigation(url);}
+                if(!navigation.start(url))return;
+                lastRequested=url;title="";if(active&&!address.hasFocus())address.setText(url);notifyUpdated();
             }
             @Override public void onPageFinished(WebView v,String url){
-                if(!closed){loading=false;progress=100;if(active&&allowed(url)&&!address.hasFocus())address.setText(url);if(!failed&&active&&allowed(url))listener.visited(url);notifyUpdated();}
+                if(closed||!navigation.finish(url))return;clearDeadline();loading=false;failed=false;progress=100;
+                if(active&&allowed(url)&&!address.hasFocus())address.setText(url);if(active&&allowed(url))listener.visited(url);notifyUpdated();
             }
-            @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){if(!closed){if(active&&!address.hasFocus()&&allowed(url))address.setText(url);notifyUpdated();}}
-            @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,SslError error){handler.cancel();fail("اعتبار HTTPS تأیید نشد. هشدار امنیتی نادیده گرفته نشد.");}
-            @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(request.isForMainFrame())fail("این صفحه باز نشد؛ اینترنت گوشی و نشانی را بررسی و دوباره تلاش کن.");}
-            @Override public void onReceivedHttpError(WebView v,WebResourceRequest request,WebResourceResponse response){if(request.isForMainFrame())fail("صفحه پاسخ معتبر نداد (HTTP "+response.getStatusCode()+").");}
-            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){if(!closed){closed=true;ViewParent p=v.getParent();if(p instanceof ViewGroup)((ViewGroup)p).removeView(v);v.destroy();listener.crashed(SecureBrowserView.this);}return true;}
+            @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){if(!closed&&!navigation.stopped()&&(!navigation.running()||navigation.matches(url))){if(active&&!address.hasFocus()&&allowed(url))address.setText(url);notifyUpdated();}}
+            @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,SslError error){handler.cancel();fail(error.getUrl(),"اعتبار HTTPS تأیید نشد. هشدار امنیتی نادیده گرفته نشد.");}
+            @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(request.isForMainFrame())fail(request.getUrl().toString(),"این صفحه باز نشد؛ اینترنت گوشی و نشانی را بررسی و دوباره تلاش کن.");}
+            @Override public void onReceivedHttpError(WebView v,WebResourceRequest request,WebResourceResponse response){if(request.isForMainFrame())fail(request.getUrl().toString(),"صفحه پاسخ معتبر نداد (HTTP "+response.getStatusCode()+").");}
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){if(!closed){closed=true;cancelNavigation(true);ViewParent p=v.getParent();if(p instanceof ViewGroup)((ViewGroup)p).removeView(v);v.destroy();listener.crashed(SecureBrowserView.this);}return true;}
         });
         view.setWebChromeClient(new WebChromeClient(){
-            @Override public void onProgressChanged(WebView v,int n){if(!closed&&!failed){progress=Math.min(100,Math.max(0,n));loading=progress<100;notifyUpdated();}}
+            @Override public void onProgressChanged(WebView v,int n){if(!closed&&navigation.running()&&!failed){progress=Math.min(99,Math.max(0,n));notifyUpdated();}}
             @Override public void onReceivedTitle(WebView v,String value){if(!closed){title=cleanTitle(value);notifyUpdated();}}
             @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){callback.invoke(origin,false,false);}
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<android.net.Uri[]> callback,FileChooserParams params){callback.onReceiveValue(null);return true;}
             @Override public boolean onCreateWindow(WebView v,boolean dialog,boolean gesture,android.os.Message result){return false;}
         });
-        view.setDownloadListener((url,userAgent,contentDisposition,mime,length)->{if(active&&!closed)request(url);});
+        view.setDownloadListener((url,userAgent,contentDisposition,mime,length)->{if(active&&!closed){if(navigation.matches(url)&&navigation.running()){cancelNavigation(false);notifyUpdated();}request(url);}});
     }
     private static String cleanTitle(String value){if(value==null)return "";String t=value.replaceAll("[\\p{Cntrl}\\u202a-\\u202e\\u2066-\\u2069]","").trim();return t.length()>80?t.substring(0,80):t;}
-    private void fail(String detail){if(!closed){failed=true;loading=false;error=detail;notifyUpdated();}}
+    private void clearDeadline(){if(deadlineTask!=null){deadlineHandler.removeCallbacks(deadlineTask);deadlineTask=null;}}
+    private void cancelNavigation(boolean stopped){clearDeadline();navigation.cancel(stopped);loading=false;}
+    private void beginNavigation(String url){
+        clearDeadline();long ticket=navigation.begin(url);lastRequested=url;failed=false;error="";loading=true;progress=0;
+        deadlineTask=()->{if(!closed&&navigation.expires(ticket)){deadlineTask=null;failed=true;loading=false;error="پاسخ صفحه در ۴۵ ثانیه نرسید. اینترنت گوشی را بررسی کن و دوباره تلاش کن.";view.stopLoading();notifyUpdated();}};
+        deadlineHandler.postDelayed(deadlineTask,NavigationDeadline.TIMEOUT_MS);notifyUpdated();
+    }
+    private void fail(String url,String detail){if(!closed&&navigation.fail(url)){clearDeadline();failed=true;loading=false;error=detail;notifyUpdated();}}
     private boolean allowed(String url){try{RemoteLink.navigation(url);return true;}catch(IllegalArgumentException e){return false;}}
     private void notifyUpdated(){if(active&&!closed)listener.updated(this);}
     WebView view(){return view;}
@@ -79,7 +99,7 @@ final class SecureBrowserView {
     boolean canBack(){return !closed&&view.canGoBack();} boolean canForward(){return !closed&&view.canGoForward();}
     void active(boolean selected){
         if(closed)return;active=selected;
-        if(selected){view.onResume();address.setText(url()==null?"":url());notifyUpdated();}
+        if(selected){view.onResume();String shown=failed||loading?lastRequested:url();address.setText(shown==null?"":shown);notifyUpdated();}
         else{view.onPause();clearFind();}
     }
     void pause(){if(!closed)view.onPause();}
@@ -88,7 +108,7 @@ final class SecureBrowserView {
     void load(String value){
         String url=RemoteLink.navigation(value);if(closed)return;
         address.clearFocus();((android.view.inputmethod.InputMethodManager)owner.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);
-        lastRequested=url;failed=false;error="";loading=true;progress=0;if(active)address.setText(url);view.loadUrl(url);notifyUpdated();
+        if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url)){if(active)address.setText(url);view.loadUrl(url);notifyUpdated();return;}if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(url);if(active)address.setText(url);view.loadUrl(url);notifyUpdated();
     }
     void requestCurrent(boolean onStart){
         String raw=address.getText().toString().trim();
@@ -99,10 +119,10 @@ final class SecureBrowserView {
         try{listener.download(RemoteLink.direct(value));}
         catch(IllegalArgumentException e){listener.message("لینک قابل واگذاری نیست","فقط لینک مستقیم عمومی و بدون پارامتر، توکن یا محتوای محافظت‌شده قابل دانلود است.",true);}
     }
-    boolean back(){if(canBack()){view.goBack();return true;}return false;}
-    void forward(){if(canForward())view.goForward();}
-    void reload(){if(closed)return;if(failed&&lastRequested!=null){load(lastRequested);return;}if(url()!=null){failed=false;error="";view.reload();notifyUpdated();}}
-    void reloadOrStop(){if(loading&&!closed){view.stopLoading();loading=false;notifyUpdated();}else reload();}
+    boolean back(){if(canBack()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()-1;String target=index>=0?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goBack();return true;}return false;}
+    void forward(){if(canForward()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()+1;String target=index<list.getSize()?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goForward();}}
+    void reload(){if(closed)return;if(failed&&lastRequested!=null){load(lastRequested);return;}String target=url();if(target!=null){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);view.reload();notifyUpdated();}}
+    void reloadOrStop(){if(loading&&!closed){cancelNavigation(true);failed=true;error="بارگذاری متوقف شد. برای ادامه دوباره تلاش کن.";view.stopLoading();notifyUpdated();}else reload();}
     void desktop(boolean enable){
         if(closed||desktop==enable)return;desktop=enable;
         WebSettings settings=view.getSettings();settings.setUserAgentString(enable?WebSettings.getDefaultUserAgent(owner).replace(" Mobile","").replaceAll("Android [^;)]*","Linux x86_64"):null);
@@ -111,5 +131,5 @@ final class SecureBrowserView {
     void find(String value,WebView.FindListener callback){if(!closed){view.setFindListener(callback);view.findAllAsync(value);}}
     void findNext(boolean forward){if(!closed)view.findNext(forward);}
     void clearFind(){if(!closed){view.setFindListener(null);view.clearMatches();}}
-    void close(){if(closed)return;closed=true;view.stopLoading();ViewParent parent=view.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(view);view.destroy();}
+    void close(){if(closed)return;closed=true;cancelNavigation(true);view.stopLoading();ViewParent parent=view.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(view);view.destroy();}
 }
