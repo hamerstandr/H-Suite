@@ -26,6 +26,7 @@ $targets = [ordered]@{
   Player='apps/music-player-H/MusicPlayerH/MusicPlayerH.csproj'
   Downloads='apps/DownloadManagerH/DownloadManagerH/DownloadManager/DownloadManager.csproj'
   Tasks='apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj'
+  Calendar='HSuite/Calendar/H.Calendar.csproj'
 }
 # Only wipe the generated extension output, never a browser profile or installed app.
 # Reused local build folders otherwise retain the retired extension files.
@@ -76,7 +77,7 @@ function Set-SuiteSignature([string]$File){
 }
 try {
 
-foreach($entry in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe'){
+foreach($entry in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe','Calendar\H.Calendar.exe'){
  Set-SuiteSignature "bundle\$entry"
 }
 if($qaFallback){foreach($file in $signedHashes.Keys){Assert-LocalQaSignature -File $file -Certificate $cert -ExpectedSha256 $signedHashes[$file] | Out-Null}}
@@ -110,7 +111,7 @@ Set-Content installer/SHA256.txt $hash
 if(!$SkipInstallTest){
 & ./installer/Install-HSuite.ps1 -ExpectedSha256 $hash -TestWindows
 $dir="$env:LOCALAPPDATA\Programs\H Suite"
-foreach ($path in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe','Player\mobile.html','Center\icons\center.ico','AndroidPackage.txt') {
+foreach ($path in 'Center\H.Center.exe','Traffic\TrafficWatch.exe','Player\MusicPlayerH.exe','Downloads\DownloadManagerH.exe','Downloads\NativeHost\H.BrowserHost.exe','Tasks\ToDoHWork2.exe','Calendar\H.Calendar.exe','Player\mobile.html','Center\icons\center.ico','AndroidPackage.txt') {
  if (!(Test-Path "$dir\$path")) {throw "Missing $path"}
 }
 if($androidFlag -eq '1'){
@@ -119,4 +120,3 @@ if($androidFlag -eq '1'){
 }
 }
 Get-FileHash installer/H-Suite-Setup.exe | Format-List
-

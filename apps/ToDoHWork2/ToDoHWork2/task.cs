@@ -7,6 +7,8 @@ namespace ToDoHWork2
     {
         [XmlAttribute]
         public bool Complte { get; set; }
+        [XmlAttribute]
+        public string? CalendarEventId { get; set; }
 
         [XmlAttribute]
         public string Title { get; set; } = string.Empty;

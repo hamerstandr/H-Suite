@@ -61,6 +61,7 @@ Source: "..\bundle\Traffic\*"; DestDir: "{app}\Traffic"; Flags: ignoreversion re
 Source: "..\bundle\Player\*"; Excludes: "\libvlc\win-arm64\*,\libvlc\win-x86\*"; DestDir: "{app}\Player"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\Downloads\*"; DestDir: "{app}\Downloads"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\Tasks\*"; DestDir: "{app}\Tasks"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\bundle\Calendar\*"; DestDir: "{app}\Calendar"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bundle\build.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bundle\AndroidPackage.txt"; DestDir: "{app}"; Flags: ignoreversion
 #ifdef HSuiteAndroidIncluded
@@ -79,6 +80,7 @@ Name: "{userprograms}\H Suite\TrafficWatch"; Filename: "{app}\Traffic\TrafficWat
 Name: "{userprograms}\H Suite\Music Player H"; Filename: "{app}\Player\MusicPlayerH.exe"; WorkingDir: "{app}\Player"; IconFilename: "{app}\Center\icons\player.ico"
 Name: "{userprograms}\H Suite\DownloadManagerH"; Filename: "{app}\Downloads\DownloadManagerH.exe"; WorkingDir: "{app}\Downloads"; IconFilename: "{app}\Center\icons\downloads.ico"
 Name: "{userprograms}\H Suite\ToDoHWork2"; Filename: "{app}\Tasks\ToDoHWork2.exe"; WorkingDir: "{app}\Tasks"; IconFilename: "{app}\Center\icons\tasks.ico"
+Name: "{userprograms}\H Suite\H.Calendar"; Filename: "{app}\Calendar\H.Calendar.exe"; WorkingDir: "{app}\Calendar"; IconFilename: "{app}\Center\icons\calendar.ico"
 Name: "{userprograms}\H Suite\H.Drop"; Filename: "{app}\Center\H.Center.exe"; Parameters: "drop"; IconFilename: "{app}\Center\icons\drop.ico"
 Name: "{userprograms}\H Suite\H.Clipboard"; Filename: "{app}\Center\H.Center.exe"; Parameters: "clipboard"; IconFilename: "{app}\Center\icons\clipboard.ico"
 Name: "{userprograms}\H Suite\H.Gallery"; Filename: "{app}\Center\H.Center.exe"; Parameters: "gallery"; IconFilename: "{app}\Center\icons\gallery.ico"

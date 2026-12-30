@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><ApplicationIcon>../Center/icons/calendar.ico</ApplicationIcon></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../H.UI/H.UI.csproj"/><Resource Include="../Center/icons/calendar.ico" Link="calendar.ico"/></ItemGroup>
+</Project>

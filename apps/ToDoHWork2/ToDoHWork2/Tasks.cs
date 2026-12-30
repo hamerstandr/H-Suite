@@ -9,6 +9,8 @@ namespace ToDoHWork2
     {
         [XmlAttribute]
         public string Title { get; set; } = string.Empty;
+        [XmlAttribute]
+        public bool IsCalendarInbox { get; set; }
 
         [XmlArray("Items")]
         public List<Task> Items { get; set; } = new();

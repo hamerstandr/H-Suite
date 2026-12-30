@@ -30,6 +30,18 @@ namespace ToDoHWork2
             }
         }
 
+        internal void SaveChecked()
+        {
+            var temporary = _pathFileData + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                var serializer = new System.Xml.Serialization.XmlSerializer(Data.GetType());
+                using(var output = new FileStream(temporary, FileMode.CreateNew)) { serializer.Serialize(output, Data); output.Flush(true); }
+                File.Move(temporary, _pathFileData, true);
+            }
+            finally { if(File.Exists(temporary)) File.Delete(temporary); }
+        }
+
         internal void Save(string path = "")
         {
             if (string.IsNullOrEmpty(path))

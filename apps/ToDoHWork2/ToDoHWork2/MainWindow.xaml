@@ -10,9 +10,9 @@
      </Border>
      <StackPanel><TextBlock Text="کارهای من" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="فهرست‌ها و برنامه‌ریزی" Foreground="{StaticResource TaskMuted}" FontSize="11"/></StackPanel>
     </DockPanel>
-    <Button Grid.Column="1" Click="Add_Click" Background="#62DECE" Foreground="#092C3C" AutomationProperties.Name="فهرست جدید" ToolTip="فهرست جدید">
+    <WrapPanel Grid.Column="1" VerticalAlignment="Center"><Button Click="CalendarImport_Click" Content="ورود تقویم" ToolTip="ورود رویداد تقویم" Margin="0,0,5,0"/><Button Click="Add_Click" Background="#62DECE" Foreground="#092C3C" AutomationProperties.Name="فهرست جدید" ToolTip="فهرست جدید">
      <StackPanel Orientation="Horizontal"><Path Data="M4 10 H16 M10 4 V16" Stroke="#092C3C" StrokeThickness="2" Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0"/><TextBlock Text="فهرست جدید"/></StackPanel>
-    </Button>
+    </Button></WrapPanel>
    </Grid>
   </Border>
   <Border Grid.Row="1" Style="{StaticResource Card}" Padding="8">

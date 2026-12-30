@@ -21,7 +21,7 @@ public static class Program
         return string.Join(Environment.NewLine,value.Split(new[]{"\r\n","\n"},StringSplitOptions.RemoveEmptyEntries).Select(line=>{
             var parts=line.Split('·',2,StringSplitOptions.TrimEntries);if(parts.Length!=2)return line;
             var app=parts[0] switch{
-                "center"=>"مرکز برنامه‌ها","music-player"=>"پخش موسیقی","download-manager"=>"مدیر دانلود","traffic"=>"شبکه و کنترل","todo"=>"مدیریت کارها",
+                "center"=>"مرکز برنامه‌ها","music-player"=>"پخش موسیقی","download-manager"=>"مدیر دانلود","traffic"=>"شبکه و کنترل","todo"=>"مدیریت کارها","calendar"=>"تقویم",
                 "drop"=>"تبادل فایل","remote"=>"کنترل از راه دور","gallery"=>"گالری تصاویر","clipboard"=>"اشتراک متن","focus"=>"تمرکز","notes"=>"یادداشت","storage"=>"فضای دیسک",_=>parts[0]
             };
             var status=parts[1].Replace("online","آنلاین").Replace("downloads","دانلود").Replace("notebooks","یادداشت");
@@ -233,6 +233,7 @@ public static class Program
             Add("پخش موسیقی • Music Player H",()=>Launch(@"Player\MusicPlayerH.exe"),"player");
             Add("مدیر دانلود • DownloadManagerH",()=>Launch(@"Downloads\DownloadManagerH.exe"),"downloads");
             Add("مدیریت کارها • ToDoHWork2",()=>Launch(@"Tasks\ToDoHWork2.exe"),"tasks");
+            Add("تقویم شمسی • H.Calendar",()=>Launch(@"Calendar\H.Calendar.exe"),"calendar");
             Add("تمرکز • H.Focus",()=>Launch(@"Center\H.Center.exe","focus"),"focus");
             Add("یادداشت • H.Notes",()=>Launch(@"Center\H.Center.exe","notes"),"notes");
             Add("تحلیل فضای دیسک • H.Storage",()=>Launch(@"Center\H.Center.exe","storage"),"storage");

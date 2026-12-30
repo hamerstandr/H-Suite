@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 OUT=Path(__file__).parent / "Center" / "icons"
 OUT.mkdir(exist_ok=True)
-COLORS={"center":"#177C83","traffic":"#157A78","player":"#6E63BA","downloads":"#3576BE","tasks":"#267B67","focus":"#BA644A","notes":"#A17935","storage":"#496E9F","drop":"#335FA6","clipboard":"#586DA4","gallery":"#8A629D","remote":"#237F85","phone":"#177C83","server":"#386D95","link":"#247D83","help":"#5276A0","update":"#267B67","theme":"#8F64B1","play":"#3D7C85","pause":"#6774A2","save":"#267B67","stop":"#9A5362"}
+COLORS={"center":"#177C83","traffic":"#157A78","player":"#6E63BA","downloads":"#3576BE","tasks":"#267B67","calendar":"#176F87","focus":"#BA644A","notes":"#A17935","storage":"#496E9F","drop":"#335FA6","clipboard":"#586DA4","gallery":"#8A629D","remote":"#237F85","phone":"#177C83","server":"#386D95","link":"#247D83","help":"#5276A0","update":"#267B67","theme":"#8F64B1","play":"#3D7C85","pause":"#6774A2","save":"#267B67","stop":"#9A5362"}
 S=4
 ink="#FFFFFF"
 def generate(name):
@@ -30,6 +30,10 @@ def generate(name):
     elif name=="tasks":
         box(31,27,97,101,7);line([(43,54),(50,61),(61,48)],5);line([(69,56),(84,56)],4)
         line([(43,79),(50,86),(61,73)],5);line([(69,81),(84,81)],4)
+    elif name=="calendar":
+        box(27,33,101,101,8);line([(27,51),(101,51)],5);line([(46,23),(46,42)],5);line([(82,23),(82,42)],5)
+        for x in (43,64,85):
+            for y in (66,85): ellipse(x-3,y-3,x+3,y+3,True,1)
     elif name=="focus":
         ellipse(31,38,97,104);line([(64,26),(64,36)]);line([(52,25),(76,25)]);line([(64,54),(64,73),(75,81)])
     elif name=="notes":

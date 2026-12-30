@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><ProjectReference Include="../Calendar/H.Calendar.csproj"/><ProjectReference Include="../../apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj"/></ItemGroup></Project>

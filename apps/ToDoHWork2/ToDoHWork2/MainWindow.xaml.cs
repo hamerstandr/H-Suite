@@ -72,6 +72,35 @@ namespace ToDoHWork2
             if(tabItem.Content is Page page) _book.Works.Remove(page.Tasks);
             RefreshTaskbar();
         }
+        private void CalendarImport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_database == null) return;
+            var picker = new Microsoft.Win32.OpenFileDialog{Filter="بسته رویداد H Suite (*.hcalendar.json)|*.hcalendar.json",CheckFileExists=true};
+            if (picker.ShowDialog(this)!=true) return;
+            H.Core.CalendarTaskTransfer transfer;
+            try { transfer=H.Core.CalendarTaskTransfer.Read(picker.FileName); }
+            catch(Exception) { MessageBox.Show(this,"فایل رویداد معتبر نیست.","تقویم");return; }
+            if(CalendarImport.AlreadyImported(_book,transfer.EventId)){MessageBox.Show(this,"این رویداد قبلاً وارد شده است.","تقویم");return;}
+            var pc=new System.Globalization.PersianCalendar();
+            var date=$"{pc.GetYear(transfer.Date)}/{pc.GetMonth(transfer.Date):00}/{pc.GetDayOfMonth(transfer.Date):00}";
+            if(MessageBox.Show(this,transfer.Title+"\n"+date+"\nبه فهرست رویدادهای تقویم اضافه شود؟","ورود رویداد تقویم",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            var inbox=CalendarImport.Add(_book,transfer);
+            if(inbox==null)return;
+            try { Database.SaveChecked(); }
+            catch(Exception)
+            {
+                inbox.Items.RemoveAll(x=>x.CalendarEventId==transfer.EventId.ToString("D"));
+                if(inbox.Items.Count==0)_book.Works.Remove(inbox);
+                MessageBox.Show(this,"رویداد ذخیره نشد.","تقویم");return;
+            }
+            TabItem? existing=null;
+            foreach(var obj in WorkList.Items)
+                if(obj is TabItem tab && tab.Content is Page page && ReferenceEquals(page.Tasks,inbox)){existing=tab;break;}
+            if(existing!=null)WorkList.Items.Remove(existing);
+            AddWorkBook(new Page{Tasks=inbox});
+            MessageBox.Show(this,"رویداد تقویم با موفقیت وارد شد.","تقویم");
+        }
+
         private void Add_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new InputDialog("نام فهرست جدید را وارد کنید:") { Owner=this };

@@ -16,7 +16,7 @@ public static class Bus
     public static bool Violet => Registry.GetValue(Key, "Violet", 0) is 1;
     public static void SetViolet(bool value) => Registry.SetValue(Key, "Violet", value ? 1 : 0);
     public static bool Valid(bool music, byte code) => music ? code is >=1 and <=4 : code is 5 or 6;
-    internal static readonly string[] Ids={"center","traffic","music-player","download-manager","todo","focus","notes","storage","drop","clipboard","gallery","remote"};
+    internal static readonly string[] Ids={"center","traffic","music-player","download-manager","todo","focus","notes","storage","drop","clipboard","gallery","remote","calendar"};
     static NamedPipeClientStream Open()=>new(".",Name,PipeDirection.InOut,
         PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Identification);
 

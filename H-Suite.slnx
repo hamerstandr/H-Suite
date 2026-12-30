@@ -7,4 +7,6 @@
   <Project Path="apps/music-player-H/MusicPlayerH/MusicPlayerH.csproj" />
   <Project Path="apps/DownloadManagerH/DownloadManagerH/DownloadManager/DownloadManager.csproj" />
   <Project Path="apps/ToDoHWork2/ToDoHWork2/ToDoHWork2.csproj" />
+  <Project Path="HSuite/Calendar/H.Calendar.csproj" />
+  <Project Path="HSuite/CalendarTests/CalendarTests.csproj" />
 </Solution>
