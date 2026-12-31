@@ -27,3 +27,5 @@ Native and browser interfaces share the H Suite dark teal/indigo palette, restra
 
 ### Widget appearance (1.0.30)
 Tap the current clock style to open a dedicated appearance screen with live preview, 16 faces, Persian/Arabic/English numeral selection, independent 12/24-hour formats, prayer display style and four background opacity levels. Saving changes only the selected widget.
+
+Galaxy A53 / One UI device QA: explicit numeral choices render in the picker, while the live launcher clock can still render device-locale numerals (English in particular). 1.0.31 pins language hints and distinct stable clock identities; the device limitation remains observed. The native live clock and other settings remain functional.
