@@ -69,7 +69,21 @@ var loop=Task.Run(async()=>{while(listener.IsListening){HttpListenerContext ctx;
   }
  }catch{}finally{if(counted!=null)activeRanges.AddOrUpdate(counted,0,(_,n)=>n-1);ctx.Response.Close();}
  });}});
-DownloadManagerH.App.appName="HSuite-EngineQA-"+Guid.NewGuid().ToString("N");Settings.DefaultDownloadPath=Path.Combine(Settings.DataDirectory,"downloads");using var manager=new DownloadManagerH.Models.DownloadManager(LoggerFactory.CreateMemoryLogger());
+DownloadManagerH.App.appName="HSuite-EngineQA-"+Guid.NewGuid().ToString("N");Settings.DefaultDownloadPath=Path.Combine(Settings.DataDirectory,"downloads");
+Settings.ParallelParts=0;Settings.CountConctionDownloads=0;Settings.MaxConcurrentDownloadsLimit=-1;
+if(Settings.ParallelParts!=4||Settings.CountConctionDownloads!=3||Settings.MaxConcurrentDownloadsLimit!=5)
+    throw new Exception("Invalid concurrency preferences did not recover to safe defaults");
+Settings.CountConctionDownloads=10;Settings.MaxConcurrentDownloadsLimit=2;
+Settings.Save();Settings.CountConctionDownloads=3;Settings.MaxConcurrentDownloadsLimit=5;Settings.Load();
+if(Settings.CountConctionDownloads!=10||Settings.MaxConcurrentDownloadsLimit!=2)throw new Exception("Concurrency preferences were not preserved");
+var settingsPath=Path.Combine(Settings.DataDirectory,"settings.json");
+var savedSettings=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settingsPath))!.AsObject();
+savedSettings["MaxConcurrentDownloads"]=9;File.WriteAllText(settingsPath,savedSettings.ToJsonString());Settings.Load();
+if(Settings.MaxConcurrentDownloadsLimit!=2)throw new Exception("Legacy default overwrote modern concurrency preference");
+savedSettings.Remove("MaxConcurrentDownloadsLimit");savedSettings["MaxConcurrentDownloads"]=2;
+File.WriteAllText(settingsPath,savedSettings.ToJsonString());Settings.Load();
+if(Settings.MaxConcurrentDownloadsLimit!=2)throw new Exception("Legacy concurrency preference not recovered");
+using var manager=new DownloadManagerH.Models.DownloadManager(LoggerFactory.CreateMemoryLogger());
 try{
  foreach(var mode in new[]{"ranges","no-ranges"}){
   var item=new DownloadItem{Url="http://127.0.0.1:24681/"+mode,FileName=mode+".bin",SavePath=Settings.DefaultDownloadPath,ParallelParts=4};manager.AddDownload(item);
@@ -244,6 +258,21 @@ try{
  if(!await manager.StartDownloadAsync(damaged)||!Exact(damaged))
     throw new Exception("Invalid persisted part layout not rebuilt");
  Console.WriteLine("PASS direct redirect, no-validator single fallback, contradictory ETag invalidation/retry and invalid persisted part map recovery");
+
+ // The two simultaneous transfer slots are independent of the ten connections/transfer setting.
+ var queuedFirst=Fixture("stall-ranges","queued-first.bin");
+ var queuedSecond=Fixture("stall-ranges","queued-second.bin");
+ var waitingItem=Fixture("stall-ranges","queued-third.bin");
+ var activeFirst=manager.StartDownloadAsync(queuedFirst);var activeSecond=manager.StartDownloadAsync(queuedSecond);var waitingTask=manager.StartDownloadAsync(waitingItem);
+ for(int i=0;i<500&&(queuedFirst.DownloadedBytes==0||queuedSecond.DownloadedBytes==0);i++)await Task.Delay(10);
+ if(queuedFirst.DownloadedBytes<=0||queuedSecond.DownloadedBytes<=0||waitingItem.Status==DownloadStatus.Downloading||waitingItem.DownloadedBytes!=0)
+    throw new Exception("MaxConcurrentDownloadsLimit ignored");
+ manager.PauseDownload(waitingItem);
+ if(await waitingTask.WaitAsync(TimeSpan.FromSeconds(3)))throw new Exception("Queued pause incorrectly reported completion");
+ manager.PauseDownload(queuedFirst);manager.PauseDownload(queuedSecond);
+ if((await Task.WhenAll(activeFirst,activeSecond).WaitAsync(TimeSpan.FromSeconds(5))).Any(x=>x))
+    throw new Exception("Paused slot incorrectly completed");
+ Console.WriteLine("PASS independent max simultaneous downloads=2 vs connections per transfer=10; third transfer remained queued and canceled before I/O");
 
  // Pause while the server is deliberately silent AFTER a partial ranged body.
  var stalled=Fixture("stall-ranges","stalled-pause.bin");

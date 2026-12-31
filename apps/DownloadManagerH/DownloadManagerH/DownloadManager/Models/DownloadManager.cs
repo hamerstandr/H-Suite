@@ -17,7 +17,7 @@ namespace DownloadManagerH.Models
     {
         public List<DownloadItem> Downloads { get; set; } = [];
         private const string SaveFile = "downloads.json";
-        private readonly AggregateSpeedLimiter speedLimiter = new(); private readonly SemaphoreSlim downloadSemaphore = new(Settings.CountConctionDownloads);
+        private readonly AggregateSpeedLimiter speedLimiter = new(); private readonly SemaphoreSlim downloadSemaphore = new(Settings.MaxConcurrentDownloadsLimit);
         private readonly System.Timers.Timer scheduleTimer;
         private readonly System.Collections.Concurrent.ConcurrentDictionary<DownloadItem, CancellationTokenSource> running = new();
         private const long UnknownLengthLimit = 1024L * 1024 * 1024;
@@ -39,7 +39,7 @@ namespace DownloadManagerH.Models
                 _logger.LogInfo("شروع مقداردهی اولیه مدیر دانلود");
                 
                 // مقداردهی اولیه مدیریت منابع
-                _connectionPool = new ConnectionPoolManager(_logger);
+                _connectionPool = new ConnectionPoolManager(_logger) { MaxConnectionsPerHost = Settings.CountConctionDownloads };
                 _resourceManager = new ResourceManager(_logger);
                 _memoryMonitor = new MemoryMonitor(_logger);
                 
@@ -535,7 +535,17 @@ namespace DownloadManagerH.Models
                         DownloadUpdated?.Invoke(this, item);
                     }
                 }
-                var tasks = item.Parts.Where(p => p.Status != PartStatus.Completed).Select(part => DownloadPartAsync(item, part, tempFile, Record, currentDownloadErrors, stop));
+                // Limit every transfer, including special-policy clients that bypass the shared HTTP pool.
+                // Ordinary HTTP also shares a per-host pool across simultaneous downloads.
+                int connectionLimit = Settings.CountConctionDownloads;
+                using var partSlots = new SemaphoreSlim(connectionLimit, connectionLimit);
+                async Task TransferPart(DownloadPart part)
+                {
+                    await partSlots.WaitAsync(stop);
+                    try { await DownloadPartAsync(item, part, tempFile, Record, currentDownloadErrors, stop); }
+                    finally { partSlots.Release(); }
+                }
+                var tasks = item.Parts.Where(p => p.Status != PartStatus.Completed).Select(TransferPart);
                 await Task.WhenAll(tasks);
                 
                 // بررسی وضعیت توقف یا暂停 - اگر دانلود متوقف شده، از تکمیل شدن جلوگیری کن
