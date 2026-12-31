@@ -1,5 +1,14 @@
 # H Suite · TrafficWatch
 
+## Current integrated UI screenshots
+
+| Network monitor | Traffic history |
+| --- | --- |
+| ![Internet status test fixture](../../docs/screenshots/traffic-monitor.png) | ![Sample traffic graph](../../docs/screenshots/traffic-chart.png) |
+
+[Four connection states and current gallery](../../docs/screenshots/README.md#trafficwatch). Synthetic QA values, not a measurement of a live network.
+
+
 ## Integrated H Suite main
 
 The unified Windows UI now displays disconnected, local network only, Iranian intranet only, and Internet in its dashboard and floating monitor. HTTPS reachability probes are an approximation, not a guarantee of every destination. Periodic checks do not create extra toast notifications. See [current product status](../../docs/PRODUCT-STATUS.fa.md) and [Persian usage](README.fa.md).

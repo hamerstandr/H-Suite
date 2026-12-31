@@ -38,15 +38,15 @@ dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --s
 3. در تنظیمات مدیر دانلود، ثبت/قطع مرورگر را با شناسهٔ دقیق افزونه انجام دهید. گزینهٔ «اتصال استاندارد» و مجوز Native Messaging را در همان افزونه تأیید کنید.
 4. یک فایل کوچک با لینک مستقیم عمومی را در پنجرهٔ دانلود بررسی کنید. تاریخچه و فایل‌های کامل مرورگر حذف نمی‌شوند.
 
-## تصاویر رابط یکپارچه
+## تصاویر واقعی نسخهٔ جاری
 
-رندرهای آزمونی تاریخی از کنترل‌های WPF در [کامیت 4e8706fc](https://github.com/hamerstandr/H-Suite/commit/4e8706fc4a4173dac96b1ba68827c1c5a626b4d8)؛ نمونهٔ دادهٔ آزمایشی، نه ادعای عکس نسخهٔ جدید یا نصب فیزیکی.
+رندرهای آزمونی رابط 2.1.0 در تم روشن و تیره، تهیه‌شده با دادهٔ ساختگی. [گالری کامل و منبع آزمون](../../docs/screenshots/README.md#مدیر-دانلود).
 
 | تم تیره | تم روشن |
 | --- | --- |
-| ![مدیر دانلود تیره](https://raw.githubusercontent.com/hamerstandr/H-Suite/42b7bc0ce5b3c37e6703ba1ebd8966858289d3f7/docs/screenshots/download-main.png) | ![مدیر دانلود روشن](https://raw.githubusercontent.com/hamerstandr/H-Suite/42b7bc0ce5b3c37e6703ba1ebd8966858289d3f7/docs/screenshots/download-light.png) |
+| ![صف دانلود](../../docs/screenshots/download-main.png) | ![صف روشن](../../docs/screenshots/download-light.png) |
 
-![پنجره افزودن دانلود](https://raw.githubusercontent.com/hamerstandr/H-Suite/42b7bc0ce5b3c37e6703ba1ebd8966858289d3f7/docs/screenshots/download-add.png)
+[افزودن دانلود](../../docs/screenshots/download-add.png) · [تنظیمات مرورگر](../../docs/screenshots/download-browser.png) · [گروه‌ها](../../docs/screenshots/download-group.png)
 
 ## مستندات توسعه
 - [قابلیت‌های کاربردی](docs/PRACTICAL_FEATURES_20261229.fa.md)

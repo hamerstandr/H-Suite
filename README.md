@@ -74,25 +74,58 @@ Get-AuthenticodeSignature .\H-Suite-Setup.exe | Select-Object Status,StatusMessa
 
 ## تصاویر واقعی رابط برنامه‌ها
 
-رندرهای زیر از کنترل‌های واقعی WPF نسخهٔ یکپارچهٔ H Suite در [کامیت `4e8706fc`](https://github.com/hamerstandr/H-Suite/commit/4e8706fc4a4173dac96b1ba68827c1c5a626b4d8)، با دادهٔ آزمایشی در محیط ایزولهٔ ویندوز به دست آمده‌اند. [چهار کار موفق مرکز، پایش، موسیقی و دفتر کار در CI](https://github.com/hamerstandr/H-Suite/actions/runs/52500021182) و [آزمون تصویری موفق مدیر دانلود](https://github.com/hamerstandr/H-Suite/actions/runs/52500535142) قابل بررسی‌اند. این تصاویر دادهٔ کاربران واقعی ندارند و به‌معنی تأیید نصب یا ارتباط گوشی نیستند. در خروجی‌های آینه‌ای موسیقی و دفتر کار، فقط جهت افقی اصلاح شده است.
+تصاویر جدید مربوط به **۱۰ دی ۱۴۰۵ (۳۱ دسامبر ۲۰۲۶)** هستند. از کنترل‌های واقعی WPF و برنامه‌های ساخته‌شده در حالت آزمون ایزوله با دادهٔ ساختگی گرفته شده‌اند؛ هیچ عکس ساختگی از رابط، اطلاعات حساب، فایل شخصی یا تراکنش واقعی در آن‌ها نیست. نماهای فشرده و بزرگ، تم روشن و تیره و ابزارهای جدید را می‌توانید مقایسه کنید.
 
-### مرکز و راه‌اندازی
+[مشاهدهٔ گالری کامل ۲۹ تصویر با توضیحات و منبع آزمون](docs/screenshots/README.md) · [وضعیت نسخه‌ها](docs/PRODUCT-STATUS.fa.md)
 
-| نمای بزرگ | نمای فشرده |
+### H Studio و ابزارهای همراه
+
+| مرکز اصلی | راه‌اندازی و اتصال |
 | --- | --- |
-| ![مرکز برنامه‌ها با کارت‌های فارسی](docs/screenshots/center-wide.png) | ![مرکز برنامه‌ها در پنجرهٔ فشرده](docs/screenshots/center-compact.png) |
-| راه‌اندازی | کنترل همراه |
-| ![ویزارد راه‌اندازی H Suite](docs/screenshots/center-wizard.png) | ![صفحهٔ کنترل همراه آزمایشی](docs/screenshots/center-remote.png) |
+| ![مرکز یکپارچهٔ برنامه‌ها](docs/screenshots/center-wide.png) | ![ویزارد راه‌اندازی امن](docs/screenshots/center-wizard.png) |
+| [نمای فشرده و راست‌به‌چپ](docs/screenshots/center-compact.png) | [کنترل و اشتراک رسانه، دانلود و فایل](docs/screenshots/center-remote.png) |
 
-### برنامه‌های مجموعه
+### DownloadManagerH
 
-| TrafficWatch | Music Player H |
+| تم تیره و جدول قابل مرتب‌سازی | تم روشن با گروه و پیشرفت |
 | --- | --- |
-| ![نمای آزمایشی رابط پایش](docs/screenshots/traffic-monitor.png) | ![پخش‌کنندهٔ موسیقی با صف آزمایشی](docs/screenshots/music-wide.png) |
-| [داشبورد پایش](docs/screenshots/traffic-dashboard.png) | [نمای فشردهٔ پخش‌کننده](docs/screenshots/music-compact.png) |
-| **DownloadManagerH** | **ToDoHWork2** |
-| ![مدیر دانلود با دادهٔ آزمایشی و تم تیره](docs/screenshots/download-main.png) | ![دفتر کار با وظایف آزمایشی](docs/screenshots/todo-wide.png) |
-| [تم روشن مدیر دانلود](docs/screenshots/download-light.png) · [پنجره افزودن دانلود](docs/screenshots/download-add.png) | [نمای فشردهٔ دفتر کار](docs/screenshots/todo-compact.png) |
+| ![مدیر دانلود تم تیره](docs/screenshots/download-main.png) | ![مدیر دانلود تم روشن](docs/screenshots/download-light.png) |
+
+| افزودن دانلود و بررسی لینک | تنظیمات اتصال بومی مرورگر |
+| --- | --- |
+| ![افزودن فایل مجاز، هش و زمان‌بندی](docs/screenshots/download-add.png) | ![اتصال Chrome، Edge و Firefox](docs/screenshots/download-browser.png) |
+
+[دانلود گروهی](docs/screenshots/download-bulk.png) · [زمان‌بندی گروه](docs/screenshots/download-group.png) · [بررسی صحت SHA-256](docs/screenshots/download-integrity.png)
+
+### TrafficWatch
+
+| پایش زندهٔ نمونه | نمودار مصرف |
+| --- | --- |
+| ![پایش با وضعیت اینترنت](docs/screenshots/traffic-monitor.png) | ![نمودار نمونهٔ دریافت و ارسال](docs/screenshots/traffic-chart.png) |
+
+| قطع شبکه | فقط شبکهٔ محلی |
+| --- | --- |
+| ![وضعیت قطع شبکه](docs/screenshots/traffic-disconnected.png) | ![وضعیت شبکهٔ محلی](docs/screenshots/traffic-local.png) |
+| **فقط اینترانت** | **اینترنت** |
+| ![وضعیت فقط اینترانت](docs/screenshots/traffic-intranet.png) | ![وضعیت اینترنت](docs/screenshots/traffic-internet.png) |
+
+[مرکز کنترل برنامه‌ها](docs/screenshots/traffic-dashboard.png) · [تاریخچهٔ مصرف](docs/screenshots/traffic-history.png). وضعیت‌ها در این تصاویر سناریوهای آزمونی‌اند، نه گزارش شبکهٔ لحظه‌ای.
+
+### Music Player H و ToDoHWork2
+
+| پخش‌کنندهٔ موسیقی | دفتر کار و پیشرفت |
+| --- | --- |
+| ![پخش‌کننده با فهرست نمونه](docs/screenshots/music-wide.png) | ![دفتر کار با وظایف آزمایشی](docs/screenshots/todo-wide.png) |
+| [نمای کوچک پخش‌کننده](docs/screenshots/music-compact.png) · [استودیوی صدا](docs/screenshots/music-studio.png) | [نمای فشردهٔ دفتر کار](docs/screenshots/todo-compact.png) |
+
+### تقویم و تحلیل فضای دیسک
+
+| H.Calendar | H.Storage |
+| --- | --- |
+| ![تقویم سه‌تاریخه و اوقات شرعی](docs/screenshots/calendar-wide.png) | ![نمودار حلقه‌ای تحلیل فضای دیسک با فایل‌های نمونه](docs/screenshots/storage-wide.png) |
+| [تقویم فشرده](docs/screenshots/calendar-compact.png) · [برنامه روز و اوقات شرعی](docs/screenshots/calendar-prayer.png) | [نمای فشردهٔ تحلیل دیسک](docs/screenshots/storage-compact.png) |
+
+برای Android به [مستندات همراه](android-companion/README.fa.md) مراجعه کنید؛ این گالری تصاویر Windows است و تصویر یا آزمون فیزیکی گوشی ادعا نمی‌کند.
 
 ## شروع کار
 
