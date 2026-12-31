@@ -75,3 +75,5 @@ Startup is configured per Windows user. [Program.cs](TrafficWatch/Program.cs) ha
 
 ### Connection status
 The compact and expanded monitors show disconnected, local network only, Iranian intranet only, or Internet connected. A background HTTPS HEAD check uses IRNIC/Aparat and gstatic/Microsoft, four-second timeouts, 30-second polling and coalesced interface-change refresh. No cookies, credentials, redirects or response bodies are used. Probe reachability is an estimate, not a guarantee of access to every website. The existing capture-driver failure is preserved while a truly disconnected machine can start the monitor.
+
+The floating monitor keeps a genuinely transparent DPI-aware perimeter and readable glass cards. The live process table uses recycled rows and refreshes only while visible and active; unchanged data is not rebound. Select a row for the compact action strip or right-click for its taskbar-like menu; monitoring settings remain internal, and closing still requires the verified current local identity and explicit confirmation.

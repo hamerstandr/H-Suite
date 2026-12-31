@@ -28,6 +28,7 @@ namespace TrafficWatch
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)if(Find<T>(VisualTreeHelper.GetChild(root,i)) is T child)return child;
             return null;
         }
+        static int CountVisual<T>(DependencyObject root) where T:DependencyObject { int count=root is T?1:0;for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)count+=CountVisual<T>(VisualTreeHelper.GetChild(root,i));return count; }
         static void Value(FrameworkElement root,string name,string value)
         {
             if(root.FindName(name) is TextBlock text)text.Text=value;
@@ -59,7 +60,9 @@ namespace TrafficWatch
 
             }
             var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);bitmap.Render(drawing);
-            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using var stream=File.Create(file);png.Save(stream);
+            if(item is PopWindow){var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);int Alpha(int x,int y)=>pixels[(y*width+x)*4+3]; if(Alpha(0,0)!=0||Alpha(width-1,0)!=0||Alpha(0,height/2)!=0||Alpha(width-1,height/2)!=0||Alpha(width/2,height/2)<230)throw new InvalidOperationException("Floating perimeter is not transparent or surface not readable: "+Path.GetFileName(file));}
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using(var stream=File.Create(file))png.Save(stream);
+            if(item is PopWindow&&Path.GetFileName(file)=="floating.png"){int dw=width*3/2,dh=height*3/2;var scaled=new RenderTargetBitmap(dw,dh,144,144,PixelFormats.Pbgra32);scaled.Render(drawing);var px=new byte[dw*dh*4];scaled.CopyPixels(px,dw*4,0);if(px[3]!=0||px[(dw-1)*4+3]!=0||px[(dw*(dh/2))*4+3]!=0||px[((dh/2)*dw+dw/2)*4+3]<230)throw new InvalidOperationException("150% DPI alpha");var high=new PngBitmapEncoder();high.Frames.Add(BitmapFrame.Create(scaled));using var hs=File.Create(Path.Combine(Path.GetDirectoryName(file)!,"floating-dpi150.png"));high.Save(hs);}
         }
         static double Lum(Color c){double F(double s){s/=255;return s<=.04045?s/12.92:Math.Pow((s+.055)/1.055,2.4);}return .2126*F(c.R)+.7152*F(c.G)+.0722*F(c.B);}
         static double Contrast(string foreground,string background)
@@ -89,18 +92,18 @@ namespace TrafficWatch
                 var pop=new PopWindow(true);
                 Value(pop,"lblDownload","2.4 MB/s");Value(pop,"lblUpload","240 KB/s");Value(pop,"lblBytesReceived","1.32 GB");Value(pop,"lblBytesSent","82 MB");Value(pop,"lblInterfaceType","Ethernet");Value(pop,"labelIPAddress","192.0.2.10");Value(pop,"CaptureStatusText","نمونه آزمایشی");
                 if(pop.FindName("cmbInterface") is ComboBox adapter){adapter.Items.Add("شبکه آزمایشی");adapter.SelectedIndex=0;}
-                Snap(pop,"floating",292,322);
+                Snap(pop,"floating",292,352);
                 foreach(var level in new[]{ConnectivityLevel.Disconnected,ConnectivityLevel.LocalNetwork,ConnectivityLevel.Intranet,ConnectivityLevel.Internet})
                 {
                     pop.RenderConnection(level);
-                    Snap(pop,"connection-"+level,292,322);
+                    Snap(pop,"connection-"+level,292,352);
                     var compact=new PopWindow(true,false);
                     compact.RenderConnection(level);
                     Snap(compact,"compact-connection-"+level,292,94);
                     if(Contrast(ConnectivityMonitor.ColorKey(level),"TrafficControl")<4.5)throw new InvalidOperationException("Connection status contrast");
                 }
                 if(pop.FindName("M3") is Grid graph&&pop.FindName("R0") is RowDefinition row){graph.Visibility=Visibility.Visible;row.Height=GridLength.Auto;}
-                Chart(pop);Snap(pop,"floating-chart",292,440);
+                Chart(pop);Snap(pop,"floating-chart",292,475);
                 var dashboard=new DashboardView(true);Snap(dashboard,"dashboard",440,360);Snap(dashboard,"dashboard-wide",760,520);
                 var addon=new AddonInfo{Name="ابزار آزمایشی",Description="نمایش وضعیت نمونه"};
                 Snap(new DownloadManagerTab(addon,true),"download-addon",440,360);
@@ -113,6 +116,10 @@ namespace TrafficWatch
                     new TrafficUsageRow(new TrafficProcessIdentity(1234,123456,@"C:\QA\OrdinaryDemo.exe"),1234,"نمونهٔ مرورگر",8000000,42000000,24500,2400000,observed),
                     new TrafficUsageRow(null,4321,"پردازش تأییدنشده",2000000,12000000,0,0,observed),
                     new TrafficUsageRow(null,null,"نامشخص / بدون شناسه",150,900,0,0,observed)};
+                var thousands=Enumerable.Range(1,1024).Select(i=>new TrafficUsageRow(null,i+10000,"نمونه آزمایشی "+i,100,200,0,0,observed)).ToArray();
+                settings.SetUsageFixture(thousands);
+                Snap(settings,"settings-1024-virtualized",440,550);
+                var virtualGrid=(DataGrid)settings.FindName("UsageTable"); int realized=CountVisual<DataGridRow>(virtualGrid); if(virtualGrid.Items.Count!=1024||realized<1||realized>80)throw new InvalidOperationException("Virtualization realized "+realized+" of 1024");report.WriteLine("PASS virtualized 1024 rows, realized "+realized);
                 settings.SetUsageFixture(trafficRows);
                 var tabs=(TabControl)settings.FindName("SettingsTabs");
                 if(tabs.SelectedIndex!=0||((TabItem)tabs.Items[0]).Header.ToString()!="ترافیک زنده"||((TabItem)tabs.Items[tabs.Items.Count-1]).Header.ToString()!="H Suite")
@@ -123,6 +130,7 @@ namespace TrafficWatch
                 if(table.Items.Count!=3||normal.IsEnabled||force.IsEnabled||string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(force)))
                     throw new InvalidOperationException("Fixture data or safe controls");
                 Snap(settings,"settings",440,550);
+                if(!VirtualizingPanel.GetIsVirtualizing(table)||VirtualizingPanel.GetVirtualizationMode(table)!=VirtualizationMode.Recycling||!ScrollViewer.GetCanContentScroll(table))throw new InvalidOperationException("Virtualized traffic list");
                 if(table.Columns[0].ActualWidth<118||table.Columns[1].ActualWidth<66||table.Columns.Skip(2).Any(col=>col.ActualWidth<98))
                     throw new InvalidOperationException("Usage columns are too narrow");
                 search.Text="۱۲۳۴";
@@ -135,6 +143,7 @@ namespace TrafficWatch
                 search.Text="";
                 if(table.Items.Count!=3)throw new InvalidOperationException("Search reset");
                 table.SelectedIndex=0;
+                if(settings.FindName("UsageSelectionPanel") is not Border selectionPanel||selectionPanel.Visibility!=Visibility.Visible||settings.FindName("UsageSelectedName") is not TextBlock selectedName||!selectedName.Text.Contains("1234"))throw new InvalidOperationException("Selected process menu");
                 // Only render the synthetic confirmed-control appearance. This layout-only window cannot execute any action.
                 normal.IsEnabled=true;force.IsEnabled=true;Value(settings,"UsageSelectionState","برنامهٔ نمونه تأیید شد؛ ابتدا بستن عادی را امتحان کنید.");
                 Snap(settings,"settings-selected-compact",440,550);
@@ -142,6 +151,9 @@ namespace TrafficWatch
                 if(table.ItemContainerGenerator.ContainerFromIndex(0) is not DataGridRow selectedRow || Find<DataGridCell>(selectedRow) is not DataGridCell selectedCell || selectedCell.Background is not SolidColorBrush selectedBrush || selectedBrush.Color != ((SolidColorBrush)settings.FindResource("TrafficSelected")).Color)
                     throw new InvalidOperationException("Selected row background does not match readable theme");
                 normal.IsEnabled=false;force.IsEnabled=false;
+                var usageMenu=settings.CreateUsageMenu(trafficRows[0]);usageMenu.ApplyTemplate();Snap(usageMenu,"settings-right-click-menu",320,180);if(usageMenu.Items.Count!=4||((MenuItem)usageMenu.Items[2]).IsEnabled||((MenuItem)usageMenu.Items[3]).IsEnabled)throw new InvalidOperationException("Right click menu action guard");
+                ((Button)settings.FindName("ProcessSettingsButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));if(tabs.SelectedIndex!=1)throw new InvalidOperationException("Process menu settings navigation");
+                report.WriteLine("PASS transparent perimeter alpha, recycled grid, selected application menu and internal settings navigation");
                 report.WriteLine("PASS default live table, H Suite final, Persian PID search, selection and read-only fixture");
                 for(int i=1;i<tabs.Items.Count;i++){tabs.SelectedIndex=i;Snap(settings,"settings-tab-"+i,440,610);}
                 var detail=new DetailWindow(null!,true);if(detail.FindName("ContentGrid") is Grid rows)foreach(var cell in rows.Children.OfType<TextBlock>().Where(x=>Grid.GetRow(x)<4)){int r=Grid.GetRow(cell);cell.Text=Grid.GetColumn(cell) switch{1=>"برنامه آزمایشی "+(r+1),3=>"240 KB/s",4=>"2.4 MB/s",_=>""};}Snap(detail,"detail",340,360);

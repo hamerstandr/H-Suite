@@ -657,7 +657,7 @@ namespace TrafficWatch
         }
         #endregion
         private const double CompactHeight = 94;
-        private const double ExpandedHeight = 322;
+        private const double ExpandedHeight = 352;
         private const double GraphHeight = 123;
         private void ApplyMonitorLayout(bool compact, bool graph)
         {
@@ -728,26 +728,13 @@ namespace TrafficWatch
         #region theme
         private void UpdateTheme()
         {
-            // Call UpdateTheme before UpdateWindowPosition in case sizes change with the theme.
-            if (App.IsWindows8orhigher())
-            {
-                ThemeService.UpdateThemeResources(Resources);
-                if (ThemeService.IsWindowTransparencyEnabled)
-                {
-                    BlurWindowExtensions.EnableBlur(this);
-                }
-                else
-                {
-                    BlurWindowExtensions.DisableBlur(this);
-                }
-            }
-            else
-            {
-                BlurWindowExtensions.SetGlass(this);
-                SolidColorBrush Color =(SolidColorBrush) FindResource("WindowForeground");
-                Color.Color=Colors.White; GBlur.Visibility = Visibility.Visible;
-            }
-                
+            // The floating monitor is a per-pixel layered window. Whole-HWND blur
+            // paints its transparent perimeter and spoils the rounded silhouette.
+            // Paint only the local cards; keep text opaque and respect high contrast.
+            ThemeService.UpdateThemeResources(Resources);
+            if (App.IsWindows8orhigher()) BlurWindowExtensions.DisableBlur(this);
+            GBlur.Visibility = Visibility.Hidden;
+            Background = System.Windows.Media.Brushes.Transparent;
         }
         private void UpdateWindowSize()
         {

@@ -28,6 +28,7 @@ namespace TrafficWatch.Services
             Pair("TrafficInk","#FFF1FAFF","#FF142F45",SystemColors.WindowTextBrush);
             Pair("HeaderBackground","#FF243D52","#FFDBEAF5",SystemColors.WindowBrush);
             Pair("TrafficSurface","#FF20384E","#FFF8FCFF",SystemColors.WindowBrush);
+            Pair("TrafficFloatingSurface",transparency?"#F320384E":"#FF20384E",transparency?"#F8F8FCFF":"#FFF8FCFF",SystemColors.WindowBrush);
             Pair("TrafficRim","#FF5F8099","#FF8AA6BA",SystemColors.WindowTextBrush);
             Pair("TrafficMuted","#FFC3D7E8","#FF38546A",SystemColors.WindowTextBrush);
             Pair("TrafficAccent","#FF6CEBDD","#FF006D65",SystemColors.WindowTextBrush);
