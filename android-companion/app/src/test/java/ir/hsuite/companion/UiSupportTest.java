@@ -18,6 +18,10 @@ public class UiSupportTest {
    assertEquals("security",ConnectionFailure.classify(new IOException(new java.security.cert.CertificateException("secret"))));
    assertEquals("timeout",ConnectionFailure.classify(new SocketTimeoutException()));
    assertEquals("network",ConnectionFailure.classify(new ConnectException()));
+   assertEquals("network",ConnectionFailure.classify(new IOException(new java.net.SocketException("reset"))));
+   assertEquals("expired",ConnectionFailure.classify(new ConnectionFailure.Refused(401)));
+   assertEquals("timeout",ConnectionFailure.classify(new ConnectionFailure.Refused(408)));
+   assertEquals("timeout",ConnectionFailure.classify(new ConnectionFailure.Refused(504)));
    assertEquals("denied",ConnectionFailure.classify(new ConnectionFailure.Refused(403)));
    assertEquals("conflict",ConnectionFailure.classify(new ConnectionFailure.Refused(409)));
    assertEquals("other",ConnectionFailure.classify(new IOException("secret")));
