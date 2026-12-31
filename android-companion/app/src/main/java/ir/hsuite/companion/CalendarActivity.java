@@ -42,44 +42,77 @@ public final class CalendarActivity extends Activity {
  private void addButton(LinearLayout row,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,p);}
  private void fullButton(LinearLayout parent,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));parent.addView(b,p);}
  private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
+ private GradientDrawable circle(int fill,int border){GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(fill);d.setStroke(dp(1),border);return d;}
+ private void icon(Button b,int drawable,int color){Drawable d=getDrawable(drawable);if(d!=null){d=d.mutate();d.setTint(color);d.setBounds(0,0,dp(18),dp(18));b.setCompoundDrawablesRelative(d,null,null,null);b.setCompoundDrawablePadding(dp(6));}}
+ private void headerDate(){
+   LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);
+   LinearLayout hero=card();hero.setBackground(glass(0xff135c80,0xff075d58,0xff68b8c5,22));
+   LinearLayout line=row();hero.addView(line);
+   TextView number=label(LocalCalendar.fa(d.day),30,0xfff3ffff,true);number.setGravity(Gravity.CENTER);number.setBackground(circle(0xff277d89,0xff9bded9));number.setContentDescription("روز "+LocalCalendar.fa(d.day));
+   line.addView(number,new LinearLayout.LayoutParams(dp(68),dp(68)));
+   LinearLayout labels=vertical();LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,-2,1);nameParams.setMarginStart(dp(12));line.addView(labels,nameParams);
+   text(labels,CalendarPresentation.weekday(selected),13,0xffd1f6ec,true);
+   text(labels,LocalCalendar.MONTHS[d.month-1]+" "+LocalCalendar.fa(d.year),22,Color.WHITE,true);
+   text(labels,selected.equals(LocalCalendar.today())?"امروز":"تاریخ انتخاب‌شده",12,0xffd1f6ec,false);
+   CalendarDial dial=new CalendarDial(this,0xff124b61,0xfff3ffff,0xff94e5d8);line.addView(dial,new LinearLayout.LayoutParams(dp(60),dp(60)));
+   LinearLayout second=row();hero.addView(second);LinearLayout dates=vertical();LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(0,-2,1);dateParams.topMargin=dp(6);second.addView(dates,dateParams);
+   text(dates,"میلادی  "+CalendarPresentation.gregorian(selected),12,Color.WHITE,false);
+   text(dates,"قمری تخمینی  "+CalendarPresentation.hijri(selected),12,Color.WHITE,false);
+   LinearLayout clockGroup=vertical();second.addView(clockGroup,new LinearLayout.LayoutParams(dp(82),-2));
+   TextClock clock=new TextClock(this);clock.setFormat12Hour("HH:mm");clock.setFormat24Hour("HH:mm");clock.setTimeZone("Asia/Tehran");clock.setTextColor(Color.WHITE);clock.setTextSize(24);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clock.setGravity(Gravity.CENTER);clockGroup.addView(clock);
+   TextView zone=text(clockGroup,"ساعت تهران",10,0xffd1f6ec,false);zone.setGravity(Gravity.CENTER);
+   text(hero,"قمری محاسباتی است؛ رؤیت هلال ممکن است متفاوت باشد.",10,0xffd1f6ec,false);
+ }
  private void render(){
    FrameLayout root=new FrameLayout(this);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,light?0xffdae8ef:0xff263c53,bg}));
    ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
    content=vertical();content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);content.setPadding(dp(12),dp(12),dp(12),dp(20));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-   LinearLayout hero=card();LinearLayout bar=row();hero.addView(bar);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hsuite_icon);bar.addView(logo,new LinearLayout.LayoutParams(dp(44),dp(44)));
-   LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);text(heading,"تقویم و اوقات شرعی",21,ink,true);text(heading,"مستقل از رایانه • آفلاین",12,accent,true);
-   Button back=button("بازگشت",false,this::finish);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
+   LinearLayout hero=card();LinearLayout bar=row();hero.addView(bar);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_calendar_date);logo.setColorFilter(accent);bar.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
+   LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);text(heading,"تقویم و اوقات شرعی",18,ink,true);text(heading,"آفلاین • ساعت تهران",11,accent,true);
+   Button back=button("بازگشت",false,this::finish);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
    LinearLayout tabs=row();hero.addView(tabs);addButton(tabs,"تقویم",!prayers,()->{prayers=false;render();});addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;render();});
-   if(prayers)buildPrayers();else buildCalendar();
+   if(prayers)buildPrayers();else {headerDate();buildCalendar();}
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
    setContentView(root);root.requestApplyInsets();
  }
  private void move(int direction){LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);int y=d.year,m=d.month+direction;if(m<1){m=12;y--;}if(m>12){m=1;y++;}if(y<1300||y>1500)return;selected=LocalCalendar.toGregorian(y,m,1);render();}
  private void buildCalendar(){
-   LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);LinearLayout month=card();TextView dateHero=text(month,d.label(),24,accent,true);dateHero.setGravity(Gravity.CENTER);LinearLayout nav=row();month.addView(nav);
-   addButton(nav,"ماه قبل",false,()->move(-1));TextView name=label(LocalCalendar.MONTHS[d.month-1]+" "+LocalCalendar.fa(d.year),18,ink,true);name.setGravity(Gravity.CENTER);nav.addView(name,new LinearLayout.LayoutParams(0,-2,1.3f));addButton(nav,"ماه بعد",false,()->move(1));
-   fullButton(month,"امروز "+LocalCalendar.fromGregorian(LocalCalendar.today()).label(),false,()->{selected=LocalCalendar.today();render();});
+   LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);LinearLayout month=card();LinearLayout nav=row();month.addView(nav);
+   Button previous=button("قبل",false,()->move(-1));icon(previous,R.drawable.ic_calendar_back,ink);nav.addView(previous,new LinearLayout.LayoutParams(0,-2,1));TextView name=label(LocalCalendar.MONTHS[d.month-1]+" "+LocalCalendar.fa(d.year),18,ink,true);name.setGravity(Gravity.CENTER);nav.addView(name,new LinearLayout.LayoutParams(0,-2,1.3f));Button following=button("بعد",false,()->move(1));icon(following,R.drawable.ic_calendar_forward,ink);nav.addView(following,new LinearLayout.LayoutParams(0,-2,1));
+   Button todayButton=button("امروز",false,()->{selected=LocalCalendar.today();render();});icon(todayButton,R.drawable.ic_calendar_date,ink);month.addView(todayButton,new LinearLayout.LayoutParams(-1,-2));
    LinearLayout weekdays=row();month.addView(weekdays);for(String s:new String[]{"ش","ی","د","س","چ","پ","ج"}){TextView t=label(s,12,muted,true);t.setGravity(Gravity.CENTER);weekdays.addView(t,new LinearLayout.LayoutParams(0,dp(27),1));}
    LocalDate first=LocalCalendar.toGregorian(d.year,d.month,1);int lead=(first.getDayOfWeek().getValue()+1)%7,days=LocalCalendar.days(d.year,d.month);
    for(int r=0;r<(lead+days+6)/7;r++){
      LinearLayout week=row();month.addView(week);
      for(int col=0;col<7;col++){
-       int number=r*7+col-lead+1;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(47),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+       int number=r*7+col-lead+1;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(47),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));
        if(number<1||number>days){week.addView(new View(this),lp);continue;}
        LocalDate date=LocalCalendar.toGregorian(d.year,d.month,number);LocalCalendar.Date day=LocalCalendar.fromGregorian(date);
        List<OccasionTable.Item> items=occasions.forDate(day);boolean holiday=date.getDayOfWeek()==DayOfWeek.FRIDAY||items.stream().anyMatch(x->x.holiday);
        boolean today=date.equals(LocalCalendar.today()),active=date.equals(selected),hasEntry=false;
        try{hasEntry=!data.entries(date).isEmpty();}catch(IllegalStateException ignored){}
-       TextView cell=label(LocalCalendar.fa(number)+(hasEntry?"\n●":!items.isEmpty()?"\n◆":holiday?"\nـ":""),14,active?onAccent:holiday?(light?0xff8b2136:0xffffb9c7):ink,true);
-       cell.setGravity(Gravity.CENTER);cell.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,today||active?accent:stroke,10),null));
+       // A quiet calendar grid: filled selection, outlined today, and one compact event marker.
+       LinearLayout cell=vertical();cell.setGravity(Gravity.CENTER);
+       int holidayInk=light?0xff8b2136:0xffffb9c7;
+       TextView numeral=label(LocalCalendar.fa(number),15,active?onAccent:holiday?holidayInk:ink,true);
+       numeral.setGravity(Gravity.CENTER);numeral.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+       if(active||today)numeral.setBackground(circle(active?accent:raised,accent));
+       cell.addView(numeral,new LinearLayout.LayoutParams(dp(30),dp(30)));
+       boolean marker=hasEntry||!items.isEmpty();View dot=new View(this);
+       dot.setBackground(circle(hasEntry?accent:holiday?holidayInk:muted,Color.TRANSPARENT));
+       LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(dp(5),dp(5));dotParams.topMargin=dp(2);cell.addView(dot,dotParams);
+       dot.setVisibility(marker?View.VISIBLE:View.INVISIBLE);
        cell.setClickable(true);cell.setFocusable(true);
-       cell.setContentDescription(day.label()+(today?"، امروز":"")+(holiday?"، تعطیل":"")+(hasEntry?"، رویداد شخصی":"")+(items.isEmpty()?"":"، مناسبت"));
+       cell.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(surface,surface,Color.TRANSPARENT,10),null));
+       cell.setContentDescription(day.label()+(today?"، امروز":"")+(active?"، انتخاب‌شده":"")+(holiday?"، تعطیل":"")+(hasEntry?"، رویداد شخصی":"")+(items.isEmpty()?"":"، مناسبت"));
        cell.setOnClickListener(v->{selected=date;render();});week.addView(cell,lp);
      }
    }
-   text(month,"● یادداشت یا رویداد     ◆ مناسبت     ـ تعطیل",11,muted,false);
-   LinearLayout info=card();text(info,d.label(),19,ink,true);text(info,selected.toString()+" میلادی",12,muted,false);
-   for(OccasionTable.Item item:occasions.forDate(d))text(info,(item.holiday?"تعطیل • ":"مناسبت • ")+item.title,14,item.holiday?(light?0xff8b2136:0xffffb9c7):ink,false);
+   text(month,"● نقطه: رویداد یا مناسبت    قرمز: تعطیل    حلقه: امروز",11,muted,false);
+   LinearLayout info=card();text(info,"جزئیات روز",18,ink,true);text(info,CalendarPresentation.weekday(selected)+" • "+d.label(),15,accent,true);
+   List<OccasionTable.Item> todayItems=occasions.forDate(d);if(todayItems.isEmpty())text(info,"مناسبت ثبت‌شده‌ای ندارد.",13,muted,false);
+   for(OccasionTable.Item item:todayItems)text(info,(item.holiday?"تعطیل رسمی • ":"مناسبت • ")+item.title,14,item.holiday?(light?0xff8b2136:0xffffb9c7):ink,false);
+   showDayTimes();
    text(info,d.year==1405||d.year==1406?"مناسبت‌های منتخب تقویم رسمی ۱۴۰۵ و ۱۴۰۶ همراه برنامه؛ تغییرات بعدی نیازمند تطبیق رسمی است.":"بسته معتبر قمری این سال همراه برنامه نیست؛ فقط مناسبت‌های ثابت ملی.",11,muted,false);
    LinearLayout personal=card();text(personal,"برنامهٔ این روز",18,ink,true);
    try{
@@ -90,6 +123,25 @@ public final class CalendarActivity extends Activity {
    LinearLayout settings=card();text(settings,"ابزارک و همگام‌سازی",18,ink,true);
    text(settings,"داده فقط روی این گوشی است. اتصال رایانه‌ای یا ارسال خودکار وجود ندارد. مناسبت‌ها از فایل آفلاین برنامه خوانده می‌شوند.",12,muted,false);
    fullButton(settings,"افزودن ابزارک صفحه اصلی",false,this::pinWidget);
+ }
+ private void showDayTimes(){
+   LinearLayout times=card();text(times,"اوقات شرعی • "+data.city().name,17,ink,true);
+   text(times,LocalCalendar.fromGregorian(selected).label()+"  •  زمان‌های تقریبی",11,muted,false);
+   Map<PrayerTimes.Prayer,Instant> values=PrayerTimes.calculate(selected,data.city(),data.method());
+   Optional<PrayerTimes.Next> next=PrayerTimes.nextDisplay(Instant.now(),data.city(),data.method());
+   for(int r=0;r<2;r++){
+     LinearLayout line=row();times.addView(line);
+     for(int col=0;col<3;col++){
+       PrayerTimes.Prayer prayer=PrayerTimes.DISPLAY[r*3+col];Instant value=values.get(prayer);
+       boolean upcoming=next.map(n->n.prayer==prayer&&n.instant.equals(value)).orElse(false);
+       LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(7),dp(3),dp(7));
+       tile.setBackground(glass(raised,surface,upcoming?accent:stroke,14));
+       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));line.addView(tile,lp);
+       TextView name=text(tile,prayer.shortLabel()+(upcoming?" • بعدی":""),11,upcoming?accent:muted,true);name.setGravity(Gravity.CENTER);
+       TextView time=text(tile,PrayerTimes.time(value),17,upcoming?accent:ink,true);time.setGravity(Gravity.CENTER);
+     }
+   }
+   fullButton(times,"تنظیم اذان‌گو و یادآوری",false,()->{prayers=true;render();});
  }
  private void edit(CalendarPrefs.Entry item){
    LinearLayout fields=vertical();fields.setPadding(dp(18),dp(8),dp(18),dp(8));fields.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
