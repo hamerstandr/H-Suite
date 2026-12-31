@@ -21,8 +21,8 @@ namespace H.Center;
 public sealed class LinkWindow:Window
 {
     readonly TextBox url=new(){Padding=new Thickness(10),FlowDirection=FlowDirection.LeftToRight};
-    readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,14)};
-    readonly Image qr=new(){Height=240,Width=240,Stretch=System.Windows.Media.Stretch.Uniform};
+    readonly TextBlock status=new(){Text="آمادهٔ شروع، مجوزها را بررسی کنید.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,14)};
+    readonly Image qr=new(){Visibility=Visibility.Collapsed,Height=240,Width=240,Stretch=System.Windows.Media.Stretch.Uniform};
     readonly Button start=new(){Content="شروع نشست خصوصی",Padding=new Thickness(12)};
     readonly CancellationTokenSource life=new();
     static readonly AsyncLocal<CancellationToken> requestCancellation=new();
@@ -70,7 +70,7 @@ public sealed class LinkWindow:Window
     readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
     readonly TextBlock dropChoice=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
     readonly TextBlock transferLabel=new(){Text="آمادهٔ انتقال",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,4)};
-    readonly ProgressBar transferBar=new(){Height=14,Minimum=0,Maximum=100,Value=0};
+    readonly ProgressBar transferBar=new(){Height=14,Minimum=0,Maximum=100,Value=0,Background=CenterChrome.Surface,Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(51,183,167)),BorderBrush=CenterChrome.Rim};
     int transferGeneration;
     readonly Func<string>? summary;
     public LinkWindow(string name,Func<string>? snapshot=null):this(name,snapshot,false){}
@@ -362,7 +362,7 @@ public sealed class LinkWindow:Window
         using var stream=new MemoryStream(image.GetGraphic(8));
         var bitmap=new BitmapImage();
         bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();
-        qr.Source=bitmap;
+        qr.Source=bitmap;qr.Visibility=Visibility.Visible;
         start.Content="قطع ارتباط";nativeStart.Content="قطع ارتباط اندروید";url.IsReadOnly=true;
         status.Text=native?"در گوشی «یافتن رایانه‌های نزدیک» را بزنید و این رایانه را انتخاب کنید. برای گوشی جدید نشان دو دستگاه را تطبیق دهید. اتصال گوشی مورد اعتماد فقط با اعلان انجام می‌شود.":"QR را فقط با گوشی خودتان اسکن کنید. برای لغو دسترسی این پنجره را ببندید.";
         if(native)status.Text+=discovery!=null?"\nنشانی این رایانه در اسکن خودکار قابل شناسایی است.":"\nاسکن خودکار در این شبکه در دسترس نیست؛ از QR یا ورود دستی استفاده کنید.";
@@ -503,7 +503,7 @@ public sealed class LinkWindow:Window
         }
         transferBar.IsIndeterminate=false;
         var app=server;server=null;var audio=Interlocked.Exchange(ref sharedPlaylist,Array.Empty<SharedAudio>());var cert=Interlocked.Exchange(ref nativeCertificate,null);
-        try{await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;status.Text="";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
+        try{await StopDiscovery();manualDetails.Text="";manualDetails.Visibility=Visibility.Collapsed;qr.Source=null;qr.Visibility=Visibility.Collapsed;status.Text="آمادهٔ شروع دوباره.";url.IsReadOnly=false;start.Content="شروع نشست خصوصی";nativeStart.Content="جفت‌سازی امن اندروید";nativeCode.Text="";nativeCode.Visibility=Visibility.Collapsed;
         if(app!=null){
             using var limit=new CancellationTokenSource(1200);
             try{await app.StopAsync(limit.Token);}catch(OperationCanceledException){}
