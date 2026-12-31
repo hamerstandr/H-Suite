@@ -44,6 +44,7 @@ public static class Program
         var app=new Application();
         if(args.Length==1 && args[0]=="--test-typography"){app.ShutdownMode=ShutdownMode.OnExplicitShutdown;TypographySmoke.Run(app);return;}
         if(args.Length==1 && args[0]=="--test-wizard"){WizardSmoke.Run();return;}
+        if(args.Length==1 && args[0]=="--test-single-instance-window"){app.ShutdownMode=ShutdownMode.OnExplicitShutdown;SingleInstanceWindowSmoke.Run();return;}
         H.UI.Glass.Install(true);
         CenterChrome.Install(app);
         if(args.Length==2 && args[0]=="--test-center-layout") { app.ShutdownMode=ShutdownMode.OnExplicitShutdown; VisualSmoke.Run(BuildWindow(app,"home",false), args[1]); return; }
@@ -54,19 +55,15 @@ public static class Program
         var firstRun=args.Length==1 && args[0]=="wizard";
         bool background=args.Length==1 && args[0]=="--background";
         var mode=args.Length==0||firstRun||background?"home":args[0];
+        if(mode is not ("home" or "focus" or "notes" or "storage" or "drop" or "clipboard" or "gallery" or "remote"))return;
+        using var instance=H.Core.SingleInstance.TryEnter("center-"+mode,out var registration,signalExisting:!background);
+        if(instance==null){if(!background&&registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();return;}
         using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
-        using var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
-            mode=="home"?@"Local\HSuite.Studio."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value:null,out bool first);
-        if(mode=="home" && !first){if(!background)wake.Set();return;}
         var main=BuildWindow(app,mode,firstRun);
+        instance.Listen(()=>main.Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(main))));
         if(mode!="home"){app.Run(main);return;}
         using var tray=StudioTray.Attach(main);
         app.MainWindow=main;
-        var listener=System.Threading.ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>main.Dispatcher.InvokeAsync(()=>{
-            main.Show();main.WindowState=WindowState.Normal;main.Activate();
-
-        }),null,-1,false);
-        main.Closed+=(_,_)=>listener.Unregister(null);
         if(!background)main.Show();
         main.Dispatcher.BeginInvoke(new Action(()=>LinkWindow.StartRemembered(main)));
         app.Run();
@@ -212,7 +209,7 @@ public static class Program
             };
             Add("ساخت داشبورد HTTPS برای گوشی",()=>{
                 if(hub==null || !hub.Running){connection.Text="ابتدا سرور H Suite را روشن کنید";return;}
-                if(dashboard!=null){dashboard.Activate();return;}
+                if(dashboard!=null){H.UI.WindowActivation.Show(dashboard);return;}
                 var current=hub;
                 dashboard=new LinkWindow("dashboard",()=>PersianSummary(current.Summary())){Owner=win};
                 dashboard.Closed+=(_,_)=>dashboard=null;

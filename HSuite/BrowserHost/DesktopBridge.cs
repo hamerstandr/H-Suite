@@ -95,30 +95,47 @@ public sealed class DesktopBridge : IDisposable
 
     private static bool IsDesktopRunning()
     {
-        try { using var processes=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH")); return processes.Items.Length>0; }
-        catch {return true;}
+        if(!OperatingSystem.IsWindows())return false;
+        try
+        {
+            using var id=System.Security.Principal.WindowsIdentity.GetCurrent();
+            var sid=id.User;if(sid==null)return true;
+            // Same protocol key as Downloads' instance gate, with no other-user
+            // process enumeration, no payload and no activation signal.
+            string name=@"Local\HSuite.Instance.v1."+sid.Value+".downloads.lock";
+            using var gate=MutexAcl.OpenExisting(name,System.Security.AccessControl.MutexRights.ReadPermissions|System.Security.AccessControl.MutexRights.Synchronize|System.Security.AccessControl.MutexRights.Modify);
+            var security=gate.GetAccessControl();
+            if(!security.AreAccessRulesProtected||!Equals(security.GetOwner(typeof(System.Security.Principal.SecurityIdentifier)),sid))return true;
+            foreach(System.Security.AccessControl.AccessRule rule in security.GetAccessRules(true,true,typeof(System.Security.Principal.SecurityIdentifier)))
+                if(!Equals(rule.IdentityReference,sid)||rule.AccessControlType!=System.Security.AccessControl.AccessControlType.Allow||rule.IsInherited)return true;
+            bool acquired;
+            try{acquired=gate.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+            if(acquired)gate.ReleaseMutex();
+            return !acquired;
+        }
+        catch(WaitHandleCannotBeOpenedException){return false;}
+        catch(UnauthorizedAccessException){return true;}
     }
     public static void LaunchDesktop()
     {
         try
         {
-            using var gate=new Mutex(false,@"Local\HSuiteBrowserHostLaunch");
+            if(!OperatingSystem.IsWindows())return;
+            using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+            var sid=identity.User?.Value;if(sid==null)return;
+            using var gate=new Mutex(false,@"Local\HSuiteBrowserHostLaunch."+sid);
             bool entered=false;
             try {
                 try { entered=gate.WaitOne(TimeSpan.FromSeconds(2)); }
                 catch(AbandonedMutexException){entered=true;}
                 if(!entered)return;
-                using var running=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH"));
-                if(running.Items.Length>0)return;
+                // A process name alone is not an ownership check. The desktop's
+                // per-user/session gate handles the race and activates the existing UI.
+                // This path is reached only for an explicit authorized review.
                 var executable=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","DownloadManagerH.exe"));
                 if(!File.Exists(executable))return;
                 Process.Start(new ProcessStartInfo(executable){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(executable)!})?.Dispose();
             }finally{if(entered)gate.ReleaseMutex();}
         }catch{}
-    }
-    private sealed class ProcessCollection(Process[] items):IDisposable
-    {
-        public Process[] Items=>items;
-        public void Dispose(){foreach(var p in items)p.Dispose();}
     }
 }

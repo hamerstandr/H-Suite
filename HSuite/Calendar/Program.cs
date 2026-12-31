@@ -14,12 +14,14 @@ public static class Program
     [STAThread] public static void Main(string[] args)
     {
         if(args.Length>=2&&args[0]=="--test-layout"){CalendarLayoutFixture.Run(args[1],args.Contains("--ltr"));return;}
-        using var mutex=new System.Threading.Mutex(true, "Local\\HSuite.Calendar."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value,out var first);
-        if(!first)return;
+        using var instance=H.Core.SingleInstance.TryEnter("calendar",out var registration);
+        if(instance==null){if(registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();return;}
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","Calendar","events.json"));
-        app.Run(new CalendarWindow(store));
+        var window=new CalendarWindow(store);
+        instance.Listen(()=>window.Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(window))));
+        app.Run(window);
     }
 }
 public sealed class CalendarWindow : Window

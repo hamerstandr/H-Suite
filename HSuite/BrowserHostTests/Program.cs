@@ -53,7 +53,11 @@ using var off=new DesktopBridge(()=>(false,token),()=>launches++,new TestHandler
 Check(Serialize(await off.ForwardAsync("review",new[]{"https://example.com/a.zip"},CancellationToken.None)).Contains("error")&&launches==0,"disabled native host launched");
 using var stopped=new DesktopBridge(()=>(true,token),()=>launches++,new TestHandler{Offline=true},()=>false);
 Check(Serialize(await stopped.ForwardAsync("status",Array.Empty<string>(),CancellationToken.None)).Contains("\"status\":\"ready\"")&&launches==0,"stopped host should be ready without launch");
-Console.WriteLine("PASS native bridge status/review/cancel/failure, no duplicate retry, no secret or local paths returned; stopped desktop ready without auto launch");
+var starting=new TestHandler{Offline=true};int coldLaunches=0;
+using var cold=new DesktopBridge(()=>(true,token),()=>{coldLaunches++;starting.Offline=false;},starting,()=>false);
+var coldReview=Serialize(await cold.ForwardAsync("review",new[]{"https://example.com/a.zip"},CancellationToken.None));
+Check(coldLaunches==1&&starting.Posts==1&&coldReview.Contains("\"addedCount\":1"),"authorized cold browser review must launch and submit exactly once");
+Console.WriteLine("PASS native bridge status/review/cancel/failure and cold authorized launch; no duplicate retry, no secret or local paths returned; stopped desktop ready without auto launch");
 
 sealed class TestHandler:HttpMessageHandler
 {

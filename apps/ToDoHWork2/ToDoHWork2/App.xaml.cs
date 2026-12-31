@@ -9,6 +9,7 @@ namespace ToDoHWork2
 {
     public partial class App : Application
     {
+        private H.Core.SingleInstance? instance;
         protected override void OnStartup(StartupEventArgs e)
         {
             H.UI.Glass.Install(true);
@@ -18,9 +19,16 @@ namespace ToDoHWork2
                 TestLayout(e.Args[1]);
                 return;
             }
+            instance=H.Core.SingleInstance.TryEnter("tasks",out var registration);
+            if(instance==null){if(registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();Shutdown();return;}
             Services.Dashboard.DashboardAddonService.Instance.Initialize();
             MainWindow = new MainWindow();
+            instance.Listen(()=>Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(MainWindow))));
             MainWindow.Show();
+        }
+        protected override void OnExit(ExitEventArgs e)
+        {
+            instance?.Dispose();base.OnExit(e);
         }
         private void TestLayout(string path)
         {

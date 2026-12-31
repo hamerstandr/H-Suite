@@ -27,6 +27,13 @@ namespace TrafficWatch
             InitializeComponent();
             TrafficWatch.Services.TrafficPalette.Apply(Resources);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--test-toast") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--test-visual") >= 0) return;
+            // Acquire before any history, adapters or capture resources are opened.
+            var arguments=Environment.GetCommandLineArgs();
+            int restartIndex=Array.IndexOf(arguments,"--restart-after-exit");
+            restartAttempt=restartIndex>=0;
+            if(restartAttempt && (restartIndex+1>=arguments.Length || !TrafficRestartHandshake.PrepareChild(arguments[restartIndex+1])))return;
+            instance=H.Core.SingleInstance.TryEnter("traffic",out instanceRegistration,signalExisting:!restartAttempt,waitForExitMilliseconds:restartAttempt?30000:0);
+            if(instance==null)return;
             _History = new History();
             udMap = new UDMap();
             portProcessMap = PortProcessMap.GetInstance();
@@ -37,7 +44,9 @@ namespace TrafficWatch
                 AutoReset = true
             };
         }
-        private Mutex _mMutex;
+        private H.Core.SingleInstance? instance;
+        private H.Core.SingleInstance.Registration instanceRegistration;
+        private bool restartAttempt;
         private readonly PortProcessMap portProcessMap ;
         public bool screenLengthMaxOne = false;
         //public System.Windows.Forms.MenuItem menuExit, menuEdgeHide, menuShowTrayIcon, menuStartOnBoot, menuTransparency, menuAutoUpdate, menuCheckUpdate, menuAbout, History;
@@ -70,17 +79,14 @@ namespace TrafficWatch
                 Dispatcher.InvokeAsync(new Action(RunToastCheck));
                 return;
             }
-            //SystemThemeColors= App.Current.Resources.MergedDictionaries[0];
-            var assembly = Assembly.GetExecutingAssembly();
-            var mutexName = string.Format(CultureInfo.InvariantCulture, "Local\\{{{0}}}{{{1}}}", assembly.GetType().GUID, assembly.GetName().Name);
-
-            _mMutex = new Mutex(true, mutexName, out bool mutexCreated);
-            if (!mutexCreated)
-            {
-                _mMutex = null;
-                Current.Shutdown();
-                return;
-            }
+            if(instance==null){if(!restartAttempt&&instanceRegistration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();Current.Shutdown();return;}
+            instance.Listen(()=>Dispatcher.BeginInvoke(new Action(()=>{
+                if(exiting)return;
+                if(startupComplete && mainWindow!=null){
+                    mainWindow.TryToEdgeShow();
+                    H.UI.WindowActivation.Show(mainWindow);
+                }else H.UI.WindowActivation.Show(welcomeWindow);
+            }),System.Windows.Threading.DispatcherPriority.ContextIdle));
             if(TrafficWatch.Properties.Settings.Default.Startup)
                 Program.SetStartup();
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -248,23 +254,11 @@ namespace TrafficWatch
             else
                 return false;
         }
-        /// <summary>
-        /// Release the Mutex. It is not necessary to invoke this function when this program is closing.
-        /// It is used when restart. Thus the new process can own the Mutex before the old process release the Mutex.
-        /// </summary>
-        public void FreeMutex()
+        protected override void OnExit(ExitEventArgs e)
         {
-            if (_mMutex != null)
-            {
-                try
-                {
-                    _mMutex.Dispose();
-                }
-                catch (Exception)
-                {
-
-                }
-            }
+            // The capture worker may still be returning from native cleanup. Retain the
+            // mutex through the end of the owning UI thread; Windows releases it at exit.
+            base.OnExit(e);
         }
         public void NeedPortProcessMap(object sender, bool need)
         {
@@ -295,7 +289,7 @@ namespace TrafficWatch
             try { _Server?.Abort(); publisher?.Dispose(); }
             catch (Exception ex) { Trace.TraceError("TrafficWatch shutdown: {0}", ex.GetType().Name); }
             StopCaptureInBackground();
-            FreeMutex();
+            // Keep the instance until normal shutdown; restart cannot overlap active capture.
             Shutdown();
         }
         private void SystemEvents_DisplaySettingsChanged(object sender, EventArgs e)
