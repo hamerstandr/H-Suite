@@ -54,7 +54,7 @@ public class CalendarWidget extends AppWidgetProvider {
    style=style.fit(full,height,width);
    boolean compact=full&&style.compactPrayer(height);
    RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,occasionOnly,style.font));
-   v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
+   v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;case 4->R.drawable.calendar_widget_sky;case 5->R.drawable.calendar_widget_rose;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
    v.setTextColor(R.id.widget_settings,ink);v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
    if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?16:14));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
 
@@ -71,10 +71,10 @@ public class CalendarWidget extends AppWidgetProvider {
      Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);
      v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
      v.setTextColor(R.id.widget_prayer,accent);
-     v.setTextColor(R.id.widget_clock,ink);
+     v.setTextColor(R.id.widget_clock,style.vividClock()?accent:ink);
      String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
      v.setString(R.id.widget_clock,"setTimeZone",zone);
-     v.setCharSequence(R.id.widget_clock,"setFormat12Hour",style.clockFormat());v.setCharSequence(R.id.widget_clock,"setFormat24Hour",style.clockFormat());
+     String format=style.clockFormat(full,compact,height,width);v.setCharSequence(R.id.widget_clock,"setFormat12Hour",format);v.setCharSequence(R.id.widget_clock,"setFormat24Hour",format);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
      v.setViewVisibility(R.id.widget_clock,analog?android.view.View.GONE:android.view.View.VISIBLE);
      v.setViewVisibility(R.id.widget_analog_clock,analog?android.view.View.VISIBLE:android.view.View.GONE);
@@ -82,10 +82,10 @@ public class CalendarWidget extends AppWidgetProvider {
        int size=style.analogDp(full,compact,height);v.setString(R.id.widget_analog_clock,"setTimeZone",zone);
        v.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
      }
-     if(!full)v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(style.clock==1?22:30));
+     if(!full)v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(false,false,height,width));
      if(full){
        v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
-       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(style.clock==1?(compact?21:30):(compact?26:38)));
+       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(true,compact,height,width));
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?12:16));
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
