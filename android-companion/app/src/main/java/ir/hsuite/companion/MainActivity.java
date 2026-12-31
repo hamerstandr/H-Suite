@@ -75,7 +75,8 @@ public final class MainActivity extends Activity {
 
  @Override public void onCreate(Bundle b){
    super.onCreate(b);light=getPreferences(MODE_PRIVATE).getBoolean("light",false);
-   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   protectScreen();
+   if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
    getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
    PlaybackService.Request playing=PlaybackService.current();
    if(playing!=null&&!playing.session.isClosed()){
@@ -102,6 +103,7 @@ public final class MainActivity extends Activity {
  @Override protected void onResume(){
    super.onResume();visible=true;if(secureBrowser!=null){secureBrowser.resume();renderBrowserTab();}
    checkSessionExpiry();scheduleDownloads();
+   if(page==Page.BROWSER&&browserWebHost!=null)allowBrowserScreenshot();
  }
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);consumeShare(intent);}
  private void consumeShare(Intent intent){
@@ -133,7 +135,7 @@ public final class MainActivity extends Activity {
    if(session!=null)iconButton(c,"بررسی و ارسال","send",true,()->{shareOffered=false;offerPendingShare();});
    iconButton(c,"پاک کردن اشتراک","clear",false,()->{pendingShare=null;shareOffered=false;if(session==null)home();else showPage(page);});
  }
- @Override protected void onPause(){if(secureBrowser!=null)secureBrowser.pause();visible=false;connectionHandler.removeCallbacks(autoDownloads);super.onPause();}
+ @Override protected void onPause(){protectScreen();if(secureBrowser!=null)secureBrowser.pause();visible=false;connectionHandler.removeCallbacks(autoDownloads);super.onPause();}
  @Override protected void onStop(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}super.onStop();}
  private int panelWidth(int widthDp){return widthDp>720?dp(660):-1;}
  private void checkSessionExpiry(){
@@ -281,12 +283,25 @@ public final class MainActivity extends Activity {
    if(pairing){e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});}host.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
  private void state(String title,String message,boolean error,boolean running){statusTitle.setText(title);status.setText(message);statusMark.setText(error?"!":running?"◌":"●");statusMark.setTextColor(error?theme.error:accent);spinner.setVisibility(running?View.VISIBLE:View.GONE);}
  private void setBusy(boolean value){busy=value;for(View v:actions){boolean enabled=BrowserAccessPolicy.toolbarEnabled(page==Page.BROWSER,browserPcActions.contains(v),value);v.setEnabled(enabled);v.setAlpha(1f);}if(page==Page.BROWSER)renderBrowserTab();}
- private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark);}
+ // PC pairing, file/clipboard and other control surfaces stay protected. Both normal
+ // browser entry points use the same render boundary; never clear a flag on a stale PC view.
+ private void protectScreen(){getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+ private void allowBrowserScreenshot(){
+   if(ScreenshotPolicy.browserAllowed(page==Page.BROWSER,visible,browserWebHost!=null))getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+ }
+ private AlertDialog.Builder dialog(){
+   // Dialog windows are independent from the browser activity; protect private history,
+   // pending shares and PC confirmations without disabling capture of the normal page.
+   return new AlertDialog.Builder(this,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark){
+     @Override public AlertDialog create(){AlertDialog d=super.create();if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);return d;}
+   };
+ }
  private void home(){
    if(compatibility){buildHome();return;}
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
  }
  private void buildHome(){
+   protectScreen();
    disposeBrowser();clearDownloadPage();connectedInfo=null;page=Page.DASHBOARD;scanHost=null;shareOffered=false;
    epoch++;documents.reset();initialDownloads=null;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
    LinearLayout freeBrowser=card(body,surface);
@@ -482,6 +497,7 @@ public final class MainActivity extends Activity {
  }
  private void showPage(Page target){
    if(target==Page.BROWSER){showBrowser();return;}
+   protectScreen();
    disposeBrowser();clearDownloadPage();
    if(session==null||session.isClosed()||session.remainingAudioMillis()<=0){
      home();
@@ -785,7 +801,7 @@ public final class MainActivity extends Activity {
    }).setNegativeButton("بستن",null).show();
  }
  private void showBrowser(){
-   if(busy)return;disposeBrowser();clearDownloadPage();page=Page.BROWSER;palette();actions.clear();transferProgress=null;transferDetails=null;audioState=null;audioToggle=null;
+   if(busy)return;protectScreen();disposeBrowser();clearDownloadPage();page=Page.BROWSER;palette();actions.clear();transferProgress=null;transferDetails=null;audioState=null;audioToggle=null;
    FrameLayout root=new FrameLayout(this);root.setBackgroundColor(background);LinearLayout outer=vertical();outer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
    outer.setPadding(dp(8),dp(7),dp(8),dp(6));root.addView(outer,new FrameLayout.LayoutParams(-1,-1));panel=null;body=null;
    LinearLayout top=row();outer.addView(top,new LinearLayout.LayoutParams(-1,-2));
@@ -821,7 +837,7 @@ public final class MainActivity extends Activity {
    go.setOnClickListener(v->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.open();renderBrowserTab();}else state("مرورگر آماده نیست","از دکمه تلاش دوباره در صفحه آغاز استفاده کن.",true,false);});
    browserAddress.setOnEditorActionListener((v,a,event)->{if(a==android.view.inputmethod.EditorInfo.IME_ACTION_GO){go.performClick();return true;}return false;});
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return insets;});else root.setFitsSystemWindows(true);
-   setContentView(root);root.requestApplyInsets();newBrowserTab();renderBrowserStart();
+   setContentView(root);root.requestApplyInsets();newBrowserTab();renderBrowserStart();allowBrowserScreenshot();
  }
 
  private void manualDownload(){
