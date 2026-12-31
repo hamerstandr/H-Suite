@@ -101,6 +101,8 @@ public final class CalendarActivity extends Activity {
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
    setContentView(root);root.requestApplyInsets();
  }
+ // API 33+ is handled by the registered native OnBackInvokedCallback; API 26–32 still require this override.
+ @android.annotation.SuppressLint("GestureBackNavigation")
  @Override public void onBackPressed(){navigateBack();}
  private void navigateBack(){
    if(calendarSettings){calendarSettings=false;returnToCalendarSettings=false;render();return;}
