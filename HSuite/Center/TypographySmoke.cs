@@ -70,9 +70,9 @@ internal static class TypographySmoke
         foreach(var width in new[]{380d,900d})
         {
             H.UI.SuiteControls.ApplyPalette(app.Resources,dark);
-            var tabs=new TabControl{TabStripPlacement=dock};
+            var tabs=new TabControl{TabStripPlacement=dock,FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight};
             for(int i=0;i<4;i++)tabs.Items.Add(new TabItem{Header=new[]{"دانلود","تنظیمات","رسانه","ابزارها"}[i],Content=new TextBlock{Text="محتوای آزمون "+i}});
-            var window=new Window{Width=width,Height=420,Content=tabs,FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight,FontFamily=H.UI.Typography.Default,ShowInTaskbar=false};
+            var window=new Window{Width=width,Height=420,Content=tabs,FlowDirection=FlowDirection.LeftToRight,FontFamily=H.UI.Typography.Default,ShowInTaskbar=false,Opacity=0,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
             window.Show();window.UpdateLayout();
             try{
                 foreach(var index in new[]{0,3,1})
@@ -82,6 +82,12 @@ internal static class TypographySmoke
                     if(tabs.Template.FindName("TabRail",tabs) is not Border rail || DockPanel.GetDock(rail)!=dock ||
                        tabs.Template.FindName("PART_SelectedContentHost",tabs) is not ContentPresenter host || host.ActualHeight<90 || host.ActualWidth<120)
                         throw new InvalidOperationException("Tab rail placement or content bounds");
+                    var railPosition=rail.TranslatePoint(new Point(rail.ActualWidth/2,rail.ActualHeight/2),window);
+                    var contentPosition=host.TranslatePoint(new Point(host.ActualWidth/2,host.ActualHeight/2),window);
+                    if((dock==Dock.Left && (railPosition.X<contentPosition.X)==rtl) ||
+                       (dock==Dock.Right && (railPosition.X>contentPosition.X)==rtl) ||
+                       (dock==Dock.Top && railPosition.Y>=contentPosition.Y) ||
+                       (dock==Dock.Bottom && railPosition.Y<=contentPosition.Y))throw new InvalidOperationException("Flow-mirrored placement");
                     foreach(TabItem tab in tabs.Items)
                     {
                         if(tab.ActualHeight<32 || tab.ActualWidth<40)
@@ -100,10 +106,10 @@ internal static class TypographySmoke
             tab.ApplyTemplate();
             if(tab.Template.FindName("Rim",tab) is not Border rim ||
                tab.Template.FindName("SelectedMarker",tab) is not Border marker ||
-               tab.Template.FindName("FocusRing",tab) is not Border ||
+               tab.Template.FindName("FocusRing",tab) is not Border focus || focus.Margin.Left<2 || focus.BorderBrush is not SolidColorBrush focusBrush ||
                rim.Background is not SolidColorBrush bg || tab.Foreground is not SolidColorBrush fg ||
                marker.Visibility!=(tab.IsSelected?Visibility.Visible:Visibility.Collapsed) ||
-               Contrast(bg.Color,fg.Color)<4.5)
+               Contrast(bg.Color,fg.Color)<4.5 || Contrast(bg.Color,focusBrush.Color)<3.0)
                 throw new InvalidOperationException("Selected marker, palette contrast or focus treatment");
             if(tab.Template.FindName("HeaderPresenter",tab) is not ContentPresenter header || header.ActualWidth<10 || header.ActualHeight<10)
                 throw new InvalidOperationException("Clipped tab header");
