@@ -111,7 +111,10 @@ public sealed class DesktopBridge : IDisposable
     {
         try
         {
-            using var gate=new Mutex(false,@"Local\HSuiteBrowserHostLaunch");
+            if(!OperatingSystem.IsWindows())return;
+            using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+            var sid=identity.User?.Value;if(sid==null)return;
+            using var gate=new Mutex(false,@"Local\HSuiteBrowserHostLaunch."+sid);
             bool entered=false;
             try {
                 try { entered=gate.WaitOne(TimeSpan.FromSeconds(2)); }
