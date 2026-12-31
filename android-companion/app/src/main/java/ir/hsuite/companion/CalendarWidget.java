@@ -77,7 +77,16 @@ public class CalendarWidget extends AppWidgetProvider {
      String format=style.clockFormat(full,compact,height,width);v.setCharSequence(R.id.widget_clock,"setFormat12Hour",format);v.setCharSequence(R.id.widget_clock,"setFormat24Hour",format);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
      boolean lock=style.lockClock();
-     v.setViewVisibility(R.id.widget_clock,analog||lock?android.view.View.GONE:android.view.View.VISIBLE);
+     int customId=style.customClock()?switch(style.clock){case 6->R.id.widget_face_6;case 7->R.id.widget_face_7;case 8->R.id.widget_face_8;case 9->R.id.widget_face_9;case 10->style.ringClock(full,compact,height,width)?R.id.widget_face_10:R.id.widget_face_9;default->0;}:0;
+     for(int face:new int[]{R.id.widget_face_6,R.id.widget_face_7,R.id.widget_face_8,R.id.widget_face_9,R.id.widget_face_10})
+       v.setViewVisibility(face,face==customId?android.view.View.VISIBLE:android.view.View.GONE);
+     if(customId!=0){
+       CharSequence styled=WidgetClockFace.tint(format,style.clock,colors);
+       v.setString(customId,"setTimeZone",zone);v.setCharSequence(customId,"setFormat12Hour",styled);v.setCharSequence(customId,"setFormat24Hour",styled);
+       v.setTextColor(customId,ink);v.setTextViewTextSize(customId,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
+       if(customId==R.id.widget_face_10)v.setInt(customId,"setBackgroundResource",WidgetClockFace.ringDrawable(colors));
+     }
+     v.setViewVisibility(R.id.widget_clock,analog||lock||customId!=0?android.view.View.GONE:android.view.View.VISIBLE);
      v.setViewVisibility(R.id.widget_lock_clock,lock?android.view.View.VISIBLE:android.view.View.GONE);
      v.setViewVisibility(R.id.widget_analog_clock,analog?android.view.View.VISIBLE:android.view.View.GONE);
      if(lock){

@@ -17,7 +17,7 @@ public class WidgetStyleTest {
    WidgetStyle invalid=new WidgetStyle(0,0,false,-1,999);assertEquals(1,invalid.size);assertEquals(0,invalid.clock);
  }
  @Test public void creativeClockFacesRetainIdsAndAdaptToHost(){
-  assertArrayEquals(new int[]{0,1,3,4,5},WidgetStyle.availableClockIds(30));assertArrayEquals(new int[]{0,1,2,3,4,5},WidgetStyle.availableClockIds(31));
+  assertArrayEquals(new int[]{0,1,3,4,5,6,7,8,9,10},WidgetStyle.availableClockIds(30));assertArrayEquals(new int[]{0,1,2,3,4,5,6,7,8,9,10},WidgetStyle.availableClockIds(31));
   WidgetStyle stacked=new WidgetStyle(4,1,false,2,3),large=new WidgetStyle(5,1,false,2,4);
   assertEquals("HH\nmm",stacked.clockFormat(false,false,220,190));assertEquals("HH:mm",stacked.clockFormat(false,false,110,140));
   assertEquals("HH:mm",stacked.clockFormat(true,true,160,300));assertEquals("HH\nmm",stacked.clockFormat(true,false,310,330));
@@ -34,6 +34,18 @@ public class WidgetStyleTest {
    assertTrue(s.clockSize(true,true,138,290)<=35);
    assertTrue(small.dateSize(false,false,false)>=14);assertTrue(small.detailSize(false,false,false)>=13);
    assertEquals(12,s.cellSize(290));assertTrue(s.cellSize(380)>=13);
+  }
+ }
+ @Test public void referenceInspiredFacesKeepStableIdsAndFitHosts(){
+  assertEquals(11,WidgetStyle.CLOCKS.length);
+  for(int id=6;id<=10;id++)for(int size=0;size<3;size++)for(int font=0;font<4;font++){
+   WidgetStyle s=new WidgetStyle(1,font,false,size,id);
+   assertTrue(s.customClock());assertEquals(id,s.fit(false,100,140).clock);
+   assertEquals("HH:mm",s.clockFormat(true,true,146,290));assertTrue(s.clockSize(true,true,146,290)<=35);
+   assertTrue(s.clockSize(false,false,110,140)>=22);
+   assertTrue(s.dateSize(true,true,false)>=14);assertTrue(s.detailSize(true,true,false)>=13);
+   if(id==7||id==8){assertEquals("HH\nmm",s.clockFormat(true,false,370,390));assertEquals("HH:mm",s.clockFormat(true,false,240,390));}
+   if(id==10){assertTrue(s.ringClock(true,false,370,390));assertFalse(s.ringClock(true,true,140,290));assertFalse(s.ringClock(true,false,300,390));}
   }
  }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
