@@ -33,7 +33,7 @@ public class CalendarWidget extends AppWidgetProvider {
    alarms.set(AlarmManager.RTC,when,refresh);
  }
  private static PendingIntent open(Context c,int id,boolean prayers){
-   return PendingIntent.getActivity(c,id*2+(prayers?1:0),new Intent(c,CalendarActivity.class)
+   return PendingIntent.getActivity(c,100000+id*2+(prayers?1:0),new Intent(c,CalendarActivity.class)
       .putExtra("prayers",prayers),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
  private static void update(Context c,AppWidgetManager m,int id){
@@ -45,7 +45,9 @@ public class CalendarWidget extends AppWidgetProvider {
    LocalCalendar.Date d=LocalCalendar.fromGregorian(today);
    boolean light=c.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).getBoolean("light",false);
    int ink=light?0xff173d35:0xfff4fff9,muted=light?0xff385c54:0xffc7e8db,accent=light?0xff006b49:0xff91f5b9;
-   RemoteViews v=new RemoteViews(c.getPackageName(),full?R.layout.calendar_widget_prayer:occasionOnly?R.layout.calendar_widget_occasion:R.layout.calendar_widget);
+   int height=m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,206);
+   boolean compact=full&&height>0&&height<185;
+   RemoteViews v=new RemoteViews(c.getPackageName(),full?(compact?R.layout.calendar_widget_prayer_compact:R.layout.calendar_widget_prayer):occasionOnly?R.layout.calendar_widget_occasion:R.layout.calendar_widget);
    v.setInt(R.id.widget_root,"setBackgroundResource",light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass);
    v.setTextViewText(R.id.widget_date,d.label());v.setTextColor(R.id.widget_date,ink);
    List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
@@ -60,6 +62,10 @@ public class CalendarWidget extends AppWidgetProvider {
      v.setTextColor(R.id.widget_prayer,accent);
      v.setTextColor(R.id.widget_clock,ink);
      if(full){
+       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,compact?26:38);
+       v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,compact?12:16);
+       v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
+       v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
        Map<PrayerTimes.Prayer,Instant> times=PrayerTimes.calculate(today,p.city(),p.method());
