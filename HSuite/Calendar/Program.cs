@@ -27,6 +27,7 @@ public static class Program
 public sealed class CalendarWindow : Window
 {
     readonly CalendarStore store;
+    readonly CalendarWindowsIntegration windowsIntegration;
     readonly OccasionCache remoteCache;
     readonly Dictionary<int,OccasionSnapshot?> snapshots=new();
     readonly System.Threading.CancellationTokenSource fetchCancellation=new();
@@ -139,6 +140,9 @@ public sealed class CalendarWindow : Window
         autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
         var editor=new StackPanel{FlowDirection=FlowDirection.RightToLeft};var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(PrayerPanel());
+        windowsIntegration=new CalendarWindowsIntegration(this,store,()=>entries,reportStatus,()=>{
+            CalendarPrayerTimes.RefreshIranTimeZone();alerts?.ResetForClock(reminderSettings,ReminderCity());dashboard.Update(DateTime.Now);
+        });editor.Children.Add(windowsIntegration.Panel);
         editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);AutomationProperties.SetName(list,"رویدادها و یادداشت‌های این روز");list.SelectionChanged+=(_,_)=>SelectEntry();
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
         var actions=new WrapPanel();actions.Children.Add(Btn("جدید",()=>{if(CanLeaveDraft())Clear();}));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
@@ -217,7 +221,7 @@ public sealed class CalendarWindow : Window
             var tooltip=CalendarData.Persian(date)+(isToday?" • امروز":"")+(holiday?" • تعطیل":"")+(cnt>0?" • "+CalendarData.Fa(cnt)+" رویداد یا یادداشت":"")+(ev.Count>0?" • "+string.Join("، ",ev.Select(x=>x.Title)):"");
             b.ToolTip=tooltip;AutomationProperties.SetName(b,tooltip);cards.Children.Add(b);
         }
-        RenderDetails(preserveEditor);
+        RenderDetails(preserveEditor);windowsIntegration.RefreshEntries();
     }
     bool HasDraft()
     {
@@ -367,7 +371,14 @@ public sealed class CalendarWindow : Window
         alerts?.Stop();if(SaveReminder(reminderSettings with {AudioFile=dialog.FileName,AudioEnabled=false}))SetReminderStatus("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
-    void Write(List<CalendarEntry> updated){if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}try{store.Save(updated);entries=updated;status.Text="تغییر ذخیره شد.";Render();}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");}}
+    void Write(List<CalendarEntry> updated)
+    {
+        if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}
+        try{store.Save(updated);}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");return;}
+        entries=updated;status.Text="تغییر ذخیره شد.";
+        try{windowsIntegration.ReconcileEntries();}catch(Exception){status.Text="رویداد ذخیره شد، اما بازخوانی یادآوری ویندوز ناموفق بود.";}
+        Render();
+    }
     void Save(){if(string.IsNullOrWhiteSpace(title.Text)){status.Text="عنوان را وارد کنید.";return;}var item=new CalendarEntry(editing??Guid.NewGuid(),selected,title.Text.Trim(),note.Text,isNote.IsChecked==true);Write(entries.Where(x=>x.Id!=item.Id).Append(item).ToList());}
     void Delete(){if(editing is not Guid id)return;if(MessageBox.Show("این مورد حذف شود؟","حذف",MessageBoxButton.YesNo)==MessageBoxResult.Yes)Write(entries.Where(x=>x.Id!=id).ToList());}
     void Export()

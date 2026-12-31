@@ -140,6 +140,8 @@ internal sealed class CalendarPrayerAlerts : IDisposable
         if(!prefs.AudioEnabled||prefs.Volume==0||applied?.AudioFile!=prefs.AudioFile)shell.ClearPending();
         applied=prefs;selected=city;
     }
+    public void ResetForClock(CalendarReminderSettings prefs,CalendarPrayerTimes.City city)
+    {engine.Reset(DateTimeOffset.UtcNow,city,prefs.AlertsEnabled,prefs.PrayerMask);Stop();applied=prefs;selected=city;}
     public void Stop(string? reason=null)
     {
         shell.ClearPending();stopTimer.Stop();

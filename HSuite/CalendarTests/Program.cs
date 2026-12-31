@@ -45,6 +45,65 @@ var transition=new PrayerReminderEngine();transition.Reset(dawn.AddSeconds(-2),r
 Check(transition.Advance(dawn.AddSeconds(1),reminderCity,true,1).Count==1,"baseline established at actual activation");
 transition.Reset(dawn.AddSeconds(-4),reminderCity,false,1);transition.Reset(dawn.AddSeconds(-1),reminderCity,true,1);
 Check(transition.Advance(dawn.AddSeconds(1),reminderCity,true,1).Count==0,"explicit reset still retains deduplication across opt-out/re-enable");
+// Windows integration pure/synthetic fixture: no real tray, audio, calendar account, or user settings.
+{
+    Check(EventReminderTime.TryMinute("۰۹:۳۰",out var iranMinute)&&iranMinute==570&&EventReminderTime.TryMinute("٠٩:٣٠",out var arabicMinute)&&arabicMinute==570&&!EventReminderTime.TryMinute("24:00",out _)&&!EventReminderTime.TryMinute("09:60",out _),"event reminder Persian/Arabic time parsing and invalid input");
+    var localZone=TimeZoneInfo.CreateCustomTimeZone("Fixture Iran",TimeSpan.FromMinutes(210),"Fixture Iran","Fixture Iran");
+    var eventDay=new DateTime(2026,12,31);
+    var instance=new CalendarEntry(Guid.NewGuid(),eventDay,"رویداد نمونه","یادداشت خصوصی",false);
+    var noteEntry=new CalendarEntry(Guid.NewGuid(),eventDay,"یادداشت","خصوصی",true);
+    var scheduled=EventReminderTime.Resolve(eventDay,570,localZone)!.Value;
+    Check(scheduled==new DateTimeOffset(2026,12,31,6,0,0,TimeSpan.Zero),"local Windows event reminder UTC conversion");
+    var opts=new WindowsCalendarPreferences{RemindersEnabled=true,Reminders=[new(instance.Id,570),new(noteEntry.Id,570),new(Guid.NewGuid(),570)]}.Validated();
+    Check(!new WindowsCalendarPreferences().TrayEnabled&&!new WindowsCalendarPreferences().RemindersEnabled&&!new WindowsCalendarPreferences().ShowTitles,"Windows integration and private title preview off by default");
+    var runtime=new EventReminderRuntime();
+    Check(runtime.Tick(scheduled,localZone,[instance,noteEntry],opts).Count==0,"inactive lifecycle does not emit reminders");
+    runtime.Start(scheduled.AddSeconds(-3),localZone,opts);
+    var due=runtime.Tick(scheduled.AddSeconds(1),localZone,[instance,noteEntry],opts);
+    Check(due.Count==1&&due[0].Entry.Id==instance.Id,"active lifecycle fires saved event once, ignores notes and missing ids");
+    int sends=0;bool saved=false;
+    var failedDelivery=EventReminderRuntime.Deliver(due[0],opts,_=>false,_=>{sends++;return true;});
+    Check(failedDelivery.Status==EventDeliveryStatus.SaveFailed&&sends==0,"failed delivery ledger prevents actual notify");
+    var submitted=EventReminderRuntime.Deliver(due[0],opts,_=>{saved=true;return true;},_=>{if(!saved)throw new Exception("Notify before ledger");sends++;return true;});
+    Check(submitted.Status==EventDeliveryStatus.Submitted&&sends==1&&submitted.Preferences.Delivered.Contains(due[0].Key),"durable ledger before native notification");
+    var repeat=EventReminderRuntime.Deliver(due[0],submitted.Preferences,_=>true,_=>{sends++;return true;});
+    Check(repeat.Status==EventDeliveryStatus.AlreadyRecorded&&sends==1,"duplicate native submission blocked");
+    var suppressed=EventReminderRuntime.Deliver(due[0],opts,_=>true,_=>false);
+    Check(suppressed.Status==EventDeliveryStatus.Suppressed&&suppressed.Preferences.Delivered.Contains(due[0].Key),"suppressed notification recorded without retry burst");
+    runtime.ResetClock(scheduled.AddSeconds(-2),localZone,opts);
+    Check(runtime.Tick(scheduled.AddSeconds(2),localZone,[instance],opts).Count==0,"clock rollback does not duplicate event");
+    runtime.Shutdown();Check(!runtime.Active&&runtime.Tick(scheduled.AddSeconds(3),localZone,[instance],opts).Count==0,"shutdown stops reminder runtime");
+    var restarted=new EventReminderRuntime();restarted.Start(scheduled.AddSeconds(-2),localZone,submitted.Preferences);
+    Check(restarted.Tick(scheduled.AddSeconds(2),localZone,[instance],submitted.Preferences).Count==0,"persisted ledger survives lifecycle restart");
+    var resumed=new EventReminderRuntime();resumed.Start(scheduled.AddMinutes(-10),localZone,opts);
+    Check(resumed.Tick(scheduled.AddMinutes(1),localZone,[instance],opts).Count==0,"sleep gap does not replay old event");
+    resumed.ResetClock(scheduled.AddMinutes(-1),localZone,opts);resumed.ResetClock(scheduled.AddMinutes(1),localZone,opts);
+    Check(resumed.Tick(scheduled.AddMinutes(2),localZone,[instance],opts).Count==0,"resume reset does not replay skipped event");
+    var alternateZone=TimeZoneInfo.CreateCustomTimeZone("Fixture Changed",TimeSpan.FromHours(4),"Fixture Changed","Fixture Changed");
+    resumed.Start(scheduled.AddSeconds(-2),localZone,opts);
+    Check(resumed.Tick(scheduled.AddSeconds(2),alternateZone,[instance],opts).Count==0,"time zone transition resets instead of firing");
+    var start=TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1,1,1,2,0,0),3,8);
+    var stop=TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1,1,1,2,0,0),11,1);
+    var rule=TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(new DateTime(2026,1,1),new DateTime(2026,12,31),TimeSpan.FromHours(1),start,stop);
+    var dst=TimeZoneInfo.CreateCustomTimeZone("Fixture DST",TimeSpan.FromHours(-5),"DST","DST","DST daylight",[rule]);
+    Check(EventReminderTime.Resolve(new DateTime(2026,3,8),150,dst)==null,"invalid DST clock hour skipped");
+    Check(EventReminderTime.Resolve(new DateTime(2026,11,1),90,dst)==new DateTimeOffset(2026,11,1,5,30,0,TimeSpan.Zero),"ambiguous DST hour uses first occurrence");
+    var spring=instance with {Day=new DateTime(2026,3,8)};var springPrefs=opts with {Reminders=[new(instance.Id,180)]};
+    var springTime=EventReminderTime.Resolve(spring.Day,180,dst)!.Value;var dstRuntime=new EventReminderRuntime();dstRuntime.Start(springTime.AddSeconds(-2),dst,springPrefs);
+    Check(dstRuntime.Tick(springTime.AddSeconds(2),dst,[spring],springPrefs).Count==1,"valid first minute after natural DST transition delivered");
+    var privateOff=(opts with {TrayEnabled=true,ShowTitles=true}).ApplyUnsavedOptOut(opts with {RemindersEnabled=false,Reminders=[],ShowTitles=false});
+    Check(!privateOff.TrayEnabled&&!privateOff.RemindersEnabled&&!privateOff.ShowTitles&&privateOff.Reminders.Count==0,"failed settings save still applies local opt-out");
+    var subject=instance with {Title="رویداد, تقویم; "+new string('آ',100)+"\\ پایان"};
+    var ical=CalendarIcs.Export(subject,new DateTimeOffset(2026,12,31,0,0,0,TimeSpan.Zero));
+    var unfolded=ical.Replace("\r\n ","");
+    Check(unfolded.Contains("BEGIN:VCALENDAR")&&unfolded.Contains("DTSTART;VALUE=DATE:20261231")&&unfolded.Contains("DTEND;VALUE=DATE:20270101")&&unfolded.Contains(instance.Id.ToString("N")+"@hsuite.local"),"ICS all-day date and stable UID");
+    Check(unfolded.Contains("رویداد\\, تقویم\\;")&&!ical.Contains(instance.Note)&&ical.Split("\r\n").All(line=>System.Text.Encoding.UTF8.GetByteCount(line)<=75),"ICS RFC 5545 escaping and UTF-8 line folding, private note absent");
+    var wire=CalendarIcs.Export(instance with {Title="آغاز\\پایان\n"+string.Concat(Enumerable.Repeat("😀",30))},new DateTimeOffset(2026,12,31,3,30,0,TimeSpan.FromMinutes(210)));
+    var wireUnfold=wire.Replace("\r\n ","");
+    Check(wireUnfold.Contains("DTSTAMP:20261231T000000Z")&&wire.EndsWith("\r\n")&&!wire.Replace("\r\n","").Contains('\n')&&!wire.Replace("\r\n","").Contains('\r')&&wireUnfold.Contains("آغاز\\\\پایان\\n")&&wireUnfold.Contains("😀")&&wire.Split("\r\n").All(line=>System.Text.Encoding.UTF8.GetByteCount(line)<=75),"ICS exact UTC timestamp, CRLF, backslash/newline escaping and supplementary Unicode fold");
+    try{CalendarIcs.Export(noteEntry,DateTimeOffset.UtcNow);throw new Exception("Note exported");}catch(InvalidDataException){}
+    Check(true,"ICS refuses a private note");
+}
 var root=Path.Combine(Path.GetTempPath(),"HCalendar-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 try{
 var settingsPath=Path.Combine(root,"prayer-settings.json");var reminderStore=new CalendarReminderStore(settingsPath);
@@ -60,6 +119,29 @@ var targetFolder=Path.Combine(root,"audio-target");var linkFolder=Path.Combine(r
 try{try{Directory.CreateSymbolicLink(linkFolder,targetFolder);Check(!PrayerAudioPath.IsPlayable(Path.Combine(linkFolder,"test.wav")),"nested linked media path rejected");}catch(Exception ex) when(ex is UnauthorizedAccessException or IOException){Console.WriteLine("SKIP linked path fixture: symlink privilege unavailable");}}
 finally{if(Directory.Exists(linkFolder))Directory.Delete(linkFolder);File.Delete(Path.Combine(targetFolder,"test.wav"));Directory.Delete(targetFolder);}
 File.WriteAllText(settingsPath,"{broken");Check(!reminderStore.Load().AlertsEnabled&&File.ReadAllText(settingsPath)=="{broken","invalid reminder settings preserved and alarms off");
+var winPrefsPath=Path.Combine(root,"windows-integration.json");var winPrefsStore=new WindowsCalendarPreferenceStore(winPrefsPath);
+var fixtureId=Guid.NewGuid();var fixtureKey=fixtureId.ToString("N")+"|20261231|600";
+var startPrefs=winPrefsStore.Load();Check(!startPrefs.TrayEnabled&&!startPrefs.RemindersEnabled&&startPrefs.Delivered.Count==0,"new Windows prefs safe defaults");
+winPrefsStore.Save(startPrefs with {TrayEnabled=true,RemindersEnabled=true,ShowTitles=true,Reminders=[new(fixtureId,600)],Delivered=[fixtureKey]});
+var storedPrefs=winPrefsStore.Load();Check(storedPrefs.TrayEnabled&&storedPrefs.RemindersEnabled&&storedPrefs.ShowTitles&&storedPrefs.Reminders.Single().Minute==600&&storedPrefs.Delivered.Single()==fixtureKey,"Windows reminder settings and ledger atomic persistence");
+File.WriteAllText(winPrefsPath,"{broken");Check(!winPrefsStore.Load().RemindersEnabled&&File.ReadAllText(winPrefsPath)=="{broken","corrupt Windows settings preserve file and disable reminders");
+var raceEntry=new CalendarEntry(fixtureId,new DateTime(2026,12,31),"آزمون اتمی","خصوصی",false);
+var raceOcc=new EventReminderOccurrence(raceEntry,600,new DateTimeOffset(2026,12,31,6,30,0,TimeSpan.Zero));
+var racePrefs=new WindowsCalendarPreferences{RemindersEnabled=true,Reminders=[new(fixtureId,600)]};
+var racePath=Path.Combine(root,"race-reminders.json");var raceStore=new WindowsCalendarPreferenceStore(racePath);
+raceStore.Save(racePrefs);
+var taskA=Task.Run(()=>new WindowsCalendarPreferenceStore(racePath).RecordDelivery(raceOcc,racePrefs));
+var taskB=Task.Run(()=>new WindowsCalendarPreferenceStore(racePath).RecordDelivery(raceOcc,racePrefs));Task.WaitAll(taskA,taskB);
+Check(new[]{taskA.Result.Status,taskB.Result.Status}.Count(s=>s==EventDeliveryStatus.Recorded)==1&&new[]{taskA.Result.Status,taskB.Result.Status}.Count(s=>s==EventDeliveryStatus.AlreadyRecorded)==1,"cross-instance ledger read/check/write serialized");
+raceStore.Save(racePrefs);Check(raceStore.Load().Delivered.Contains(raceOcc.Key),"settings writes preserve concurrent delivery ledger");
+raceStore.Save(racePrefs with {RemindersEnabled=false});
+var nextOcc=raceOcc with {Entry=raceEntry with {Day=raceEntry.Day.AddDays(1)}};
+int nativeSends=0;var stale=EventReminderRuntime.DeliverAtomic(nextOcc,racePrefs,raceStore.RecordDelivery,(_,_)=>{nativeSends++;return true;});
+Check(stale.Status==EventDeliveryStatus.Suppressed&&nativeSends==0,"stale concurrent opt-in cannot submit after saved opt-out");
+File.WriteAllText(winPrefsPath,new string('x',256*1024+1));Check(!winPrefsStore.Load().RemindersEnabled&&new FileInfo(winPrefsPath).Length==256*1024+1,"oversized Windows preferences rejected without rewriting");
+var oversized=winPrefsStore.RecordDelivery(raceOcc,racePrefs);Check(oversized.Status==EventDeliveryStatus.SaveFailed,"corrupt delivery ledger fails closed");
+var icsFile=Path.Combine(root,"fixture.ics");File.WriteAllText(icsFile,CalendarIcs.Export(raceEntry,DateTimeOffset.UtcNow),new System.Text.UTF8Encoding(false));
+Check(File.ReadAllBytes(icsFile).Take(3).SequenceEqual(new byte[]{66,69,71}),"ICS file bytes UTF-8 without BOM");
 var path=Path.Combine(root,"events.json");var store=new CalendarStore(path);var e=new CalendarEntry(Guid.NewGuid(),CalendarData.Date(1405,10,1),"جلسه","خصوصی",false);
 Check(store.Load().Count==0,"new store");store.Save([e]);Check(store.Load().Single()==e,"event persistence");
 try{store.Save([e,e]);throw new Exception("duplicate accepted");}catch(InvalidDataException){}Check(store.Load().Single()==e,"duplicate rejected and old file preserved");
@@ -173,6 +255,58 @@ var ui = new System.Threading.Thread(()=>
         if(!widget.Topmost||widget.ShowInTaskbar||widgetContent.ActualWidth>324||widgetContent.ActualHeight<=0||widgetContent.ActualHeight>700)throw new Exception("Widget layout or pin invalid");
         var widgetText=typeof(PrayerWidgetWindow).GetField("city",flags)!.GetValue(widget) as System.Windows.Controls.TextBlock;
         if(widgetText==null||!widgetText.Text.Contains("تهران"))throw new Exception("Widget city did not update");
+        var windows=(CalendarWindowsIntegration)typeof(CalendarWindow).GetField("windowsIntegration",flags)!.GetValue(win)!;
+        var expander=(System.Windows.Controls.Expander)windows.Panel;expander.IsExpanded=true;
+        win.SetResponsiveLayout(440);content.Measure(new System.Windows.Size(420,510));content.Arrange(new System.Windows.Rect(0,0,420,510));content.UpdateLayout();
+        if(windows.IsActive||expander.ActualWidth<=0||expander.ActualWidth>440)throw new Exception("Windows integration fixture side effects or layout");
+        var eventPicker=(System.Windows.Controls.ComboBox)typeof(CalendarWindowsIntegration).GetField("picker",flags)!.GetValue(windows)!;
+        var eventTime=(System.Windows.Controls.TextBox)typeof(CalendarWindowsIntegration).GetField("time",flags)!.GetValue(windows)!;
+        var eventSave=(System.Windows.Controls.Button)typeof(CalendarWindowsIntegration).GetField("save",flags)!.GetValue(windows)!;
+        var eventRemove=(System.Windows.Controls.Button)typeof(CalendarWindowsIntegration).GetField("remove",flags)!.GetValue(windows)!;
+        if(eventPicker.Items.Count==0||eventPicker.SelectedItem==null)throw new Exception("Saved event picker missing");
+        eventTime.Text="۰۸:۳۰";var titleCheck=(System.Windows.Controls.CheckBox)typeof(CalendarWindowsIntegration).GetField("titlesCheck",flags)!.GetValue(windows)!;titleCheck.IsChecked=true;titleCheck.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));if(eventTime.Text!="۰۸:۳۰")throw new Exception("Title visibility changed the time draft");
+        eventSave.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var fixturePrefs=(WindowsCalendarPreferences)typeof(CalendarWindowsIntegration).GetField("prefs",flags)!.GetValue(windows)!;
+        if(fixturePrefs.Reminders.Single().Minute!=510||windows.IsActive)throw new Exception("Synthetic reminder UI failed or activated live");
+        eventRemove.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if(((WindowsCalendarPreferences)typeof(CalendarWindowsIntegration).GetField("prefs",flags)!.GetValue(windows)!).Reminders.Count!=0)throw new Exception("Remove reminder UI failed");
+        eventTime.Text="۰۸:۳۰";eventSave.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var dataField=typeof(CalendarWindow).GetField("entries",flags)!;var before=(List<CalendarEntry>)dataField.GetValue(win)!;dataField.SetValue(win,new List<CalendarEntry>());
+        windows.ReconcileEntries();
+        if(((WindowsCalendarPreferences)typeof(CalendarWindowsIntegration).GetField("prefs",flags)!.GetValue(windows)!).Reminders.Count!=0)throw new Exception("Deleted event reminder remained hidden");
+        dataField.SetValue(win,before);windows.RefreshEntries();
+        windows.Dispose();windows.Dispose();if(windows.IsActive)throw new Exception("Idempotent feature shutdown");
+        // Fake native adapter exercises live lifecycle and delivery without shell/audio/user profile access.
+        var fakeFolder=Path.Combine(root,"fake-native");Directory.CreateDirectory(fakeFolder);
+        try{
+            var fakeStore=new CalendarStore(Path.Combine(fakeFolder,"events.json"));
+            var fakeEntry=new CalendarEntry(Guid.NewGuid(),new DateTime(2026,12,31),"PRIVATE_TITLE_FIXTURE","PRIVATE_NOTE_FIXTURE",false);fakeStore.Save([fakeEntry]);
+            var fakePrefsStore=new WindowsCalendarPreferenceStore(Path.Combine(fakeFolder,"windows-integration.json"));
+            var fakePrefs=new WindowsCalendarPreferences{TrayEnabled=true,RemindersEnabled=true,Reminders=[new(fakeEntry.Id,600)]};fakePrefsStore.Save(fakePrefs);
+            FixtureCalendarTray? fakeTray=null;int clockResetCount=0;
+            var fakeWindow=new System.Windows.Window{ShowInTaskbar=false,ShowActivated=false,Opacity=0};
+            var fakeIntegration=new CalendarWindowsIntegration(fakeWindow,fakeStore,()=>new List<CalendarEntry>{fakeEntry},true,()=>clockResetCount++,
+                (restore,reminders,hide,exit)=>fakeTray=new FixtureCalendarTray(restore,reminders,hide,exit),false);
+            fakeWindow.Content=fakeIntegration.Panel;fakeWindow.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+            if(!fakeIntegration.IsActive||fakeTray==null)throw new Exception("Fake tray lifecycle activation failed");
+            var rt=(EventReminderRuntime)typeof(CalendarWindowsIntegration).GetField("runtime",flags)!.GetValue(fakeIntegration)!;
+            var fakeDue=EventReminderTime.Resolve(fakeEntry.Day,600,TimeZoneInfo.Local)!.Value;
+            rt.ResetClock(fakeDue.AddSeconds(-2),TimeZoneInfo.Local,fakePrefs);
+            typeof(CalendarWindowsIntegration).GetMethod("Tick",flags)!.Invoke(fakeIntegration,[fakeDue.AddSeconds(1)]);
+            var liveStatus=(System.Windows.Controls.TextBlock)typeof(CalendarWindowsIntegration).GetField("status",flags)!.GetValue(fakeIntegration)!;
+            if(fakeTray.Notifications!=1||fakeTray.ShowTitle||liveStatus.Text.Contains("PRIVATE_TITLE_FIXTURE")||!fakePrefsStore.Load().Delivered.Any())throw new Exception("Synthetic native delivery or private title failed");
+            typeof(CalendarWindowsIntegration).GetMethod("QueueClockReset",flags)!.Invoke(fakeIntegration,null);
+            fakeWindow.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+            if(clockResetCount!=1)throw new Exception("Synthetic Windows clock-reset callback failed");
+            fakeTray.Exit();if(fakeIntegration.IsActive||!fakeTray.Disposed)throw new Exception("Tray exit did not shut down lifecycle");
+            var failingWindow=new System.Windows.Window{ShowInTaskbar=false,ShowActivated=false,Opacity=0};
+            var failing=new CalendarWindowsIntegration(failingWindow,fakeStore,()=>new List<CalendarEntry>{fakeEntry},true,()=>{},
+                (_,_,_,_)=>throw new InvalidOperationException("Synthetic tray failure"),false);
+            failingWindow.Content=failing.Panel;failingWindow.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+            var failureStatus=(System.Windows.Controls.TextBlock)typeof(CalendarWindowsIntegration).GetField("status",flags)!.GetValue(failing)!;
+            if(!failureStatus.Text.Contains("در دسترس نیست"))throw new Exception("Tray failure masked by success status");
+            failingWindow.Close();if(failing.IsActive)throw new Exception("Failure lifecycle did not close");
+        }finally{foreach(var f in Directory.GetFiles(fakeFolder))File.Delete(f);Directory.Delete(fakeFolder);}
         // The fixture intentionally generated an unsaved draft above. Clear the synthetic editor before teardown so no interactive confirmation can block CI.
         typeof(CalendarWindow).GetMethod("Clear",flags)!.Invoke(win,null);
         widget.Close();win.Close(); app.Shutdown();
@@ -181,6 +315,15 @@ var ui = new System.Threading.Thread(()=>
 });
 ui.SetApartmentState(System.Threading.ApartmentState.STA);ui.Start();ui.Join();
 if(layoutError!=null)throw new Exception("WPF fixture layout",layoutError);
-Check(true,"WPF calendar compact/desktop and movable widget arrangement, selected city, pin, accent and contrast");Check(true,"refresh preserves unsaved draft");
+Check(true,"WPF calendar compact/desktop and movable widget arrangement, selected city, pin, accent and contrast");Check(true,"refresh preserves unsaved draft");Check(true,"WPF reminder controls register/remove/reconcile synthetic event, preserve draft, compact layout and shutdown without live tray");Check(true,"fake native tray startup, privacy, delivery ledger, clock reset, failure status and exit lifecycle");
 File.WriteAllText(path,"{broken");try{store.Load();throw new Exception("corrupt accepted");}catch(System.Text.Json.JsonException){}Check(File.ReadAllText(path)=="{broken","corrupt data preserved");
 }finally{foreach(var f in Directory.GetFiles(root))File.Delete(f);Directory.Delete(root);}
+
+sealed class FixtureCalendarTray(Action restore,Action reminders,Action hide,Action exit) : ICalendarTrayAdapter
+{
+    public Action Restore {get;}=restore;public Action Reminders {get;}=reminders;public Action Hide {get;}=hide;public Action Exit {get;}=exit;
+    public bool Disposed {get;private set;}public bool ShowTitle {get;private set;}public int Notifications {get;private set;}
+    public void SetDate(DateTime day){}
+    public bool Notify(EventReminderOccurrence occurrence,bool showTitle){if(Disposed)return false;Notifications++;ShowTitle=showTitle;return true;}
+    public void Dispose()=>Disposed=true;
+}
