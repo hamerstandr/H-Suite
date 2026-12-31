@@ -9,7 +9,7 @@ foreach($file in 'DownloadManagerH.exe','NativeHost/H.BrowserHost.exe','coreclr.
 $ext=Join-Path $root 'Extensions'
 $names=@('Chrome','Edge','Firefox')
 if(Compare-Object $names @(Get-ChildItem -LiteralPath $ext -Force -Name)){throw 'Unexpected browser connector folders'}
-$files=@('background.js','bridge.js','panel.js','panel.css','panel.html','video-discovery.js','manifest.json','icon16.png','icon32.png','icon48.png','icon128.png')
+$files=@('background.js','bridge.js','panel.js','panel.css','panel.html','video-discovery.js','manifest.json','icon16.png','icon32.png','icon48.png','icon128.png','Vazirmatn-Regular.ttf','Vazirmatn-OFL.txt')
 $source=Join-Path $PSScriptRoot '../apps/DownloadManagerH/DownloadManagerH/DownloadManager/Extensions'
 foreach($browser in $names){
     $dir=Join-Path $ext $browser
@@ -26,4 +26,4 @@ foreach($browser in $names){
            ($manifest.background.scripts -join ',') -ne 'bridge.js,background.js'){throw 'Unexpected Gecko registration'}
     }elseif($manifest.background.service_worker -ne 'background.js'){throw 'Missing Chromium service worker'}
 }
-Write-Output 'PASS self-contained Downloads and NativeHost, one connector, three stable paths, 33 verified assets'
+Write-Output 'PASS self-contained Downloads and NativeHost, one connector, three stable paths, 39 verified assets (including local font and OFL notice)'
