@@ -52,10 +52,13 @@ internal sealed class InlineApprovalPane : Border
         void UpdateRemaining()=>remaining.Text="مهلت پاسخ: "+Math.Max(0,(deadline-Environment.TickCount64+999)/1000)+" ثانیه";
         timer.Tick+=(_,_)=>UpdateRemaining();UpdateRemaining();timer.Start();
         using var registration=expiry.Token.Register(()=>{if(!Dispatcher.HasShutdownStarted)_=Dispatcher.InvokeAsync(()=>{if(ReferenceEquals(pending,mine))Resolve(Denied);});});
-        try{var decision=await mine.Task;return expiry.IsCancellationRequested?Denied:decision;}
+        try{var decision=await mine.Task.ConfigureAwait(false);return expiry.IsCancellationRequested?Denied:decision;}
         finally{
-            timer.Stop();
-            if(ReferenceEquals(pending,mine)){pending=null;Visibility=Visibility.Collapsed;details.Text="";preview.Text="";remember.IsChecked=false;actions.Children.Clear();}
+            void Cleanup(){
+                timer.Stop();
+                if(ReferenceEquals(pending,mine)){pending=null;Visibility=Visibility.Collapsed;details.Text="";preview.Text="";remember.IsChecked=false;actions.Children.Clear();}
+            }
+            if(Dispatcher.CheckAccess())Cleanup();else if(!Dispatcher.HasShutdownStarted)await Dispatcher.InvokeAsync(Cleanup).Task.ConfigureAwait(false);
         }
     }
     internal void Cancel(){Dispatcher.VerifyAccess();Resolve(Denied);}

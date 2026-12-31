@@ -43,6 +43,7 @@ internal static class RemoteWizardSmoke
             try{
                 var tabs=window.WizardTabs;
                 Check(tabs.Items.Count==5&&tabs.SelectedIndex==0&&window.OptionalPermissionsOff&&window.DefaultReadOnlyScopesOn,"distinct pages, two read-only scopes ON and sensitive permissions OFF");
+                window.NetworkScopeSwitch.IsChecked=false;window.CompletedSnapshotSwitch.IsChecked=false;Check(!window.DefaultReadOnlyScopesOn&&window.ScopeSummaryText.Contains("شبکهٔ محلی خاموش")&&window.ScopeSummaryText.Contains("نام/حجم دانلود کامل خاموش"),"both scope switches can explicitly opt out");window.NetworkScopeSwitch.IsChecked=true;window.CompletedSnapshotSwitch.IsChecked=true;
                 var pages=tabs.Items.Cast<TabItem>().ToArray();
                 Check(pages.Select(t=>t.Content).Distinct().Count()==5,"pages have independent content");
                 for(int i=0;i<pages.Length;i++){
@@ -58,9 +59,10 @@ internal static class RemoteWizardSmoke
                 Check(pane.Pending&&pane.Visibility==Visibility.Visible&&pane.RememberToggle.IsChecked==false,"visible inline prompt without default trust");
                 Check(!Complete(pane.AskAsync("درخواست دیگر","نباید جایگزین شود.",life.Token)).Approved,"concurrent request denied");
                 Snap((FrameworkElement)window.Content,"remote-"+width+"-approval");
-                pane.DenyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var oldApprove=pane.AllowButton;pane.DenyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(!Complete(pending).Approved&&pane.Visibility==Visibility.Collapsed&&!pane.Pending,"deny clears prompt");
                 var allow=pane.AskAsync("تأیید آزمایشی","عملیات یک‌باره",life.Token,canRemember:true);
+                oldApprove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(!allow.IsCompleted,"old approval button cannot authorize new request");
                 pane.AllowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var decision=Complete(allow);Check(decision.Approved&&!decision.Remember,"explicit allow without durable trust");
                 var trust=pane.AskAsync("اعتماد آزمایشی","اختیاری",life.Token,canRemember:true);
