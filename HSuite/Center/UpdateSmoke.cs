@@ -17,7 +17,7 @@ namespace H.Center;
 internal sealed class UpdateSmoke : HttpMessageHandler
 {
     readonly byte[] payload="invalid installer"u8.ToArray();
-    string version="1.2.16",mode="ok";
+    string version=new Version(Updater.Current.Major,Updater.Current.Minor,Updater.Current.Build+1).ToString(),mode="ok";
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
     {
         if(mode=="offline")throw new HttpRequestException();
