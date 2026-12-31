@@ -10,16 +10,27 @@ public sealed class SuiteServer : IAsyncDisposable
     readonly ConcurrentDictionary<byte,(int value,long time)> live=new();
     readonly ConcurrentDictionary<byte,TaskCompletionSource<Request>> waiting=new();
     readonly ConcurrentDictionary<int,Task> handlers=new();
-    readonly string pipeName=Bus.Name;
+    readonly string pipeName;
+    readonly Func<bool> enabled;
+    readonly bool startRelays;
+    readonly Func<long> presenceTime;
+    public SuiteServer():this(Bus.Name,()=>Bus.Enabled,true){}
+    internal SuiteServer(string pipeName,Func<bool> enabled,bool startRelays=false,Func<long>? presenceTime=null){this.pipeName=pipeName;this.enabled=enabled;this.startRelays=startRelays;this.presenceTime=presenceTime??(()=>Environment.TickCount64);}
     Task? accept;
     int serial;
     public bool Running=>accept is {IsCompleted:false} && !stop.IsCancellationRequested;
-    public string Summary(){
-        long now=Environment.TickCount64;
-        return string.Join(Environment.NewLine,live.OrderBy(x=>x.Key).Where(x=>now-x.Value.time<16000)
-            .Select(x=>Bus.Ids[x.Key]+(x.Key switch{
-                2=>"  ·  "+x.Value.value+"%",3=>"  ·  "+x.Value.value+" downloads",
-                4=>"  ·  "+x.Value.value+" notebooks",_=>"  ·  online"})));
+    (byte id,int value)[] CurrentPresence(){
+        long now=presenceTime();
+        return live.OrderBy(x=>x.Key).Where(x=>now>=x.Value.time && now-x.Value.time<16000 && Bus.ValidPresence(x.Key,x.Value.value))
+            .Select(x=>(x.Key,x.Key is 2 or 3 or 4?x.Value.value:0)).ToArray();
+    }
+    public string Summary()=>Bus.FormatSummary(CurrentPresence());
+    byte[] EncodePresence(){
+        var snapshot=CurrentPresence();
+        var bytes=new byte[2+snapshot.Length*5];
+        bytes[0]=1;bytes[1]=(byte)snapshot.Length;
+        for(int i=0;i<snapshot.Length;i++){bytes[2+i*5]=snapshot[i].id;BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(3+i*5,4),snapshot[i].value);}
+        return bytes;
     }
     NamedPipeServerStream Open(bool first)=>new(pipeName,PipeDirection.InOut,32,PipeTransmissionMode.Byte,
         PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly|(first?PipeOptions.FirstPipeInstance:0));
@@ -27,9 +38,7 @@ public sealed class SuiteServer : IAsyncDisposable
     public void Start(){
         if(accept!=null)throw new InvalidOperationException("Create a new server instance.");
         var pipe=Open(true);
-        musicRelay=ManagedDownloadPipe.Relay(true);
-        downloadRelay=ManagedDownloadPipe.Relay(false);
-        downloadCenterRelay=DownloadCenterPipe.Relay();
+        if(startRelays){musicRelay=ManagedDownloadPipe.Relay(true);downloadRelay=ManagedDownloadPipe.Relay(false);downloadCenterRelay=DownloadCenterPipe.Relay();}
         accept=Task.Run(()=>Accept(pipe));
     }
     async Task Accept(NamedPipeServerStream next){
@@ -59,9 +68,10 @@ public sealed class SuiteServer : IAsyncDisposable
                 byte kind=frame[0],id=frame[1];
                 int value=BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(2));
                 bool ok=false;
-                if(!Bus.Enabled)return;
-                if(kind==1 && id<Bus.Ids.Length && value>=0 && value<=(id==2?100:1000000)){
-                    live[id]=(value,Environment.TickCount64);
+                if(!enabled())return;
+                if(kind==4 && id==0 && value==0){ await pipe.WriteAsync(EncodePresence().AsMemory(),token);return; }
+                if(kind==1 && Bus.ValidPresence(id,value)){
+                    live[id]=(value,presenceTime());
                     ok=true;
                 }else if(kind==2 && id is >=1 and <=6){
                     byte target=(byte)(id<=4?2:3);
@@ -79,7 +89,7 @@ public sealed class SuiteServer : IAsyncDisposable
                     try{
                         limit.CancelAfter(12000);
                         var req=await slot.Task.WaitAsync(token);
-                        if(Environment.TickCount64>req.Deadline||!Bus.Enabled)return;
+                        if(Environment.TickCount64>req.Deadline||!enabled())return;
                         limit.CancelAfter(2000);
                         frame[0]=req.Code;
                         await pipe.WriteAsync(frame.AsMemory(0,1),token);

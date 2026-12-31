@@ -15,4 +15,5 @@
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup><None Include="../PACKAGE.md" Pack="true" PackagePath="." /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Tests" /></ItemGroup>
 </Project>
