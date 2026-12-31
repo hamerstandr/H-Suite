@@ -21,7 +21,7 @@ public sealed class Studio : Window
         model=vm;
         Title="استودیوی صدا";
         Width=520; Height=420; MinWidth=390; MinHeight=330; ResizeMode=ResizeMode.CanResizeWithGrip; FlowDirection=model.UiFlowDirection; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        FontFamily=new FontFamily("Segoe UI, Tahoma"); UseLayoutRounding=true; SnapsToDevicePixels=true;
+        FontFamily=H.UI.Typography.Default; UseLayoutRounding=true; SnapsToDevicePixels=true;
         TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};
         H.UI.Glass.Attach(this,PlayerPalette.Dark);
         var panel=new StackPanel{Margin=new Thickness(16)};

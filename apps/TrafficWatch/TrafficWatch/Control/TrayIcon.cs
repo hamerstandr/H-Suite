@@ -84,7 +84,7 @@ namespace TrafficWatch.Control
             Style Stylecontent =null;
             if (App.IsWindows8orhigher() && _Style)
                 Stylecontent = App.Current.TryFindResource("ContextMenuDarkOnly") as Style;
-            ContextMenu cm = new ContextMenu { Style = Stylecontent, FlowDirection = FlowDirection.RightToLeft, FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Tahoma") };
+            ContextMenu cm = new ContextMenu { Style = Stylecontent, FlowDirection = FlowDirection.RightToLeft, FontFamily = H.UI.Typography.Default };
             //cm.Opacity = 0.9;
             //cm.FlowDirection = SystemSettings.IsRTL ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             if (_Style)

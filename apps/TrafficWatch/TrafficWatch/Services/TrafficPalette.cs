@@ -21,6 +21,7 @@ namespace TrafficWatch.Services
         internal static void Apply(ResourceDictionary resources,bool transparency=false)
         {
             bool dark=Dark, high=SystemParameters.HighContrast;
+            H.UI.SuiteControls.ApplyPalette(resources,dark);
             void Pair(string key,string night,string day,Brush accessible)=>resources[key]=high?accessible:Brush(dark?night:day);
             Pair("WindowBackground",transparency?"#EE142237":"#FF142237","#FFF0F5FA",SystemColors.WindowBrush);
             Pair("WindowForeground","#FFF1FAFF","#FF142F45",SystemColors.WindowTextBrush);

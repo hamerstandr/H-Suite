@@ -42,6 +42,7 @@ public static class Program
             return;
         }
         var app=new Application();
+        if(args.Length==1 && args[0]=="--test-typography"){app.ShutdownMode=ShutdownMode.OnExplicitShutdown;TypographySmoke.Run(app);return;}
         if(args.Length==1 && args[0]=="--test-wizard"){WizardSmoke.Run();return;}
         H.UI.Glass.Install(true);
         CenterChrome.Install(app);

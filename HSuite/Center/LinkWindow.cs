@@ -565,13 +565,13 @@ public sealed class LinkWindow:Window
         string? trustedDevice=null;
         string? stablePin=reconnect!=null&&cert!=null?ReconnectGrant.KeyPin(cert):null;
         bool TrustedValid()=>trustedDevice!=null && reconnect?.Invoke() is {} g && g.Device==trustedDevice && g.Active();
-        var page=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"companion.html"));
+        var page=H.UI.Typography.ApplyWebFont(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"companion.html")));
         app.Use(async(ctx,next)=>{
             var req=ctx.Request;
             if(reconnect!=null&&!ReconnectGrant.LocalPeer(ip,ctx.Connection.RemoteIpAddress)){ctx.Response.StatusCode=403;return;}
             ctx.Response.Headers["Cache-Control"]="no-store";
             ctx.Response.Headers["X-Content-Type-Options"]="nosniff";
-            ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; frame-ancestors 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'";
+            ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; frame-ancestors 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' data:; base-uri 'none'";
             ctx.Response.Headers["Referrer-Policy"]="no-referrer";
             if(req.Path!="/" && (req.Headers["Sec-Fetch-Site"]=="cross-site" ||
               (req.Method=="POST" && req.Headers["X-HSuite"]!="1") ||

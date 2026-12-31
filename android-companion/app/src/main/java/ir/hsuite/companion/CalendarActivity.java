@@ -40,13 +40,13 @@ public final class CalendarActivity extends Activity {
  private GradientDrawable glass(int top,int bottom,int border,int radius){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;}
  private LinearLayout vertical(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
  private LinearLayout row(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
- private TextView label(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(1),1.07f);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
+ private TextView label(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(1),1.07f);if(bold)v.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);return v;}
  private TextView text(LinearLayout host,String s,int size,int color,boolean bold){TextView v=label(s,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
  private LinearLayout card(){LinearLayout v=vertical();v.setBackground(glass(raised,surface,stroke,20));v.setPadding(dp(13),dp(12),dp(13),dp(12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));content.addView(v,p);return v;}
  private Button button(String text,boolean active,Runnable action){Button b=new Button(this);b.setText(text);b.setTextColor(active?onAccent:ink);b.setTextSize(13);b.setAllCaps(false);b.setMinHeight(dp(45));b.setMinimumHeight(dp(45));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(8),dp(4),dp(8),dp(4));b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,active?accent:stroke,12),null));b.setOnClickListener(v->action.run());return b;}
  private void addButton(LinearLayout row,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,p);}
  private void fullButton(LinearLayout parent,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));parent.addView(b,p);}
- private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
+ private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark);}
  private GradientDrawable circle(int fill,int border){GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(fill);d.setStroke(dp(1),border);return d;}
  private void icon(Button b,int drawable,int color){Drawable d=getDrawable(drawable);if(d!=null){d=d.mutate();d.setTint(color);d.setBounds(0,0,dp(18),dp(18));b.setCompoundDrawablesRelative(d,null,null,null);b.setCompoundDrawablePadding(dp(6));}}
  private void headerDate(){
@@ -69,7 +69,7 @@ public final class CalendarActivity extends Activity {
    LinearLayout clockGroup=vertical();
    if(compact){LinearLayout clockRow=row();hero.addView(clockRow);clockRow.addView(dial,new LinearLayout.LayoutParams(dp(52),dp(52)));clockRow.addView(clockGroup,new LinearLayout.LayoutParams(0,-2,1));}
    else second.addView(clockGroup,new LinearLayout.LayoutParams(dp(82),-2));
-   TextClock clock=new TextClock(this);clock.setFormat12Hour("HH:mm");clock.setFormat24Hour("HH:mm");clock.setTimeZone("Asia/Tehran");clock.setTextColor(Color.WHITE);clock.setTextSize(24);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clock.setGravity(Gravity.CENTER);clockGroup.addView(clock,new LinearLayout.LayoutParams(-1,-2));
+   TextClock clock=new TextClock(this);clock.setFormat12Hour("HH:mm");clock.setFormat24Hour("HH:mm");clock.setTimeZone("Asia/Tehran");clock.setTextColor(Color.WHITE);clock.setTextSize(24);clock.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);clock.setGravity(Gravity.CENTER);clockGroup.addView(clock,new LinearLayout.LayoutParams(-1,-2));
    TextView zone=text(clockGroup,"ساعت تهران",10,0xffd1f6ec,false);zone.setGravity(Gravity.CENTER);
    text(hero,"قمری محاسباتی است؛ رؤیت هلال ممکن است متفاوت باشد.",10,0xffd1f6ec,false);
  }

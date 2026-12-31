@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI, Tahoma" FlowDirection="RightToLeft" SnapsToDevicePixels="True" UseLayoutRounding="True">
+        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" FlowDirection="RightToLeft" SnapsToDevicePixels="True" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="SliderButtonStyle"
                TargetType="{x:Type RepeatButton}">

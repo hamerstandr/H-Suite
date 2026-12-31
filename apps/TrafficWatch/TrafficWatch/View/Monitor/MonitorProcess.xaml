@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:TrafficWatch.View.Monitor"
         xmlns:Controls="clr-namespace:TrafficWatch.Control"
         mc:Ignorable="d"
-        Title="پایش پردازش" Height="390" Width="460" MinWidth="380" MinHeight="320" ResizeMode="CanResizeWithGrip" Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}" FontFamily="Segoe UI, Tahoma" FlowDirection="RightToLeft" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        Title="پایش پردازش" Height="390" Width="460" MinWidth="380" MinHeight="320" ResizeMode="CanResizeWithGrip" Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" FlowDirection="RightToLeft" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Grid Margin="12" FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource AncestorType=Window}}" Background="{DynamicResource WindowBackground}">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Border Style="{StaticResource TrafficCard}"><StackPanel Orientation="Horizontal"><Image x:Name="Icons" Width="32" Height="32" Margin="0,0,10,0"/><TextBlock x:Name="Names" TextWrapping="Wrap" Text="&#1662;&#1585;&#1583;&#1575;&#1586;&#1588;" Foreground="{DynamicResource WindowForeground}" FontSize="17" VerticalAlignment="Center"/></StackPanel></Border>

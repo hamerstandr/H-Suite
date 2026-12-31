@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         SourceInitialized="Window_SourceInitialized"
-        Title="جزئیات پردازش" Height="310" Width="510" MinWidth="360" MinHeight="260" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="Segoe UI, Tahoma" Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
+        Title="جزئیات پردازش" Height="310" Width="510" MinWidth="360" MinHeight="260" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
 
     <Window.Resources>
         <Style TargetType="RowDefinition">

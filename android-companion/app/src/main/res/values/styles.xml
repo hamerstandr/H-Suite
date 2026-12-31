@@ -1,10 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="HSuiteAppDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="android:scrollbarThumbVertical">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarThumbHorizontal">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarTrackVertical">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarTrackHorizontal">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarSize">6dp</item>
+    </style>
+    <style name="HSuiteAppLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="android:scrollbarThumbVertical">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarThumbHorizontal">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarTrackVertical">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarTrackHorizontal">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarSize">6dp</item>
+    </style>
     <!-- Keep native dialog focus, scrolling and accessibility while matching H Suite accents. -->
     <style name="HSuiteDialogLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="android:scrollbarThumbVertical">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarThumbHorizontal">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarTrackVertical">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarTrackHorizontal">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarSize">6dp</item>
         <item name="android:colorAccent">#086D68</item>
     </style>
     <style name="HSuiteDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="android:scrollbarThumbVertical">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarThumbHorizontal">@drawable/suite_scroll_thumb</item>
+        <item name="android:scrollbarTrackVertical">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarTrackHorizontal">@drawable/suite_scroll_track</item>
+        <item name="android:scrollbarSize">6dp</item>
         <item name="android:colorAccent">#84E5D9</item>
     </style>
 </resources>

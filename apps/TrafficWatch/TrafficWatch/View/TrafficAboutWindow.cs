@@ -12,7 +12,7 @@ namespace TrafficWatch.View
         internal TrafficAboutWindow(string name,Version? version)
         {
             Title="درباره TrafficWatch";Width=420;Height=275;MinWidth=350;MinHeight=230;ResizeMode=ResizeMode.CanResizeWithGrip;
-            WindowStartupLocation=WindowStartupLocation.CenterScreen;FlowDirection=FlowDirection.RightToLeft;FontFamily=new FontFamily("Segoe UI, Tahoma");UseLayoutRounding=true;
+            WindowStartupLocation=WindowStartupLocation.CenterScreen;FlowDirection=FlowDirection.RightToLeft;FontFamily=H.UI.Typography.Default;UseLayoutRounding=true;
             Icon=new BitmapImage(new Uri("pack://application:,,,/TrafficWatch;component/Assets/traffic.ico"));
             H.UI.Glass.Attach(this,TrafficPalette.Dark);
             var panel=new StackPanel();

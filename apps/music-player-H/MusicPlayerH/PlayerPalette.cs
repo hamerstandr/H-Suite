@@ -26,6 +26,7 @@ internal static class PlayerPalette
 
     internal static void Install(ResourceDictionary resources)
     {
+        H.UI.SuiteControls.ApplyPalette(resources,Dark);
         void Set(string key, string dark, string light, Brush accessible)
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Dark ? dark : light));

@@ -90,7 +90,7 @@ public sealed class CalendarWindow : Window
     {
         this.store=store;remoteCache=new OccasionCache(store.OccasionsFolder);Title="H.Calendar • تقویم و برنامه‌ریزی";
         Width=940;Height=760;MinWidth=420;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        FlowDirection=reportStatus&&!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","studio-rtl.optin"))?FlowDirection.LeftToRight:FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=new FontFamily("Segoe UI, Tahoma");
+        FlowDirection=reportStatus&&!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","studio-rtl.optin"))?FlowDirection.LeftToRight:FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=H.UI.Typography.Default;
         Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;SnapsToDevicePixels=true;
         H.UI.Glass.Attach(this,CalendarVisuals.Dark);CalendarVisuals.Apply(this);
         TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};

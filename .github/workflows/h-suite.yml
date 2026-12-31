@@ -15,6 +15,7 @@ jobs:
         run: ./HSuite/Test.ps1
       - run: dotnet run --project apps/music-player-H/HSuite/Tests -c Release
       - run: dotnet run --project HSuite/Center -c Release -- --test-suite
+      - run: dotnet run --project HSuite/Center -c Release -- --test-typography
       - run: dotnet run --project HSuite/Center -c Release -- --test-wizard
       - run: dotnet run --project HSuite/Center -c Release -- --test-update "$env:RUNNER_TEMP/update-check"
       - run: node HSuite/Tests/browser-connector.cjs

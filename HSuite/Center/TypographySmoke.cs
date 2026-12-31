@@ -1,0 +1,69 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+
+namespace H.Center;
+internal static class TypographySmoke
+{
+    internal static void Run(Application app)
+    {
+        H.UI.Glass.Install();
+        var family=new FontFamily(new Uri("pack://application:,,,/"),"/H.UI;component/Fonts/#Vazirmatn");
+        const string sample="سلام فارسی، پ چ ژ گ، ۱۲۳۴۵۶۷۸۹۰";
+        foreach(var weight in new[]{FontWeights.Normal,FontWeights.Medium,FontWeights.SemiBold,FontWeights.Bold})
+        {
+            var face=new Typeface(family,FontStyles.Normal,weight,FontStretches.Normal);
+            if(!face.TryGetGlyphTypeface(out var glyph)||!glyph.FontUri.ToString().Contains("vazirmatn",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Vazirmatn resolved to fallback: "+weight);
+            if(sample.Any(c=>!glyph.CharacterToGlyphMap.ContainsKey(c)))throw new InvalidOperationException("Persian glyph coverage");
+        }
+        var web=H.UI.Typography.ApplyWebFont("<style>body{color:black}</style>");
+        if(!web.Contains("data:font/ttf;base64,")||!web.Contains("font-family:Vazirmatn"))throw new InvalidOperationException("Web font");
+        foreach(var dark in new[]{false,true})
+        foreach(var rtl in new[]{false,true})
+        {
+            H.UI.SuiteControls.ApplyPalette(app.Resources,dark);
+            var panel=new StackPanel();
+            var tabs=new TabControl{Height=120};
+            tabs.Items.Add(new TabItem{Header="دانلودها",Content=new TextBlock{Text="دانلودهای کامل‌شده"}});
+            tabs.Items.Add(new TabItem{Header="تنظیمات",Content=new TextBlock{Text="تنظیمات برنامه"}});
+            panel.Children.Add(tabs);
+            var input=new TextBox{Text=sample,FontSize=16,Padding=new Thickness(8,4),MinHeight=38,VerticalContentAlignment=VerticalAlignment.Center};
+            panel.Children.Add(input);
+            var scroll=new ScrollViewer{Height=120,Width=250,HorizontalScrollBarVisibility=ScrollBarVisibility.Visible,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,Content=new Border{Width=800,Height=600}};
+            panel.Children.Add(scroll);
+            var window=new Window{Width=490,Height=360,Content=panel,FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight,FontFamily=H.UI.Typography.Default,ShowInTaskbar=false};
+            window.Show();window.UpdateLayout();
+            try
+            {
+                var tab=(TabItem)tabs.Items[0];
+                tab.ApplyTemplate();if(tab.Template.FindName("Rim",tab) is not Border border||border.CornerRadius.TopLeft!=9)throw new InvalidOperationException("Missing shared pill tab");
+                tabs.SelectedIndex=1;window.UpdateLayout();
+                if(!((TabItem)tabs.Items[1]).IsSelected)throw new InvalidOperationException("Tab navigation");
+                if(!input.FontFamily.Source.Contains("Vazirmatn")||input.GetRectFromCharacterIndex(0).IsEmpty||input.GetRectFromCharacterIndex(sample.Length-1).IsEmpty)
+                    throw new InvalidOperationException("Persian text not laid out");
+                var formatted=new FormattedText(sample,CultureInfo.GetCultureInfo("fa-IR"),input.FlowDirection,new Typeface(input.FontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),input.FontSize,Brushes.Black,1);
+                if(formatted.Height>input.ActualHeight-input.Padding.Top-input.Padding.Bottom)throw new InvalidOperationException("Clipped Persian line");
+                foreach(var orientation in new[]{Orientation.Vertical,Orientation.Horizontal})
+                {
+                    var bar=Descendants<ScrollBar>(scroll).First(b=>b.Orientation==orientation);
+                    bar.ApplyTemplate();
+                    if(bar.Template.FindName("PART_Track",bar) is not Track track||track.Thumb.ActualWidth<=0||track.Thumb.ActualHeight<=0)throw new InvalidOperationException("Scrollbar track geometry");
+                    if(track.IsDirectionReversed!=(orientation==Orientation.Vertical))throw new InvalidOperationException("Scrollbar direction");
+                }
+                scroll.ScrollToVerticalOffset(60);scroll.ScrollToHorizontalOffset(50);window.UpdateLayout();
+                if(scroll.VerticalOffset<50||scroll.HorizontalOffset<40)throw new InvalidOperationException("Scrollbar movement");
+                Console.WriteLine($"Vazirmatn + tabs + horizontal/vertical scroll: dark={dark}, rtl={rtl} PASS");
+            }
+            finally{window.Close();}
+        }
+    }
+    private static System.Collections.Generic.IEnumerable<T> Descendants<T>(DependencyObject root) where T:DependencyObject
+    {
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++){var c=VisualTreeHelper.GetChild(root,i);if(c is T t)yield return t;foreach(var d in Descendants<T>(c))yield return d;}
+    }
+}

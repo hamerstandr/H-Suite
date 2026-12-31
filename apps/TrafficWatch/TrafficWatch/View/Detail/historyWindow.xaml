@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="تاریخچه پایش شبکه" Height="365" Width="340" MinHeight="310" MinWidth="300" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FlowDirection="RightToLeft" FontFamily="Segoe UI, Tahoma">
+        Title="تاریخچه پایش شبکه" Height="365" Width="340" MinHeight="310" MinWidth="300" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FlowDirection="RightToLeft" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma">
     <Window.Resources>
         <Style x:Key="SliderButtonStyle"
                TargetType="{x:Type RepeatButton}">

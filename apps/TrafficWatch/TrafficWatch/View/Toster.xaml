@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TrafficWatch.View"
         mc:Ignorable="d"
-        Title="پیام" Height="88" Width="320" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" Background="Transparent" Foreground="{DynamicResource WindowForeground}" FlowDirection="RightToLeft" ShowActivated="False" FontFamily="Segoe UI, Tahoma" AllowsTransparency="True" Opacity="0.95" Top="0" Topmost="True" Left="0" MouseDown="Window_MouseDown" Focusable="False">
+        Title="پیام" Height="88" Width="320" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" Background="Transparent" Foreground="{DynamicResource WindowForeground}" FlowDirection="RightToLeft" ShowActivated="False" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" AllowsTransparency="True" Opacity="0.95" Top="0" Topmost="True" Left="0" MouseDown="Window_MouseDown" Focusable="False">
     <!--<Window.Resources>
         <Storyboard x:Key="flyinStoryboard">
             <DoubleAnimation From="{Binding Location.FromLeft}" 

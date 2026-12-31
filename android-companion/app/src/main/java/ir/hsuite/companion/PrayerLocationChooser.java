@@ -21,7 +21,7 @@ final class PrayerLocationChooser {
  private void onTimeout(){cancel();message("موقعیت تازه دریافت نشد؛ شهر ثابت یا آخرین موقعیت تازهٔ مجاز استفاده می‌شود.");changed.run();}
  PrayerLocationChooser(Activity activity,CalendarPrefs data,boolean light,Runnable changed){this.activity=activity;this.data=data;this.light=light;this.changed=changed;}
  private int dp(int n){return Math.round(n*activity.getResources().getDisplayMetrics().density);}
- private AlertDialog.Builder dialog(){return new AlertDialog.Builder(activity,light?android.R.style.Theme_Material_Light_Dialog_Alert:android.R.style.Theme_Material_Dialog_Alert);}
+ private AlertDialog.Builder dialog(){return new AlertDialog.Builder(activity,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark);}
  private void message(String text){if(!activity.isFinishing()&&!activity.isDestroyed())Toast.makeText(activity,text,Toast.LENGTH_LONG).show();}
  void chooseCity(){
   LinearLayout box=new LinearLayout(activity);box.setOrientation(LinearLayout.VERTICAL);box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);box.setPadding(dp(14),dp(8),dp(14),dp(4));

@@ -5,7 +5,7 @@
         Title="پایش شبکه" Height="322" Width="292" MinWidth="264" Topmost="True"
         ShowInTaskbar="False" AllowsTransparency="True" SnapsToDevicePixels="True" UseLayoutRounding="True"
         WindowStyle="None" ResizeMode="NoResize" Background="Transparent" Foreground="{DynamicResource WindowForeground}"
-        FontFamily="Segoe UI, Tahoma" FlowDirection="RightToLeft" x:Name="VolumeWindow"
+        FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" FlowDirection="RightToLeft" x:Name="VolumeWindow"
         Deactivated="Window_Deactivated" PreviewKeyDown="Window_PreviewKeyDown"
         MouseEnter="G1_MouseEnter" MouseLeave="G1_MouseLeave" MouseLeftButtonDown="G1_MouseLeftButtonDown" MouseDown="VolumeWindow_MouseDown">
     <Window.Resources>
@@ -16,7 +16,7 @@
         </Style>
     </Window.Resources>
     <ScrollViewer x:Name="LayoutRoot" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" Focusable="False">
-        <Grid x:Name="G1" MinWidth="254" FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource AncestorType=Window}}" TextElement.Foreground="{DynamicResource WindowForeground}" TextElement.FontFamily="Segoe UI, Tahoma">
+        <Grid x:Name="G1" MinWidth="254" FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource AncestorType=Window}}" TextElement.Foreground="{DynamicResource WindowForeground}" TextElement.FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma">
             <Grid.Resources>
                 <Style TargetType="Label">
                     <Setter Property="Foreground" Value="{DynamicResource WindowForeground}"/>

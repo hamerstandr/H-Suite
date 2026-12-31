@@ -23,7 +23,7 @@ public final class PrayerAlertActivity extends Activity {
  }
  private TextView label(String text,int size,int color,boolean bold){
    TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);
-   v.setGravity(Gravity.CENTER);v.setPadding(dp(4),dp(5),dp(4),dp(5));if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;
+   v.setGravity(Gravity.CENTER);v.setPadding(dp(4),dp(5),dp(4),dp(5));if(bold)v.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);return v;
  }
  private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  private void add(LinearLayout l,View v){l.addView(v,new LinearLayout.LayoutParams(-1,-2));}
