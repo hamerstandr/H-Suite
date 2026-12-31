@@ -19,8 +19,8 @@ import java.util.*;
 
 public final class CalendarActivity extends Activity {
  private CalendarPrefs data;private OccasionTable occasions;private LocalDate selected;
- private int prayerPage=-1;private boolean prayers,light,prayerSettings,calendarAgenda,calendarTools,calendarSettings,returnToCalendarSettings;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
- private LinearLayout content;
+ private int prayerPage=-1,conversionMode=0;private boolean calendarConverter;private LocalDate converted;private String[] conversionInput=new String[]{"","",""};private boolean prayers,light,prayerSettings,calendarAgenda,calendarTools,calendarSettings,returnToCalendarSettings;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
+ private LinearLayout content;private Runnable conversionRefresh;
  private PrayerLocationChooser location;
  private final int NOTIFY_CODE=83,AUDIO_PICK=84;
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -30,10 +30,10 @@ public final class CalendarActivity extends Activity {
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    data=new CalendarPrefs(this);occasions=new OccasionTable(this);selected=LocalCalendar.today();
    prayers=getIntent().getBooleanExtra("prayers",false);
-   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");prayerSettings=state.getBoolean("prayerSettings");prayerPage=Math.max(-1,Math.min(3,state.getInt("prayerPage",-1)));calendarAgenda=state.getBoolean("calendarAgenda");calendarTools=state.getBoolean("calendarTools");calendarSettings=state.getBoolean("calendarSettings");returnToCalendarSettings=state.getBoolean("returnToCalendarSettings");}
+   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");prayerSettings=state.getBoolean("prayerSettings");prayerPage=Math.max(-1,Math.min(3,state.getInt("prayerPage",-1)));calendarAgenda=state.getBoolean("calendarAgenda");calendarTools=state.getBoolean("calendarTools");calendarSettings=state.getBoolean("calendarSettings");returnToCalendarSettings=state.getBoolean("returnToCalendarSettings");calendarConverter=state.getBoolean("calendarConverter");conversionMode=Math.max(0,Math.min(2,state.getInt("conversionMode")));String[] restored=state.getStringArray("conversionInput");if(restored!=null&&restored.length==3)conversionInput=restored;try{converted=LocalDate.parse(state.getString("converted",""));}catch(DateTimeException ignored){}if(calendarTools){calendarSettings=false;prayers=false;prayerSettings=false;calendarConverter=false;returnToCalendarSettings=true;}}
    light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);palette();location=new PrayerLocationChooser(this,data,light,()->{PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();});render();
  }
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putInt("prayerPage",prayerPage);state.putBoolean("calendarAgenda",calendarAgenda);state.putBoolean("calendarTools",calendarTools);state.putBoolean("calendarSettings",calendarSettings);state.putBoolean("returnToCalendarSettings",returnToCalendarSettings);}
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putInt("prayerPage",prayerPage);state.putBoolean("calendarAgenda",calendarAgenda);state.putBoolean("calendarTools",calendarTools);state.putBoolean("calendarSettings",calendarSettings);state.putBoolean("returnToCalendarSettings",returnToCalendarSettings);state.putBoolean("calendarConverter",calendarConverter);state.putInt("conversionMode",conversionMode);state.putStringArray("conversionInput",conversionInput);if(converted!=null)state.putString("converted",converted.toString());}
  @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers||calendarTools||calendarSettings)render();syncOfficial();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  @Override protected void onPause(){if(location!=null)location.cancel();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);super.onPause();}
  private void palette(){bg=light?0xffeef4f7:0xff0c162b;surface=light?0xfff9fcff:0xff172b40;raised=light?0xffe2eef1:0xff21394b;ink=light?0xff14263a:0xfff5fcff;muted=light?0xff465d70:0xffbdd3e0;accent=light?0xff086d68:0xff72e0ce;onAccent=light?Color.WHITE:0xff10323c;stroke=light?0xffb4ced6:0xff4b6a7c;}
@@ -77,13 +77,13 @@ public final class CalendarActivity extends Activity {
    FrameLayout root=new FrameLayout(this);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,light?0xffdae8ef:0xff263c53,bg}));
    ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
    content=vertical();content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);content.setPadding(dp(12),dp(12),dp(12),dp(20));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-   boolean setting=calendarSettings||(prayers&&prayerSettings);
+   boolean setting=calendarSettings||calendarTools||(prayers&&prayerSettings);
    LinearLayout hero=card();LinearLayout bar=row();hero.addView(bar);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_calendar_date);logo.setColorFilter(accent);bar.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
    LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);
-   String title=calendarSettings?"تنظیمات تقویم":prayers&&prayerSettings?(prayerPage<0?"تنظیمات اذان‌گو":prayerSettingTitle(prayerPage)):"تقویم و اوقات شرعی";
+   String title=calendarTools?"ابزارک‌ها و همگام‌سازی":calendarConverter?"ابزارهای تقویم":calendarSettings?"تنظیمات تقویم":prayers&&prayerSettings?(prayerPage<0?"تنظیمات اذان‌گو":prayerSettingTitle(prayerPage)):"تقویم و اوقات شرعی";
    text(heading,title,18,ink,true);text(heading,setting?"تنظیمات شخصی گوشی":prayers?"اوقات شرعی • زمان محلی مکان انتخابی":"آفلاین • ساعت تهران",11,accent,true);
    Button back=button("بازگشت",false,this::navigateBack);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
-   if(calendarSettings)buildCalendarSettings();
+   if(calendarTools)buildWidgetTools();else if(calendarConverter)buildDateTools();else if(calendarSettings)buildCalendarSettings();
    else if(prayers&&prayerSettings)buildPrayerSettings();
    else {
      LinearLayout tabs=row();hero.addView(tabs);
@@ -91,11 +91,11 @@ public final class CalendarActivity extends Activity {
      addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;prayerSettings=false;returnToCalendarSettings=false;render();});
      addButton(tabs,"تنظیمات",false,()->{calendarSettings=true;render();});
      if(prayers)buildPrayers();
-     else {if(!calendarTools)headerDate();LinearLayout subtabs=card();LinearLayout row=row();subtabs.addView(row);
+     else {headerDate();LinearLayout subtabs=card();LinearLayout row=row();subtabs.addView(row);
        addButton(row,"ماه",!calendarAgenda&&!calendarTools,()->{calendarAgenda=false;calendarTools=false;returnToCalendarSettings=false;render();});
        addButton(row,"برنامهٔ روز",calendarAgenda&&!calendarTools,()->{calendarAgenda=true;calendarTools=false;returnToCalendarSettings=false;render();});
-       addButton(row,"ابزارک‌ها",calendarTools,()->{calendarTools=true;returnToCalendarSettings=false;render();});
-       if(calendarTools)buildWidgetTools();else if(calendarAgenda)buildDayAgenda();else buildCalendar();
+       addButton(row,"ابزارهای تقویم",false,this::openDateTools);
+       if(calendarAgenda)buildDayAgenda();else buildCalendar();
      }
    }
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
@@ -110,7 +110,7 @@ public final class CalendarActivity extends Activity {
      if(prayerPage>=0){prayerPage=-1;render();return;}
      prayerSettings=false;if(returnToCalendarSettings){calendarSettings=true;prayers=false;returnToCalendarSettings=false;}render();return;
    }
-   if(!prayers&&calendarTools){calendarTools=false;if(returnToCalendarSettings){calendarSettings=true;returnToCalendarSettings=false;}render();return;}
+   if(calendarTools){calendarTools=false;calendarSettings=true;returnToCalendarSettings=false;render();return;}if(calendarConverter){calendarConverter=false;render();return;}
    finish();
  }
  private void openPrayerSettings(boolean fromCalendar){calendarSettings=false;prayers=true;prayerSettings=true;prayerPage=-1;returnToCalendarSettings=fromCalendar;render();}
@@ -123,7 +123,43 @@ public final class CalendarActivity extends Activity {
  private void buildCalendarSettings(){
    LinearLayout info=card();text(info,"تنظیمات تقویم",19,ink,true);text(info,"بخش موردنظر را انتخاب کنید؛ تنظیمات روی صفحه‌ای جدا باز می‌شوند.",13,muted,false);
    settingLink("اذان‌گو","شهر، منبع اوقات شرعی، صدا، صفحهٔ اذان و اعلان‌ها",()->openPrayerSettings(true));
-   settingLink("ابزارک‌ها و همگام‌سازی","افزودن و تنظیم ظاهر و اندازهٔ ابزارک‌های صفحهٔ اصلی",()->{calendarSettings=false;prayers=false;prayerSettings=false;calendarTools=true;returnToCalendarSettings=true;render();});
+   settingLink("ابزارک‌ها و همگام‌سازی","افزودن و تنظیم ظاهر و اندازهٔ ابزارک‌های صفحهٔ اصلی",()->{calendarSettings=false;prayers=false;prayerSettings=false;calendarTools=true;calendarConverter=false;returnToCalendarSettings=true;render();});
+ }
+ private void openDateTools(){
+   calendarConverter=true;conversionMode=0;converted=selected;setConversionInput(selected);render();
+ }
+ private void setConversionInput(LocalDate day){
+   int[] values=CalendarDateTools.parts(day,CalendarDateTools.Kind.values()[conversionMode]);
+   for(int i=0;i<3;i++)conversionInput[i]=Integer.toString(values[i]);
+ }
+ private EditText dateField(LinearLayout line,String title,int index){
+   LinearLayout column=vertical();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);line.addView(column,lp);
+   TextView caption=text(column,title,12,muted,true);EditText field=new EditText(this);field.setId(View.generateViewId());caption.setLabelFor(field.getId());
+   field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(17);field.setTypeface(getResources().getFont(R.font.vazirmatn));field.setGravity(Gravity.CENTER);field.setTextDirection(View.TEXT_DIRECTION_LTR);
+   field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(index==0?4:2)});field.setSingleLine(true);field.setMinHeight(dp(48));field.setPadding(dp(6),dp(5),dp(6),dp(5));field.setBackground(glass(surface,raised,stroke,12));field.setHint(index==0?"سال":index==1?"ماه":"روز");field.setText(conversionInput[index]);column.addView(field);
+   field.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int start,int count,int after){}public void onTextChanged(CharSequence t,int start,int before,int count){conversionInput[index]=t.toString();converted=null;if(conversionRefresh!=null)conversionRefresh.run();}public void afterTextChanged(android.text.Editable e){}});
+   return field;
+ }
+ private String conversionSummary(LocalDate day){
+   return CalendarPresentation.weekday(day)+"\nشمسی: "+LocalCalendar.fromGregorian(day).label()+"\nمیلادی: "+CalendarPresentation.gregorian(day)+"\nقمری (تقریبی): "+CalendarPresentation.hijri(day);
+ }
+ private void buildDateTools(){
+   conversionRefresh=null;
+   LinearLayout form=card();text(form,"تبدیل تاریخ",20,ink,true);
+   text(form,"تاریخ را وارد کنید؛ تبدیل شمسی، میلادی و قمری به‌صورت آفلاین انجام می‌شود.",13,muted,false);
+   LinearLayout modes=row();form.addView(modes);
+   String[] modesLabel={"شمسی","میلادی","قمری"};
+   for(int i=0;i<3;i++){final int mode=i;addButton(modes,modesLabel[i],conversionMode==i,()->{if(conversionMode==mode)return;LocalDate day=converted==null?selected:converted;try{CalendarDateTools.parts(day,CalendarDateTools.Kind.values()[mode]);conversionMode=mode;converted=day;setConversionInput(day);render();}catch(DateTimeException|IllegalArgumentException ex){toast("این تاریخ در تقویم قمری محاسباتی در دسترس نیست.");}});}
+   LinearLayout fields=row();fields.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);form.addView(fields);dateField(fields,"سال",0);dateField(fields,"ماه",1);dateField(fields,"روز",2);
+   text(form,"قمری محاسباتی است و ممکن است با رؤیت هلال یک روز اختلاف داشته باشد.",11,muted,false);
+   LinearLayout result=card();text(result,"نتیجهٔ تبدیل و فاصله تا امروز",19,ink,true);
+   TextView output=text(result,"",15,ink,false);TextView distance=text(result,"",13,accent,true);
+   Runnable refresh=()->{if(converted==null){output.setText("تاریخ معتبر وارد کنید و تبدیل را بزنید.");distance.setText("");return;}output.setText(conversionSummary(converted));long days=CalendarDateTools.daysFromToday(converted,LocalCalendar.today());distance.setText(days==0?"امروز":LocalCalendar.fa(Math.abs(days))+" روز "+(days>0?"مانده تا این تاریخ":"از این تاریخ گذشته"));};
+   conversionRefresh=refresh;
+   fullButton(form,"تبدیل تاریخ",true,()->{try{converted=CalendarDateTools.parse(CalendarDateTools.Kind.values()[conversionMode],conversionInput);refresh.run();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(content.getWindowToken(),0);}catch(DateTimeException|IllegalArgumentException ex){converted=null;output.setText("تاریخ نامعتبر یا خارج از بازهٔ پشتیبانی است؛ روز، ماه و سال را بررسی کنید.");distance.setText("");}});
+   fullButton(form,"تاریخ امروز",false,()->{LocalDate day=LocalCalendar.today();try{converted=day;setConversionInput(day);render();}catch(DateTimeException|IllegalArgumentException ex){toast("تاریخ قمری محاسباتی در دسترس نیست.");}});
+   fullButton(result,"کپی نتیجه",false,()->{if(converted==null){toast("ابتدا تاریخ را تبدیل کنید.");return;}((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("تبدیل تاریخ",conversionSummary(converted)));toast("نتیجه کپی شد.");});
+   fullButton(result,"نمایش در تقویم",false,()->{if(converted==null){toast("ابتدا تاریخ را تبدیل کنید.");return;}selected=converted;calendarConverter=false;calendarAgenda=false;render();});refresh.run();
  }
  private void move(int direction){LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);int y=d.year,m=d.month+direction;if(m<1){m=12;y--;}if(m>12){m=1;y++;}if(y<1300||y>1500)return;selected=LocalCalendar.toGregorian(y,m,1);render();}
  private void buildCalendar(){
@@ -176,9 +212,6 @@ public final class CalendarActivity extends Activity {
      for(CalendarPrefs.Entry e:entries){fullButton(personal,e.title,false,()->edit(e));}
      fullButton(personal,"⁺ افزودن رویداد یا یادداشت",true,()->edit(null));
    }catch(IllegalStateException corrupt){text(personal,"داده محلی قابل خواندن نیست؛ برای جلوگیری از بازنویسی، ویرایش غیرفعال شد.",13,muted,false);}
-   LinearLayout settings=card();text(settings,"ابزارک‌ها و همگام‌سازی",18,ink,true);
-   text(settings,"سه ابزارک بومی با ظاهر مستقل؛ مدیریت و به‌روزرسانی از یک صفحه.",12,muted,false);
-   fullButton(settings,"مدیریت ابزارک‌ها",true,()->{calendarTools=true;render();});
  }
  private void showDayTimes(){
    LinearLayout times=card();text(times,"اوقات شرعی • "+data.city().name,17,ink,true);
@@ -226,10 +259,6 @@ public final class CalendarActivity extends Activity {
    text(sync,"● آمادهٔ آفلاین",14,accent,true);
    text(sync,"تاریخ، مناسبت‌ها، تنظیمات و یادداشت‌های محلی بدون رایانه کار می‌کنند. ابزارک‌ها از دادهٔ همین گوشی به‌روزرسانی می‌شوند؛ یادداشت‌ها خودکار به رایانه ارسال نمی‌شوند.",12,muted,false);
    fullButton(sync,"به‌روزرسانی همهٔ ابزارک‌های فعال",true,()->{CalendarWidget.updateAll(this);toast("درخواست به‌روزرسانی ابزارک‌ها انجام شد");render();});
-   if(data.officialEnabled()){
-     text(sync,"اوقات شرعی: "+data.prayerSourceLabel(LocalDate.now(data.city().zone)),13,accent,true);
-     fullButton(sync,"بازبینی جدول رسمی اوقات شرعی",false,this::requestOfficial);
-   }else fullButton(sync,"انتخاب منبع اوقات شرعی",false,()->{openPrayerSettings(false);selectPrayerPage(0);});
  }
  private void buildWidgetCard(AppWidgetManager manager,int index){
    LinearLayout wrapper=card();LinearLayout head=row();wrapper.addView(head);
