@@ -5,26 +5,26 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         SourceInitialized="Window_SourceInitialized"
-        Title="جزئیات پردازش" Height="178.791" Width="500" MinWidth="300" MinHeight="190" WindowStartupLocation="CenterScreen">
+        Title="جزئیات پردازش" Height="310" Width="510" MinWidth="360" MinHeight="260" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="Segoe UI, Tahoma" Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}">
 
     <Window.Resources>
         <Style TargetType="RowDefinition">
-            <Setter Property="Height" Value="30"/>
+            <Setter Property="Height" Value="Auto"/>
         </Style>
         <Style TargetType="FrameworkElement" x:Key="BaseLabel">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style TargetType="FrameworkElement" x:Key="LeftLabel" BasedOn="{StaticResource BaseLabel}">
             <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="Margin" Value="15, 0, 0, 0"/>
+            <Setter Property="Margin" Value="5,7"/>
         </Style>
 
         <Style TargetType="FrameworkElement" x:Key="RightLabel" BasedOn="{StaticResource BaseLabel}">
-            <Setter Property="Margin" Value="15,0,15,0"/>
+            <Setter Property="Margin" Value="5,7"/>
         </Style>
     </Window.Resources>
 
-    <Grid Margin="0, 20, 0, 0" Name="ContentGrid">
+    <Border Style="{StaticResource TrafficCard}" Margin="10"><Grid Name="ContentGrid">
 
         <Grid.RowDefinitions>
             <RowDefinition/>
@@ -48,15 +48,10 @@
             <TextBlock Name="ProcessName" VerticalAlignment="Center" Text="نامشخص" />
         </DockPanel>
 
-        <TextBlock Name="ProcessPath" Grid.Row="2" Grid.Column="1" Style="{StaticResource RightLabel}"  />
-        <Button Name="OpenButton" Grid.Row="3" Grid.Column="1" Style="{StaticResource RightLabel}" HorizontalAlignment="Left" Click="OpenButton_Click">
-            <DockPanel>
-                <Image Name="OpenButtonImage" VerticalAlignment="Center" Height="{Binding ElementName=OpenButtonText, Path=FontSize}"/>
-                <TextBlock Name="OpenButtonText" VerticalAlignment="Center" Text="باز کردن مسیر فایل" />
-            </DockPanel>
-        </Button>
-        <Button Name="MonitorButton" Content="پایش پردازش" Grid.Row="3" Grid.Column="1" Style="{StaticResource RightLabel}" HorizontalAlignment="Left" Margin="166,5,0,6" Click="OpenButton_Click"/>
-
-
-    </Grid>
+        <TextBlock Name="ProcessPath" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" FlowDirection="LeftToRight" Style="{StaticResource RightLabel}"/>
+        <WrapPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0">
+            <Button Name="OpenButton" Margin="3" Click="OpenButton_Click" Style="{StaticResource TrafficButton}"><DockPanel><Image Name="OpenButtonImage" VerticalAlignment="Center" Height="{Binding ElementName=OpenButtonText,Path=FontSize}"/><TextBlock Name="OpenButtonText" VerticalAlignment="Center" Text="باز کردن مسیر فایل"/></DockPanel></Button>
+            <Button Name="MonitorButton" Content="پایش پردازش" Margin="3" Click="OpenButton_Click" Style="{StaticResource TrafficButton}"/>
+        </WrapPanel>
+    </Grid></Border>
 </Window>

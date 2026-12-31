@@ -23,9 +23,10 @@ namespace TrafficWatch
     {
         public App()
         {
-            H.UI.Glass.Install();
+            H.UI.Glass.Install(TrafficWatch.Services.TrafficPalette.Dark);
             InitializeComponent();
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--test-toast") >= 0) return;
+            TrafficWatch.Services.TrafficPalette.Apply(Resources);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--test-toast") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--test-visual") >= 0) return;
             _History = new History();
             udMap = new UDMap();
             portProcessMap = PortProcessMap.GetInstance();
@@ -57,6 +58,12 @@ namespace TrafficWatch
         
         private void Application_Startup(object sender, StartupEventArgs e)
         {
+            if (Array.IndexOf(e.Args,"--test-visual") >= 0)
+            {
+                ShutdownMode=ShutdownMode.OnExplicitShutdown;
+                Dispatcher.InvokeAsync(new Action(()=>VisualFixture.Run(this,e.Args)));
+                return;
+            }
             if (Array.IndexOf(e.Args, "--test-toast") >= 0)
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;

@@ -206,9 +206,7 @@ namespace TrafficWatch.Control
         public RelayCommand AboutCommand = new RelayCommand(About_Click);
         public static void About_Click()
         {
-            // MessageBox.Show("Company :pooi.moe\nEditor :hamerstandr")
-            string aboutItem = String.Format("نام برنامه : {0}\n نسخه: {1} ...", Name, version);
-            MessageBox.Show(aboutItem + "\n" + "تمام حقوق مادی و معنوی برنامه \n مربوط به حامد مومن میباشد.");
+            new TrafficWatch.View.TrafficAboutWindow(Name,version).ShowDialog();
         }
 
         public RelayCommand ExitCommand = new RelayCommand(Exit_Click);

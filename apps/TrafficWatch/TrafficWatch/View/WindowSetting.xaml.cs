@@ -21,10 +21,12 @@ namespace TrafficWatch
         private readonly DashboardAddonService _addonService;
         private Server _server;
         
-        public WindowSetting()
+        public WindowSetting() : this(false) { }
+        internal WindowSetting(bool layoutOnly)
         {
             InitializeComponent();
-            H.UI.Glass.Attach(this,true);
+            H.UI.Glass.Attach(this,TrafficPalette.Dark);
+            if(layoutOnly)return;
             Violet.IsChecked=H.Core.Bus.Violet;
             UsageTable.ItemsSource=(System.Collections.IEnumerable)Usage.Snapshot();
             ShareCompanionStatus.IsChecked = H.Core.Bus.Enabled;
@@ -60,7 +62,7 @@ namespace TrafficWatch
             button.IsEnabled=false;
             try {
                 var command=(H.Core.ActionCode)byte.Parse((string)button.Tag);
-                ResultLabel.Text=await H.Core.Bus.Send(command) ? "Command accepted" : "Check sharing, running apps and eligible items.";
+                ResultLabel.Text=await H.Core.Bus.Send(command) ? "فرمان پذیرفته شد." : "اشتراک‌گذاری، برنامه‌های فعال و موارد مجاز را بررسی کنید.";
             } catch(Exception ex) { ResultLabel.Text=ex.Message; }
             finally { button.IsEnabled=true; }
         }
@@ -546,29 +548,7 @@ namespace TrafficWatch
         {
             clicked = false;
         }
-        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
-        {
-            // Call UpdateTheme before UpdateWindowPosition in case sizes change with the theme.
-            if (App.IsWindows8orhigher())
-            {
-                ThemeService.UpdateThemeResources(Resources);
-                if (ThemeService.IsWindowTransparencyEnabled)
-                {
-                    BlurWindowExtensions.EnableBlur(this);
-                }
-                else
-                {
-                    BlurWindowExtensions.DisableBlur(this);
-                }
-            }
-            else
-            {
-                BlurWindowExtensions.SetGlass(this);
-                SolidColorBrush Color = (SolidColorBrush)FindResource("WindowForeground");
-                Color.Color = Colors.White; GBlur.Visibility = Visibility.Visible;
-            }
-
-        }
+        private void MainWindow_Loaded(object sender,RoutedEventArgs e) => TrafficPalette.Apply(Resources);
         void PnMouseDown(object sender, System.Windows.Input.MouseEventArgs e)
         {
             clicked = true;

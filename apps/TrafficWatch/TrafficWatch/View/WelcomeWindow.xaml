@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TrafficWatch | راه‌اندازی" ShowInTaskbar="True" ResizeMode="NoResize"
         Width="420" SizeToContent="Height" WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft"
-        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}">
-    <StackPanel Margin="24">
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource WindowForeground}">
+    <Border Style="{StaticResource TrafficCard}" Margin="12" Padding="20"><StackPanel>
         <TextBlock Text="پایش مصرف شبکه" FontSize="23" FontWeight="SemiBold" Margin="0,0,0,8"/>
         <TextBlock x:Name="StatusText" Text="در حال آماده‌سازی پایش شبکه و کارت‌های شبکه..." TextWrapping="Wrap" FontSize="14" Margin="0,0,0,14"/>
-        <ProgressBar x:Name="StartupProgress" Height="8" IsIndeterminate="True" Margin="0,0,0,16"/>
+        <ProgressBar x:Name="StartupProgress" Height="8" IsIndeterminate="True" Foreground="{DynamicResource TrafficAccent}" Margin="0,0,0,16"/>
         <TextBlock Text="در صورت طولانی شدن این مرحله، امکان خروج وجود دارد." TextWrapping="Wrap" Margin="0,0,0,12"/>
         <Button Content="خروج" Click="Exit_Click" MinHeight="38" MinWidth="100" HorizontalAlignment="Left"/>
-    </StackPanel>
+    </StackPanel></Border>
 </Window>

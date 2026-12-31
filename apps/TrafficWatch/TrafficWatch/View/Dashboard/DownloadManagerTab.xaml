@@ -21,19 +21,19 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0">
+                <StackPanel Grid.Column="0" Margin="3">
                     <TextBlock Text="&#1583;&#1575;&#1606;&#1604;&#1608;&#1583; &#1601;&#1593;&#1575;&#1604;:" FontWeight="Bold" Foreground="{DynamicResource WindowForeground}"/>
-                    <TextBlock x:Name="TxtActiveDownloads" Text="0" FontSize="18" Foreground="{DynamicResource WindowForeground}"/>
+                    <TextBlock x:Name="TxtActiveDownloads" Text="0" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1">
+                <StackPanel Grid.Column="1" Margin="3">
                     <TextBlock Text="&#1587;&#1585;&#1593;&#1578; &#1583;&#1585;&#1740;&#1575;&#1601;&#1578;:" FontWeight="Bold" Foreground="{DynamicResource WindowForeground}"/>
-                    <TextBlock x:Name="TxtDownloadSpeed" FlowDirection="LeftToRight" HorizontalAlignment="Right" Text="0 KB/s" FontSize="18" Foreground="{DynamicResource WindowForeground}"/>
+                    <TextBlock x:Name="TxtDownloadSpeed" FlowDirection="LeftToRight" HorizontalAlignment="Stretch" TextAlignment="Center" Text="0 KB/s" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2">
+                <StackPanel Grid.Column="2" Margin="3">
                     <TextBlock Text="&#1608;&#1590;&#1593;&#1740;&#1578;:" FontWeight="Bold" Foreground="{DynamicResource WindowForeground}"/>
-                    <TextBlock x:Name="TxtStatus" Text="قطع ارتباط" FontSize="18" Foreground="{DynamicResource WindowForeground}"/>
+                    <TextBlock x:Name="TxtStatus" Text="قطع ارتباط" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}"/>
                 </StackPanel>
             </Grid>
         </Border>

@@ -5,24 +5,24 @@
  <SolidColorBrush x:Key="TrafficMuted" Color="#FFC3D7E8"/>
  <SolidColorBrush x:Key="TrafficAccent" Color="#FF6CEBDD"/>
  <Style x:Key="TrafficCard" TargetType="Border">
-   <Setter Property="Background" Value="{StaticResource TrafficSurface}"/><Setter Property="BorderBrush" Value="{StaticResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="14"/>
+   <Setter Property="Background" Value="{DynamicResource TrafficSurface}"/><Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="14"/>
    <Style.Triggers><DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/><Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></DataTrigger></Style.Triggers>
  </Style>
  <Style x:Key="TrafficInput" TargetType="TextBox">
-   <Setter Property="Background" Value="#FF14283D"/><Setter Property="Foreground" Value="{StaticResource TrafficInk}"/><Setter Property="BorderBrush" Value="{StaticResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="6,3"/><Setter Property="MinHeight" Value="28"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Background" Value="{DynamicResource TrafficInputFill}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/><Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="6,3"/><Setter Property="MinHeight" Value="28"/><Setter Property="VerticalContentAlignment" Value="Center"/>
    <Style.Triggers>
-    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource TrafficAccent}"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource TrafficAccent}"/></Trigger>
     <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/><Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></DataTrigger>
    </Style.Triggers>
  </Style>
  <Style x:Key="TrafficTab" TargetType="TabItem">
-   <Setter Property="Foreground" Value="{StaticResource TrafficInk}"/><Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="2"/>
+   <Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/><Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="2"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
-     <Border x:Name="Rim" CornerRadius="10" Background="#263C56" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+     <Border x:Name="Rim" CornerRadius="10" Background="{DynamicResource TrafficControl}" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
      <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="Background" Value="#36566C"/></Trigger>
-      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Rim" Property="Background" Value="#32665F"/><Setter TargetName="Rim" Property="BorderBrush" Value="#6CEBDD"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="#C0FFF4"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="Background" Value="{DynamicResource TrafficHover}"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Rim" Property="Background" Value="{DynamicResource TrafficSelected}"/><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource TrafficAccent}"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource TrafficFocus}"/></Trigger>
       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".56"/></Trigger>
      </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
@@ -30,11 +30,11 @@
  </Style>
  <SolidColorBrush x:Key="TrafficSend" Color="#FFFFACAC"/>
  <Style x:Key="TrafficButton" TargetType="Button">
-   <Setter Property="Background" Value="#FF29455C"/><Setter Property="Foreground" Value="{DynamicResource WindowForeground}"/><Setter Property="BorderBrush" Value="{StaticResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12,7"/><Setter Property="MinHeight" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Background" Value="{DynamicResource TrafficControl}"/><Setter Property="Foreground" Value="{DynamicResource WindowForeground}"/><Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12,7"/><Setter Property="MinHeight" Value="32"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Rim" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/></Border><ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="Background" Value="#FF365A70"/></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Rim" Property="Background" Value="#FF1E354B"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="#FFC0FFF4"/><Setter TargetName="Rim" Property="BorderThickness" Value="2"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="Background" Value="{DynamicResource TrafficHover}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Rim" Property="Background" Value="{DynamicResource TrafficPressed}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource TrafficFocus}"/><Setter TargetName="Rim" Property="BorderThickness" Value="2"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rim" Property="Opacity" Value=".52"/></Trigger>
      <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter TargetName="Rim" Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"/><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"/></DataTrigger>
      <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"/><Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource TemplatedParent}}" Value="True"/></MultiDataTrigger.Conditions><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter TargetName="Rim" Property="BorderThickness" Value="2"/></MultiDataTrigger>
@@ -47,4 +47,27 @@
    <Setter Property="ItemTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" MaxWidth="220"/></DataTemplate></Setter.Value></Setter>
    <Style.Triggers><DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></DataTrigger></Style.Triggers>
  </Style>
+ <Style TargetType="Button" BasedOn="{StaticResource TrafficButton}"/>
+ <Style TargetType="TextBox" BasedOn="{StaticResource TrafficInput}"/>
+ <Style TargetType="PasswordBox">
+   <Setter Property="Background" Value="{DynamicResource TrafficInputFill}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="6,4"/><Setter Property="MinHeight" Value="30"/>
+ </Style>
+ <Style TargetType="DataGrid">
+   <Setter Property="Background" Value="{DynamicResource TrafficSurface}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="RowBackground" Value="{DynamicResource TrafficSurface}"/><Setter Property="AlternatingRowBackground" Value="{DynamicResource TrafficControl}"/>
+   <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource TrafficChartGrid}"/><Setter Property="VerticalGridLinesBrush" Value="{DynamicResource TrafficChartGrid}"/>
+   <Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HeadersVisibility" Value="Column"/>
+ </Style>
+ <Style TargetType="DataGridColumnHeader">
+   <Setter Property="Background" Value="{DynamicResource HeaderBackground}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/>
+   <Setter Property="Padding" Value="9,7"/><Setter Property="BorderBrush" Value="{DynamicResource TrafficRim}"/><Setter Property="BorderThickness" Value="0,0,0,1"/>
+ </Style>
+ <Style TargetType="DataGridRow">
+   <Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/>
+   <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource TrafficSelected}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/></Trigger></Style.Triggers>
+ </Style>
+ <Geometry x:Key="TrafficLogoGeometry">M2 18 H6 V8 H2 Z M9 18 H13 V2 H9 Z M16 18 H20 V12 H16 Z</Geometry>
+ <Geometry x:Key="TrafficSettingsGeometry">F0 M11 1 L14 1 L14.9 4.5 L18 6 L21.3 5 L23 8 L20.5 10.5 L20.5 13.5 L23 16 L21.3 19 L18 18 L14.9 19.5 L14 23 L11 23 L10 19.5 L7 18 L3.7 19 L2 16 L4.5 13.5 L4.5 10.5 L2 8 L3.7 5 L7 6 L10 4.5 Z M12.5 8 A4 4 0 1 0 12.5 16 A4 4 0 1 0 12.5 8 Z</Geometry>
 </ResourceDictionary>

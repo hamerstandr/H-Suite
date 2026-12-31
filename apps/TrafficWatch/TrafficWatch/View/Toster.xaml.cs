@@ -1,4 +1,4 @@
-﻿using TrafficWatch.Services;
+using TrafficWatch.Services;
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -16,10 +16,12 @@ namespace TrafficWatch.View
     public partial class Toster : Window
     {
         readonly System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer();
-        public Toster(string Message)
+        public Toster(string Message):this(Message,false){}
+        internal Toster(string Message,bool layoutOnly)
         {
             InitializeComponent();
             Text.Text = Message;
+            if(layoutOnly)return;
             InitializeTimer();
             UpdateWindowPosition();
             Loaded += Toster_Loaded;

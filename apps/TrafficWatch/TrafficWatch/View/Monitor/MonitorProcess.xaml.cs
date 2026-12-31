@@ -22,10 +22,13 @@ namespace TrafficWatch.View.Monitor
     public partial class MonitorProcess : Window
     {
         readonly int IDProcess;
-        public MonitorProcess(int IDProcess)
+        public MonitorProcess(int IDProcess):this(IDProcess,false){}
+        internal MonitorProcess(int IDProcess,bool layoutOnly)
         {
             InitializeComponent();
             this.IDProcess = IDProcess;
+            H.UI.Glass.Attach(this,TrafficWatch.Services.TrafficPalette.Dark);
+            if(layoutOnly)return;
             this.Closing += MonytorProcess_Closing;
             Init();
         }

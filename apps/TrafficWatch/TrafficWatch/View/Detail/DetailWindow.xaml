@@ -15,7 +15,7 @@
         MouseEnter="Window_MouseEnter"
         MouseLeave="Window_MouseLeave"
         MouseMove="Window_MouseMove"
-        Height="360" Width="340" MinHeight="260" MinWidth="300" Background="#F51C334C" AllowsTransparency="True" Foreground="White">
+        Height="360" Width="340" MinHeight="260" MinWidth="300" Background="{DynamicResource WindowBackground}" AllowsTransparency="True" Foreground="{DynamicResource WindowForeground}" FontFamily="Segoe UI, Tahoma" FlowDirection="RightToLeft" UseLayoutRounding="True">
 
     <Window.Resources>
         <WindowChrome x:Key="WindowChromeKey">
@@ -48,7 +48,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate>
-                                <Path Stretch="Uniform" Fill="#FFFFFFFF" Width="12" Height="12" Margin="0" RenderTransformOrigin="0.5,0.5">
+                                <Path Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="12" Height="12" Margin="0" RenderTransformOrigin="0.5,0.5">
                                     <Path.Data>
                                         <PathGeometry FillRule="Nonzero" Figures="M68.625,7.45333099365234L70.03125,9.89083099365234 63.2900352478027,15.0646600723267 56.8007774353027,20.883020401001 50.5634727478027,27.345911026001 44.578125,34.4533309936523 39.1259765625,41.8449325561523 34.48828125,49.1603622436523 30.6650390625,56.3996200561523 27.65625,63.5627059936523 25.59375,64.9220809936523 21,68.3908309936523 20.37890625,66.1877059936523 19.171875,62.9533309936523 18.09375,60.2814559936523 16.40478515625,56.2721786499023 14.8535146713257,52.9162216186523 13.4399404525757,50.2135848999023 12.1640625,48.1642684936523 10.93212890625,46.6393661499023 9.650390625,45.5099716186523 8.31884765625,44.7760848999023 6.9375,44.4377059936523 8.7744140625,42.9201278686523 10.48828125,41.8361434936523 12.0791015625,41.1857528686523 13.546875,40.9689559936523 15.5390625,41.6222763061523 17.625,43.5822372436523 19.8046875,46.8488388061523 22.078125,51.4220809936523 23.765625,55.1720809936523 28.12939453125,47.8888778686523 32.923828125,40.8986434936523 38.14892578125,34.2013778686523 43.8046875,27.7970809936523 49.7592735290527,21.832239151001 55.8808555603027,16.453332901001 62.1694297790527,11.6603631973267 68.625,7.45333099365234z" />
                                     </Path.Data>
@@ -74,7 +74,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate>
-                                <Path Stretch="Uniform" Fill="#FFFFFFFF" Width="12" Height="12" Margin="3" RenderTransformOrigin="0.5,0.5">
+                                <Path Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="12" Height="12" Margin="3" RenderTransformOrigin="0.5,0.5">
                                     <Path.Data>
                                         <PathGeometry FillRule="Nonzero" Figures="M19.125,22.3127059936523L20.49609375,27.073450088501 22.453125,31.6994285583496 24.99609375,36.1906394958496 28.125,40.5470809936523 29.15625,41.8595809936523 31.125,39.4689559936523 35.70703125,34.2394676208496 39.796875,30.5041160583496 43.39453125,28.262903213501 46.5,27.5158309936523 49.0664024353027,28.2072410583496 51.140625,30.2814559936523 52.078125,31.5939559936523 48.3369140625,33.6535263061523 44.37890625,36.5509872436523 40.2041015625,40.2863388061523 35.8125,44.8595809936523 33.890625,47.0158309936523 35.296875,48.5627059936523 39.48046875,52.6642684936523 43.5,55.5939559936523 47.35546875,57.3517684936523 51.046875,57.9377059936523 54.984375,57.4689559936523 53.8608360290527,59.6955184936523 52.8339805603027,61.5002059936523 51.9038047790527,62.8830184936523 51.0703125,63.8439559936523 49.2128868103027,64.9689559936523 46.78125,65.3439559936523 43.60546875,64.6964950561523 39.984375,62.7541122436523 35.91796875,59.5168075561523 31.40625,54.9845809936523 29.203125,52.5939559936523 28.03125,54.0939559936523 23.8916015625,59.1183700561523 20.23828125,62.7072372436523 17.0712890625,64.8605575561523 14.390625,65.5783309936523 12.5537109375,65.2033309936523 10.69921875,64.0783309936523 8.8271484375,62.2033309936523 6.9375,59.5783309936523 8.953125,59.8595809936523 12.12890625,59.2296981811523 15.515625,57.3400497436523 19.11328125,54.1906356811523 22.921875,49.7814559936523 24.75,47.4845809936523 23.4375,45.8908309936523 19.294921875,40.7931747436523 16.3359375,36.5158309936523 14.560546875,33.0587997436523 13.96875,30.4220809936523 14.2910146713257,28.719934463501 15.2578115463257,26.8009910583496 16.869140625,24.665246963501 19.125,22.3127059936523z" />
                                     </Path.Data>
@@ -251,8 +251,8 @@
 
     <Grid Background="Transparent" >
         <Grid.RowDefinitions>
-            <RowDefinition Height="25"/>
-            <RowDefinition Height="30"/>
+            <RowDefinition Height="35"/>
+            <RowDefinition Height="40"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
@@ -266,10 +266,10 @@
                 <DropShadowEffect ShadowDepth="0" BlurRadius="8"/>
             </ToggleButton.Effect>
         </ToggleButton>
-        <Button Grid.Row="0" Grid.Column="1" x:Name="ButtonClose" ToolTip="بستن"   Background="#02000000" Foreground="White" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
+        <Button Grid.Row="0" Grid.Column="1" x:Name="ButtonClose" ToolTip="بستن"   Background="#02000000" Foreground="{DynamicResource WindowForeground}" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
             <Viewbox >
                 <Grid Width="48" Height="48" Visibility="Visible">
-                    <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="#FFFFFFFF" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                    <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                         <Path.RenderTransform>
                             <TransformGroup>
                                 <TransformGroup.Children>
@@ -282,24 +282,20 @@
                 </Grid>
             </Viewbox>
         </Button>
-        <TextBox x:Name="TextSearsh" Background="Transparent" Foreground="White" Margin="10,0,93,0" Height="20" Grid.Row="1" SelectionBrush="#FFABADB3" BorderBrush="#FF949495" />
-        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition/>
-                <ColumnDefinition Width="55" />
-                <ColumnDefinition Width="55"/>
-                <ColumnDefinition Width="5"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="1" Content="▼" Foreground="#FFFB0303" Margin="0,5,0,0" ToolTip="دانلود" />
-            <Label Grid.Column="2" Content="▲" Foreground="#FF3AFF00" Margin="0,6,0,0" ToolTip="بارگذاری" />
+        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="مصرف پردازش‌ها" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="7,3">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="TextSearsh" Grid.Column="0" Style="{StaticResource TrafficInput}" Margin="3,0" MinHeight="29" AutomationProperties.Name="جستجوی پردازش" ToolTip="جستجوی پردازش"/>
+            <TextBlock Grid.Column="1" Text="↓ دریافت" Foreground="{DynamicResource TrafficAccent}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11"/>
+            <TextBlock Grid.Column="2" Text="↑ ارسال" Foreground="{DynamicResource TrafficSend}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11"/>
         </Grid>
 
-        <Grid Name="ContentGrid"
+        <Grid Name="ContentGrid" Margin="7,0"
                   Grid.Row="2" Grid.Column="0"
                   Grid.ColumnSpan="2">
             <Grid.Resources>
                 <Style TargetType="{x:Type RowDefinition}">
-                    <Setter Property="Height" Value="20"/>
+                    <Setter Property="Height" Value="23"/>
                 </Style>
                 <!--<Style TargetType="{x:Type SelectionMode}">
                     <Setter Property="Background" Value="Transparent"/>
@@ -311,7 +307,7 @@
                 </Style>-->
                 <Style TargetType="{x:Type TextBlock}">
                     <Setter Property="FontSize" Value="14"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Foreground" Value="{DynamicResource WindowForeground}"/>
                 </Style>
                 <Style TargetType="Image">
                     <Setter Property="Width" Value="15"/>
@@ -329,12 +325,12 @@
                     <Setter Property="FontSize"  Value="12"/>
                     <Setter Property="Padding" Value="0"/>
                     <Setter Property="Margin" Value="2,0,0,0"/>
-                    <Setter Property="Foreground" Value="#64A8E1"/> <!--#E5808080-->
+                    <Setter Property="Foreground" Value="{DynamicResource TrafficAccent}"/> <!--#E5808080-->
                     <Setter Property="VerticalContentAlignment" Value="Center"/>
                     <Setter Property="Content" Value="more"/>
                     <Style.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Foreground" Value="#1a11E0"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TrafficFocus}"/>
                         </Trigger>
                     </Style.Triggers>
                 </Style>
@@ -359,8 +355,8 @@
                 <ColumnDefinition Width="25"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="55"/>
-                <ColumnDefinition Width="55"/>
+                <ColumnDefinition Width="78"/>
+                <ColumnDefinition Width="78"/>
                 <ColumnDefinition Width="5"/>
             </Grid.ColumnDefinitions>
         </Grid>

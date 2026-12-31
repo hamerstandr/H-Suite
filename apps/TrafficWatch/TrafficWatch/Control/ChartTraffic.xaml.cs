@@ -148,74 +148,33 @@ namespace TrafficWatch.Control
             int pointCount = Math.Max(_downloadValues.Count, _uploadValues.Count);
             double xStep = width / Math.Max(pointCount - 1, 1);
 
-            // Create download path
-            var downloadGeometry = new StreamGeometry();
-            using (var context = downloadGeometry.Open())
+            // Subtle mathematical grid and two truthful lines. The upload line is dashed,
+            // so weak colour perception and monochrome mode do not hide the distinction.
+            for(int i=1;i<=3;i++)
             {
-                context.BeginFigure(new Point(0, height), false, false);
-                
-                for (int i = 0; i < _downloadValues.Count; i++)
-                {
-                    double x = i * xStep;
-                    double y = height - ((_downloadValues[i] - yMin) / (yMax - yMin)) * height;
-                    y = Math.Max(0, Math.Min(height, y));
-                    
-                    if (i == 0)
-                        context.LineTo(new Point(x, y), true, false);
-                    else
-                        context.LineTo(new Point(x, y), true, false);
-                }
-                
-                context.LineTo(new Point(width, height), true, false);
-                context.LineTo(new Point(0, height), true, false);
+                var line=new Line{X1=0,X2=width,Y1=height*i/4,Y2=height*i/4,StrokeThickness=.8,Opacity=.6};
+                line.SetResourceReference(Shape.StrokeProperty,"TrafficChartGrid");_chartCanvas.Children.Add(line);
             }
-            downloadGeometry.Freeze();
-
-            _downloadPath = new Path
+            Path Series(List<double> values,string stroke,bool dashed)
             {
-                Data = downloadGeometry,
-                Fill = SystemParameters.HighContrast ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(24, 108, 235, 221)),
-                Stroke = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromRgb(108, 235, 221)),
-                StrokeThickness = 2
-            };
-            _chartCanvas.Children.Add(_downloadPath);
-
-            // Create upload path
-            if (_uploadValues.Count > 0)
-            {
-                var uploadGeometry = new StreamGeometry();
-                using (var context = uploadGeometry.Open())
+                var geometry=new StreamGeometry();
+                using(var context=geometry.Open())
                 {
-                    context.BeginFigure(new Point(0, height), false, false);
-                    
-                    for (int i = 0; i < _uploadValues.Count; i++)
-                    {
-                        double x = i * xStep;
-                        double val = i < _uploadValues.Count ? _uploadValues[i] : 0;
-                        double y = height - ((val - yMin) / (yMax - yMin)) * height;
-                        y = Math.Max(0, Math.Min(height, y));
-                        
-                        if (i == 0)
-                            context.LineTo(new Point(x, y), true, false);
-                        else
-                            context.LineTo(new Point(x, y), true, false);
+                    for(int i=0;i<values.Count;i++){
+                        double y=height-((values[i]-yMin)/(yMax-yMin))*height;
+                        if(!double.IsFinite(y))y=height;
+                        var point=new Point(i*xStep,Math.Max(0,Math.Min(height,y)));
+                        if(i==0)context.BeginFigure(point,false,false);else context.LineTo(point,true,false);
                     }
-                    
-                    context.LineTo(new Point(width, height), true, false);
-                    context.LineTo(new Point(0, height), true, false);
                 }
-                uploadGeometry.Freeze();
-
-                _uploadPath = new Path
-                {
-                    Data = uploadGeometry,
-                    Fill = SystemParameters.HighContrast ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(18, 255, 158, 158)),
-                    Stroke = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromRgb(255, 158, 158)),
-                    StrokeThickness = 2,
-                    StrokeDashArray = new DoubleCollection { 3, 2 }
-                };
-                _chartCanvas.Children.Add(_uploadPath);
+                geometry.Freeze();
+                var path=new Path{Data=geometry,StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};
+                path.SetResourceReference(Shape.StrokeProperty,stroke);
+                if(dashed)path.StrokeDashArray=new DoubleCollection{3,2};
+                return path;
             }
+            _downloadPath=Series(_downloadValues,"TrafficAccent",false);_chartCanvas.Children.Add(_downloadPath);
+            if(_uploadValues.Count>0){_uploadPath=Series(_uploadValues,"TrafficSend",true);_chartCanvas.Children.Add(_uploadPath);}
         }
 
         private double GetMaxValue()

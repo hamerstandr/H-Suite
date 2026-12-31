@@ -9,22 +9,6 @@
         Background="{DynamicResource WindowBackground}"
         Title="MainWindow" Height="450" Width="800" AllowsTransparency="True" WindowStyle="None">
     <Window.Resources>
-        <SolidColorBrush x:Key="WindowForeground"
-                         Color="#F1FAFF" />
-        <SolidColorBrush x:Key="WindowBackground"
-                         Color="#142237" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackBackground"
-                         Color="#39FFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumb"
-                         Color="#FF339933" />
-        <SolidColorBrush x:Key="HeaderBackground"
-                         Color="#FFFFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbHover"
-                         Color="Red" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbPressed"
-                         Color="Yellow" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackFill"
-                         Color="#FF339933" />
 
 
         <Style x:Key="SliderButtonStyle"
@@ -125,10 +109,10 @@
         </ControlTemplate>
     </Window.Resources>
     <Grid>
-        <StackPanel Orientation="Horizontal" Height="25" HorizontalAlignment="Right"  VerticalAlignment="Top" Background="#CC515050">
-            <Button x:Name="ButtonMinimized" Width="45" Height="25" Content="-" FontSize="18" Foreground="#FFFFFBFB" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click"/>
-            <Button x:Name="ButtonMaximized" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="White" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
-            <Button x:Name="ButtonClose" Width="55" ToolTip="Close" Height="25" Content="X" Background="#02000000" Foreground="White" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}"/>
+        <StackPanel Orientation="Horizontal" Height="25" HorizontalAlignment="Right"  VerticalAlignment="Top" Background="{DynamicResource HeaderBackground}">
+            <Button x:Name="ButtonMinimized" Width="45" Height="25" Content="-" FontSize="18" Foreground="{DynamicResource WindowForeground}" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click"/>
+            <Button x:Name="ButtonMaximized" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="{DynamicResource WindowForeground}" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
+            <Button x:Name="ButtonClose" Width="55" ToolTip="Close" Height="25" Content="X" Background="#02000000" Foreground="{DynamicResource WindowForeground}" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}"/>
         </StackPanel>
     </Grid>
 </Window>

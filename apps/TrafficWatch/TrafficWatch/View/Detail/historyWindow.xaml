@@ -7,24 +7,8 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="تاریخچه پایش شبکه" Height="265" Width="230"  AllowsTransparency="True" WindowStyle="None">
+        Title="تاریخچه پایش شبکه" Height="365" Width="340" MinHeight="310" MinWidth="300" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FlowDirection="RightToLeft" FontFamily="Segoe UI, Tahoma">
     <Window.Resources>
-        <SolidColorBrush x:Key="WindowForeground"
-                         Color="#F1FAFF" />
-        <SolidColorBrush x:Key="WindowBackground"
-                         Color="#142237" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackBackground"
-                         Color="#39FFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumb"
-                         Color="#FF339933" />
-        <SolidColorBrush x:Key="HeaderBackground"
-                         Color="#FFFFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbHover"
-                         Color="Red" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbPressed"
-                         Color="Yellow" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackFill"
-                         Color="#FF339933" />
         <Style x:Key="SliderButtonStyle"
                TargetType="{x:Type RepeatButton}">
             <Setter Property="OverridesDefaultStyle"
@@ -301,11 +285,11 @@
             </Grid.Effect>
         </Grid>
         <StackPanel>
-            <StackPanel Orientation="Horizontal" Height="25" HorizontalAlignment="Right"  VerticalAlignment="Top" Background="#CC515050" Margin="0,0,0,20">
-                <Button x:Name="ButtonMinimized" Width="45" Height="25" Foreground="#FFFFFBFB" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click">
+            <StackPanel Visibility="Collapsed" Orientation="Horizontal" Height="25" HorizontalAlignment="Right"  VerticalAlignment="Top" Background="{DynamicResource HeaderBackground}" Margin="0,0,0,20">
+                <Button x:Name="ButtonMinimized" Width="45" Height="25" Foreground="{DynamicResource WindowForeground}" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click">
                     <Viewbox>
                         <Grid Width="48" Height="48" Visibility="Visible">
-                            <Path Data="M0,0L32,0 32,5.3 0,5.3z" Stretch="Uniform" Fill="#FFFFFFFF" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                            <Path Data="M0,0L32,0 32,5.3 0,5.3z" Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                                 <Path.RenderTransform>
                                     <TransformGroup>
                                         <RotateTransform Angle="0" />
@@ -316,11 +300,11 @@
                         </Grid>
                     </Viewbox>
                 </Button>
-                <Button x:Name="ButtonMaximized" IsEnabled="False" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="White" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
-                <Button x:Name="ButtonClose" Width="55" ToolTip="بستن" Height="25"  Background="#02000000" Foreground="White" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
+                <Button x:Name="ButtonMaximized" IsEnabled="False" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="{DynamicResource WindowForeground}" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
+                <Button x:Name="ButtonClose" Width="55" ToolTip="بستن" Height="25"  Background="#02000000" Foreground="{DynamicResource WindowForeground}" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
                     <Viewbox >
                         <Grid Width="48" Height="48" Visibility="Visible">
-                            <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="#FFFFFFFF" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                            <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                                 <Path.RenderTransform>
                                     <TransformGroup>
                                         <RotateTransform Angle="0" />
@@ -332,34 +316,25 @@
                     </Viewbox>
                 </Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="10,0,0,0" >
-                <TextBlock Text="&#1576;&#1740;&#1588;&#1740;&#1606;&#1607; &#1583;&#1585;&#1740;&#1575;&#1601;&#1578;:"/>
-                <TextBlock Text="{Binding MaxSpeed, Mode=OneWay}"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="10,15,0,0">
-                <TextBlock Text="&#1575;&#1585;&#1587;&#1575;&#1604; &#1575;&#1605;&#1585;&#1608;&#1586;:" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                <TextBlock Text="{Binding Dayupload, Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
-                <TextBlock Text="&#1583;&#1585;&#1740;&#1575;&#1601;&#1578; &#1575;&#1605;&#1585;&#1608;&#1586;:" HorizontalAlignment="Left" VerticalAlignment="Top"   Margin="10,0"/>
-                <TextBlock Text="{Binding Daydownload, Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
-                <TextBlock Text="&#1575;&#1585;&#1587;&#1575;&#1604; &#1605;&#1575;&#1607;:" HorizontalAlignment="Left" VerticalAlignment="Top"   Margin="10,0"/>
-                <TextBlock Text="{Binding Monthupload, Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
-                <TextBlock Text="&#1583;&#1585;&#1740;&#1575;&#1601;&#1578; &#1605;&#1575;&#1607;:" HorizontalAlignment="Left" VerticalAlignment="Top"   Margin="10,0"/>
-                <TextBlock Text="{Binding Monthdownload, Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
-                <TextBlock Text="&#1705;&#1604; &#1575;&#1585;&#1587;&#1575;&#1604;:" HorizontalAlignment="Left" VerticalAlignment="Top"   Margin="10,0"/>
-                <TextBlock Text="{Binding Totalupload,Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
-                <TextBlock Text="&#1705;&#1604; &#1583;&#1585;&#1740;&#1575;&#1601;&#1578;:" HorizontalAlignment="Left" VerticalAlignment="Top"   Margin="10,0"/>
-                <TextBlock Text="{Binding Totaldownload,Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0"/>
-            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <Border Style="{StaticResource TrafficCard}" Margin="10">
+                <StackPanel>
+                  <TextBlock Text="تاریخچه مصرف" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                  <TextBlock Text="بیشینه دریافت" Foreground="{DynamicResource TrafficMuted}" FontSize="12"/>
+                  <TextBlock Text="{Binding MaxSpeed, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" FlowDirection="LeftToRight"/>
+                  <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel Margin="3"><TextBlock Text="دریافت امروز" Foreground="{DynamicResource TrafficAccent}"/><TextBlock Text="{Binding Daydownload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="3"><TextBlock Text="ارسال امروز" Foreground="{DynamicResource TrafficSend}"/><TextBlock Text="{Binding Dayupload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Grid.Row="1" Margin="3,8"><TextBlock Text="دریافت ماه" Foreground="{DynamicResource TrafficAccent}"/><TextBlock Text="{Binding Monthdownload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Grid.Column="1" Grid.Row="1" Margin="3,8"><TextBlock Text="ارسال ماه" Foreground="{DynamicResource TrafficSend}"/><TextBlock Text="{Binding Monthupload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Grid.Row="2" Margin="3"><TextBlock Text="کل دریافت" Foreground="{DynamicResource TrafficAccent}"/><TextBlock Text="{Binding Totaldownload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="3"><TextBlock Text="کل ارسال" Foreground="{DynamicResource TrafficSend}"/><TextBlock Text="{Binding Totalupload}" FontWeight="SemiBold" FlowDirection="LeftToRight"/></StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </ScrollViewer>
         </StackPanel>
         
     </Grid>

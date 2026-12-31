@@ -1,4 +1,4 @@
-﻿using TrafficWatch.Services;
+using TrafficWatch.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,9 +20,12 @@ namespace TrafficWatch.View.Detail
     /// </summary>
     public partial class historyWindow : Window
     {
-        public historyWindow()
+        public historyWindow() : this(false) { }
+        internal historyWindow(bool layoutOnly)
         {
             InitializeComponent();
+            H.UI.Glass.Attach(this,TrafficPalette.Dark);
+            if(layoutOnly)return;
             Init();
             Data.Initialize();
         }
@@ -49,32 +52,7 @@ namespace TrafficWatch.View.Detail
         {
             clicked = false;
         }
-        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
-        {
-            // Call UpdateTheme before UpdateWindowPosition in case sizes change with the theme.
-            if (App.IsWindows8orhigher())
-            {
-                ThemeService.UpdateThemeResources(Resources);
-                
-                if (ThemeService.IsWindowTransparencyEnabled)
-                {
-                    BlurWindowExtensions.EnableBlur(this);
-                }
-                else
-                {
-                    BlurWindowExtensions.DisableBlur(this);
-                }
-                SolidColorBrush Color = (SolidColorBrush)FindResource("WindowForeground");
-                Color.Color = Colors.White;
-            }
-            else
-            {
-                BlurWindowExtensions.SetGlass(this);
-                SolidColorBrush Color = (SolidColorBrush)FindResource("WindowForeground");
-                Color.Color = Colors.White; GBlur.Visibility = Visibility.Visible;
-            }
-
-        }
+        private void MainWindow_Loaded(object sender,RoutedEventArgs e) => TrafficPalette.Apply(Resources);
         void PnMouseDown(object sender, System.Windows.Input.MouseEventArgs e)
         {
             clicked = true;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -28,10 +28,16 @@ namespace TrafficWatch.View.Detail
 
         }
 
+        internal ProcessDetailWindow(bool layoutOnly)
+        {
+            InitializeComponent();
+            H.UI.Glass.Attach(this,TrafficWatch.Services.TrafficPalette.Dark);
+        }
         public ProcessDetailWindow(ProcessView tempP)
         {
             this.Process = tempP;
             InitializeComponent();
+            H.UI.Glass.Attach(this,TrafficWatch.Services.TrafficPalette.Dark);
             ProcessID.Text = Process.ID + "";
             if (Process.SuccessGetInfo)
             {

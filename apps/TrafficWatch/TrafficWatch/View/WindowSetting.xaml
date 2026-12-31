@@ -7,24 +7,8 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI, Tahoma">
+        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI, Tahoma" FlowDirection="RightToLeft" SnapsToDevicePixels="True" UseLayoutRounding="True">
     <Window.Resources>
-        <SolidColorBrush x:Key="WindowForeground"
-                         Color="#F1FAFF" />
-        <SolidColorBrush x:Key="WindowBackground"
-                         Color="#142237" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackBackground"
-                         Color="#39FFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumb"
-                         Color="#FF339933" />
-        <SolidColorBrush x:Key="HeaderBackground"
-                         Color="#FFFFFFFF" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbHover"
-                         Color="Red" />
-        <SolidColorBrush x:Key="CottonSwabSliderThumbPressed"
-                         Color="Yellow" />
-        <SolidColorBrush x:Key="CottonSwabSliderTrackFill"
-                         Color="#FF339933" />
         <Style x:Key="SliderButtonStyle"
                TargetType="{x:Type RepeatButton}">
             <Setter Property="OverridesDefaultStyle"
@@ -135,16 +119,16 @@
   Grid.ColumnSpan="2"
   CornerRadius="2"
   Background="{x:Null}"
-  BorderBrush="#404040"
+  BorderBrush="{DynamicResource TrafficRim}"
   BorderThickness="1" />
                 <Border 
   Grid.Column="0"
   CornerRadius="2,0,0,2" 
   Margin="1" 
   Background="{x:Null}" 
-  BorderBrush="#404040"
+  BorderBrush="{DynamicResource TrafficRim}"
   BorderThickness="0,0,1,0" />
-                <Border Grid.Column="1" Background="Silver">
+                <Border Grid.Column="1" Background="{DynamicResource TrafficControl}">
                     <Path 
   x:Name="Arrow"
   Grid.Column="1"     
@@ -224,7 +208,7 @@
           MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                     <Border 
             x:Name="DropDownBorder"
-            Background="#FFFFFF"
+            Background="{DynamicResource TrafficInputFill}"
             BorderThickness="1"
             BorderBrush="#888888"/>
                                     <ScrollViewer Margin="4,6,4,6" SnapsToDevicePixels="True">
@@ -297,11 +281,11 @@
                 <BlurEffect Radius="5" KernelType="Gaussian"/>
             </Grid.Effect>
         </Grid>
-        <StackPanel Orientation="Horizontal" Height="25" HorizontalAlignment="Right" Margin="0,0,0,0" VerticalAlignment="Top" Background="#CC515050">
-            <Button x:Name="ButtonMinimized" Width="45" Height="25" Foreground="#FFFFFBFB" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click">
+        <StackPanel Visibility="Collapsed" Orientation="Horizontal" Height="25" HorizontalAlignment="Right" Margin="0,0,0,0" VerticalAlignment="Top" Background="{DynamicResource HeaderBackground}">
+            <Button x:Name="ButtonMinimized" Width="45" Height="25" Foreground="{DynamicResource WindowForeground}" Background="#02000000" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMinimized_Click">
                 <Viewbox>
                     <Grid Width="48" Height="48" Visibility="Visible">
-                        <Path Data="M0,0L32,0 32,5.3 0,5.3z" Stretch="Uniform" Fill="#FFFFFFFF" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                        <Path Data="M0,0L32,0 32,5.3 0,5.3z" Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                             <Path.RenderTransform>
                                 <TransformGroup>
                                     <TransformGroup.Children>
@@ -314,11 +298,11 @@
                     </Grid>
                 </Viewbox>
             </Button>
-            <Button x:Name="ButtonMaximized" IsEnabled="False" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="White" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
-            <Button x:Name="ButtonClose" Width="55" ToolTip="بستن" Height="25"  Background="#02000000" Foreground="White" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
+            <Button x:Name="ButtonMaximized" IsEnabled="False" Width="45" Height="25" Content="¨" FontSize="14" FontFamily="Wingdings" Background="#02000000" Foreground="{DynamicResource WindowForeground}" Template="{DynamicResource ButtonMaxMinTemplate}" BorderBrush="{x:Null}" Click="ButtonMaximized_Click" />
+            <Button x:Name="ButtonClose" Width="55" ToolTip="بستن" Height="25"  Background="#02000000" Foreground="{DynamicResource WindowForeground}" FontSize="18" Click="ButtonClose_Click" BorderBrush="{x:Null}" Template="{DynamicResource ButtonCloseTemplate}">
                 <Viewbox >
                     <Grid Width="48" Height="48" Visibility="Visible">
-                        <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="#FFFFFFFF" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                        <Path Data="M0,0L8.934021,0 16,7.5419992 23.062012,0 32,0 20.468018,12.315997 31.94397,24.570001 23.013977,24.570001 16.000977,17.083998 8.9890137,24.570001 0.052001953,24.570001 11.530029,12.315997z" Stretch="Uniform" Fill="{DynamicResource WindowForeground}" Width="26" Height="26" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                             <Path.RenderTransform>
                                 <TransformGroup>
                                     <TransformGroup.Children>
@@ -334,7 +318,7 @@
         </StackPanel>
         
         <!-- TabControl برای تنظیمات -->
-        <TabControl Margin="12,36,12,12" Background="Transparent" BorderThickness="0"><TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
+        <TabControl Margin="12" Background="Transparent" BorderThickness="0"><TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
             <TabItem Header="H Suite">
  <Border Style="{StaticResource TrafficCard}" Margin="6">
  <DockPanel>
@@ -350,9 +334,9 @@
  </WrapPanel>
  <CheckBox x:Name="Violet" Content="&#1588;&#1740;&#1588;&#1607; &#1576;&#1606;&#1601;&#1588; &#1583;&#1585; &#1607;&#1605;&#1607; &#1576;&#1585;&#1606;&#1575;&#1605;&#1607;&#8204;&#1607;&#1575;" Click="PickGlass" Foreground="{DynamicResource WindowForeground}"/>
  <TextBlock x:Name="ResultLabel" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}" Text="&#1576;&#1585;&#1575;&#1740; &#1575;&#1585;&#1587;&#1575;&#1604; &#1601;&#1585;&#1605;&#1575;&#1606;&#1548; &#1587;&#1585;&#1608;&#1585; &#1605;&#1585;&#1705;&#1586;&#1740; H Suite &#1585;&#1575; &#1585;&#1608;&#1588;&#1606; &#1705;&#1606;&#1740;&#1583;."/>
- <TextBlock Margin="0,6" Foreground="{DynamicResource WindowForeground}" Text="Attributed IPv4 traffic this session • bytes"/>
+ <TextBlock Margin="0,6" Foreground="{DynamicResource WindowForeground}" Text="مصرف IPv4 همین نشست (بایت)"/>
  </StackPanel>
- <DataGrid x:Name="UsageTable" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"/>
+ <DataGrid x:Name="UsageTable" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"><DataGrid.Columns><DataGridTextColumn Header="برنامه" Binding="{Binding Application}" Width="120" MinWidth="100"/><DataGridTextColumn Header="ارسال (بایت)" Binding="{Binding UploadBytes}" Width="111" MinWidth="100"/><DataGridTextColumn Header="دریافت (بایت)" Binding="{Binding DownloadBytes}" Width="111" MinWidth="100"/></DataGrid.Columns></DataGrid>
  </DockPanel></Border></TabItem>
  <TabItem Header="شبکه">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -383,7 +367,7 @@
                                    Margin="0,0,0,15"/>
                         
                         <!-- فعال/غیرفعال کردن سرور -->
-                        <Border Background="#2361CFC8" CornerRadius="14" Padding="14" BorderBrush="#66FFFFFF" BorderThickness="1" Margin="0,0,0,12">
+                        <Border Background="{DynamicResource TrafficSurface}" CornerRadius="14" Padding="14" BorderBrush="{DynamicResource TrafficRim}" BorderThickness="1" Margin="0,0,0,12">
                             <StackPanel>
                                 <CheckBox x:Name="ShareCompanionStatus" Content="مدیریت توسط H Suite" IsEnabled="False" Foreground="{DynamicResource WindowForeground}"/>
                                 <TextBlock Text="Music Player H · progress %   /   DownloadManagerH · list size   /   ToDoHWork2 · notebook count"
@@ -424,7 +408,7 @@
                                   Padding="10">
                             <StackPanel>
                                 <CheckBox x:Name="chkSecurityEnabled" 
-                                          Content="Enable Security (Token Authentication)" 
+                                          Content="فعال‌سازی احراز هویت با توکن"
                                           Foreground="{DynamicResource WindowForeground}"
                                           Margin="0,0,0,10"
                                           Checked="chkSecurityEnabled_Checked"

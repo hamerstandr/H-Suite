@@ -12,29 +12,7 @@ namespace TrafficWatch.Services
 
         public static void UpdateThemeResources(ResourceDictionary dictionary)
         {
-            if (!SystemParameters.HighContrast)
-            {
-                foreach (string key in new[]{"TrafficMuted","TrafficAccent","TrafficSend"}) dictionary.Remove(key);
-                dictionary["WindowBackground"] = new SolidColorBrush(Color.FromArgb((byte)(IsWindowTransparencyEnabled ? 238 : 255), 20, 34, 55));
-                dictionary["WindowForeground"] = new SolidColorBrush(Color.FromRgb(238, 248, 255));
-                dictionary["HeaderBackground"] = new SolidColorBrush(Color.FromArgb(220, 36, 61, 82));
-                dictionary["CottonSwabSliderThumb"] = new SolidColorBrush(Color.FromRgb(136, 255, 244));
-                dictionary["CottonSwabSliderTrackFill"] = new SolidColorBrush(Color.FromRgb(50, 207, 194));
-                dictionary["CottonSwabSliderThumbHover"] = new SolidColorBrush(Color.FromRgb(192, 230, 255));
-                dictionary["CottonSwabSliderThumbPressed"] = new SolidColorBrush(Color.FromRgb(156, 169, 252));
-                return;
-            }
-            dictionary["WindowBackground"] = SystemColors.WindowBrush;
-            dictionary["TrafficMuted"] = SystemColors.WindowTextBrush;
-            dictionary["TrafficAccent"] = SystemColors.WindowTextBrush;
-            dictionary["TrafficSend"] = SystemColors.WindowTextBrush;
-
-            dictionary["WindowForeground"] = SystemColors.WindowTextBrush;
-            ReplaceBrush(dictionary, "CottonSwabSliderThumb", "ImmersiveSystemAccent");
-            ReplaceBrushWithOpacity(dictionary, "HeaderBackground", "ImmersiveSystemAccent", 0.4);
-            ReplaceBrush(dictionary, "CottonSwabSliderTrackFill", "ImmersiveSystemAccentLight1");
-            SetBrush(dictionary, "CottonSwabSliderThumbHover", "ImmersiveControlDarkSliderThumbHover");
-            SetBrush(dictionary, "CottonSwabSliderThumbPressed", "ImmersiveControlDarkSliderThumbHover");
+            TrafficPalette.Apply(dictionary, IsWindowTransparencyEnabled);
         }
 
         private static Color GetWindowBackgroundColor()

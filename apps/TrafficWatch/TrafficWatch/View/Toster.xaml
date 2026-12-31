@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TrafficWatch.View"
         mc:Ignorable="d"
-        Title="پیام" Height="25" Width="150" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" Background="Red" AllowsTransparency="True" Opacity="0.95" Top="0" Topmost="True" Left="0" MouseDown="Window_MouseDown" Focusable="False">
+        Title="پیام" Height="88" Width="320" ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="None" Background="Transparent" Foreground="{DynamicResource WindowForeground}" FlowDirection="RightToLeft" ShowActivated="False" FontFamily="Segoe UI, Tahoma" AllowsTransparency="True" Opacity="0.95" Top="0" Topmost="True" Left="0" MouseDown="Window_MouseDown" Focusable="False">
     <!--<Window.Resources>
         <Storyboard x:Key="flyinStoryboard">
             <DoubleAnimation From="{Binding Location.FromLeft}" 
@@ -50,8 +50,16 @@
         </EventTrigger>
 
     </Window.Triggers>-->
-    <Grid>
-        <TextBlock x:Name="Text" Margin="5,5,0,0" TextWrapping="Wrap" Text="پیام" Foreground="White" HorizontalAlignment="Left" Width="148"/>
-
-    </Grid>
+    <Border Style="{StaticResource TrafficCard}" Padding="11">
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Width="38" Height="38" Background="{DynamicResource TrafficSelected}" CornerRadius="10" Margin="0,0,10,0">
+                <Path Data="{StaticResource TrafficLogoGeometry}" Fill="{DynamicResource TrafficAccent}" Width="25" Height="25" Stretch="Uniform" FlowDirection="LeftToRight"/>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="پایش شبکه" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource WindowForeground}"/>
+                <TextBlock x:Name="Text" Margin="0,4,0,0" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Text="اعلان" Foreground="{DynamicResource WindowForeground}" FontSize="12"/>
+            </StackPanel>
+        </Grid>
+    </Border>
 </Window>

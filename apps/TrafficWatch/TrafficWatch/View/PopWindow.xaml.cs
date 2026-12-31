@@ -74,10 +74,12 @@ namespace TrafficWatch
         
         private readonly Control.TrayIcon _trayIcon;
         public static PopWindow Me;
-        public PopWindow()
+        public PopWindow() : this(false) { }
+        internal PopWindow(bool layoutOnly)
         {
             (Application.Current as App)?.StartupPhase("main-view-xaml");
             InitializeComponent();
+            if(layoutOnly)return;
             Me = this;
             (Application.Current as App)?.StartupPhase("main-view-tray");
             _trayIcon = Control.TrayIcon.GetInstance();
@@ -97,8 +99,8 @@ namespace TrafficWatch
             R2.Height = new GridLength(1, GridUnitType.Auto);
             R1.Height = new GridLength(0);
             R0.Height = new GridLength(0);
-            Arrow1.Stroke = this.Foreground;
-            Arrow2.Stroke = this.Foreground;
+
+
 
             (Application.Current as App)?.StartupPhase("main-view-settings");
             var t = Program.ReadSetting("TopWindows", "0");

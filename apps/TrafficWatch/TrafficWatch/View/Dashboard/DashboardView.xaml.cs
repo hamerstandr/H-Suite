@@ -15,9 +15,11 @@ namespace TrafficWatch.View.Dashboard
         private readonly DashboardAddonService _addonService;
         private readonly Dictionary<string, UserControl> _addonViews;
 
-        public DashboardView()
+        public DashboardView():this(false){}
+        internal DashboardView(bool layoutOnly)
         {
             InitializeComponent();
+            if(layoutOnly)return;
             _addonService = DashboardAddonService.Instance;
             _addonViews = new Dictionary<string, UserControl>();
             

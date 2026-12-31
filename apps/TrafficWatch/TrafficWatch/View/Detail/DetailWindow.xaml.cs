@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -22,13 +22,15 @@ namespace TrafficWatch.View
     /// </summary>
     public partial class DetailWindow : Window
     {
-        public DetailWindow(ICanMoveDetailWindowToRightPlace canMove)
+        public DetailWindow(ICanMoveDetailWindowToRightPlace canMove):this(canMove,false){}
+        internal DetailWindow(ICanMoveDetailWindowToRightPlace canMove,bool layoutOnly)
         {
             this.canMove = canMove;
             asynShow = new Run(AsynShow);
             asynHide = new Run(AsynHide);
             InitializeComponent();
             InitializeContent();
+            if(layoutOnly)return;
             IsVisibleChanged += DetailWindow_IsVisibleChanged;
         }
 
@@ -71,6 +73,7 @@ namespace TrafficWatch.View
                 Grid.SetColumn(name, 1);
                 Grid.SetRow(name, i);
                 name.VerticalAlignment = VerticalAlignment.Center;
+                name.TextTrimming=TextTrimming.CharacterEllipsis;
                 ContentGrid.Children.Add(name);
                 names[i] = name;
 
@@ -85,6 +88,7 @@ namespace TrafficWatch.View
                 Grid.SetColumn(down, 3);
                 Grid.SetRow(down, i);
                 down.HorizontalAlignment = HorizontalAlignment.Right;
+                down.FlowDirection=FlowDirection.LeftToRight;down.FontSize=11;down.Margin=new Thickness(3,0,3,0);down.TextTrimming=TextTrimming.CharacterEllipsis;down.SetResourceReference(TextBlock.ForegroundProperty,"TrafficAccent");
                 down.VerticalAlignment = VerticalAlignment.Center;
                 ContentGrid.Children.Add(down);
                 downs[i] = down;
@@ -93,6 +97,7 @@ namespace TrafficWatch.View
                 Grid.SetColumn(up, 4);
                 Grid.SetRow(up, i);
                 up.HorizontalAlignment = HorizontalAlignment.Right;
+                up.FlowDirection=FlowDirection.LeftToRight;up.FontSize=11;up.Margin=new Thickness(3,0,3,0);up.TextTrimming=TextTrimming.CharacterEllipsis;up.SetResourceReference(TextBlock.ForegroundProperty,"TrafficSend");
                 up.VerticalAlignment = VerticalAlignment.Center;
                 ContentGrid.Children.Add(up);
                 ups[i] = up;
