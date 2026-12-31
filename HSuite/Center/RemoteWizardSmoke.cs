@@ -35,7 +35,7 @@ internal static class RemoteWizardSmoke
             if(string.IsNullOrEmpty(output))return;
             Directory.CreateDirectory(output);
             var bmp=new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth),(int)Math.Ceiling(visual.ActualHeight),96,96,PixelFormats.Pbgra32);
-            var drawing=new DrawingVisual();using(var dc=drawing.RenderOpen()){var area=new Rect(0,0,visual.ActualWidth,visual.ActualHeight);dc.DrawRectangle(CenterChrome.Surface,null,area);dc.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},null,area);}bmp.Render(drawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,name+".png"));png.Save(file);
+            var drawing=new DrawingVisual();using(var dc=drawing.RenderOpen()){var area=new Rect(0,0,visual.ActualWidth,visual.ActualHeight);dc.DrawRectangle(CenterChrome.Surface,null,area);if(visual.FlowDirection==FlowDirection.RightToLeft)dc.PushTransform(new ScaleTransform(-1,1,area.Width/2,0));dc.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},null,area);if(visual.FlowDirection==FlowDirection.RightToLeft)dc.Pop();}bmp.Render(drawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,name+".png"));png.Save(file);
         }
         foreach(var width in new[]{440d,680d}){
             var window=new LinkWindow("remote",null,true){Width=width,Height=720,FlowDirection=FlowDirection.RightToLeft,Opacity=0,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
@@ -54,7 +54,7 @@ internal static class RemoteWizardSmoke
                 }
                 var pane=window.WizardApproval;
                 using var life=new CancellationTokenSource();
-                var pending=pane.AskAsync("درخواست اتصال آزمایشی","نشان آزمایشی 1234-ABCD-5678. فقط پس از تطبیق تأیید کنید.",life.Token,canRemember:true);
+                var pending=pane.AskAsync("درخواست اتصال آزمایشی","نشان آزمایشی \u200e1234-ABCD-5678\u200e. فقط پس از تطبیق تأیید کنید.",life.Token,canRemember:true);
                 window.UpdateLayout();
                 Check(pane.Pending&&pane.Visibility==Visibility.Visible&&pane.RememberToggle.IsChecked==false,"visible inline prompt without default trust");
                 Check(!Complete(pane.AskAsync("درخواست دیگر","نباید جایگزین شود.",life.Token)).Approved,"concurrent request denied");

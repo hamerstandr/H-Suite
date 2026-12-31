@@ -106,7 +106,7 @@ public sealed class LinkWindow:Window
             services.Children.Add(new TextBlock{Text="کنترل پخش رایانه و صف دانلود پس از اتصال فعال است؛ خدمات دلخواه را در مجوزها انتخاب کنید. فایل و فهرست پخش فقط در همین نشست به اشتراک گذاشته می‌شوند.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
             permissions.Children.Add(CenterChrome.Heading("lock","انتخاب خدمات و مجوزها",20));
             permissions.Children.Add(new TextBlock{Text="دو گزینهٔ شبکهٔ محلی و نمایش نام/حجم دانلود کامل روشن‌اند؛ تمامی مجوزهای حساس و اعتماد پیش‌فرض خاموش‌اند. انتخاب‌ها را بررسی کنید و سپس از صفحهٔ اتصال نشست را آغاز کنید.",TextWrapping=TextWrapping.Wrap});
-            panel.Children.Add(scopeSummary);permissions.Children.Add(allowLocalNetwork);
+            panel.Children.Add(scopeSummary);permissions.Children.Add(allowLocalNetwork);permissions.Children.Add(allowCompletedSnapshot);
             settings.Children.Add(CenterChrome.Heading("settings","تنظیمات دریافت",20));
             activity.Children.Add(CenterChrome.Heading("desktop","وضعیت ارتباط و انتقال",20));
         }else shell.Children.Add(Scroll(panel));
@@ -177,7 +177,7 @@ public sealed class LinkWindow:Window
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         permissions.Children.Add(manageTrust);permissions.Children.Add(trustedPanel);
-        if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(allowCompletedSnapshot);permissions.Children.Add(rememberReconnect);permissions.Children.Add(phoneDownloads);
+        if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(rememberReconnect);permissions.Children.Add(phoneDownloads);
             permissions.Children.Add(new TextBlock{Text="اشتراک فایل‌های منتخب و فهرست پخش فقط نشست یک‌باره است. با اعتماد ماندگار، این گزینه‌ها غیرفعال می‌شوند.",Foreground=CenterChrome.Muted,TextWrapping=TextWrapping.Wrap});
             phoneDownloads.IsEnabled=false;
             allowLocalNetwork.Style=SwitchStyle();allowCompletedSnapshot.Style=SwitchStyle();
