@@ -19,22 +19,22 @@ import java.util.*;
 
 public final class CalendarActivity extends Activity {
  private CalendarPrefs data;private OccasionTable occasions;private LocalDate selected;
- private int prayerPage;private boolean prayers,light,prayerSettings,calendarAgenda,calendarTools;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
+ private int prayerPage=-1;private boolean prayers,light,prayerSettings,calendarAgenda,calendarTools,calendarSettings,returnToCalendarSettings;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
  private LinearLayout content;
  private PrayerLocationChooser location;
  private final int NOTIFY_CODE=83,AUDIO_PICK=84;
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override public void onCreate(Bundle state){
    super.onCreate(state);
-   if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
+   if(Build.VERSION.SDK_INT>=33){setRecentsScreenshotEnabled(false);getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);}
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    data=new CalendarPrefs(this);occasions=new OccasionTable(this);selected=LocalCalendar.today();
    prayers=getIntent().getBooleanExtra("prayers",false);
-   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");prayerSettings=state.getBoolean("prayerSettings");prayerPage=Math.max(0,Math.min(3,state.getInt("prayerPage",0)));calendarAgenda=state.getBoolean("calendarAgenda");calendarTools=state.getBoolean("calendarTools");}
+   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");prayerSettings=state.getBoolean("prayerSettings");prayerPage=Math.max(-1,Math.min(3,state.getInt("prayerPage",-1)));calendarAgenda=state.getBoolean("calendarAgenda");calendarTools=state.getBoolean("calendarTools");calendarSettings=state.getBoolean("calendarSettings");returnToCalendarSettings=state.getBoolean("returnToCalendarSettings");}
    light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);palette();location=new PrayerLocationChooser(this,data,light,()->{PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();});render();
  }
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putInt("prayerPage",prayerPage);state.putBoolean("calendarAgenda",calendarAgenda);state.putBoolean("calendarTools",calendarTools);}
- @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers||calendarTools)render();syncOfficial();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putInt("prayerPage",prayerPage);state.putBoolean("calendarAgenda",calendarAgenda);state.putBoolean("calendarTools",calendarTools);state.putBoolean("calendarSettings",calendarSettings);state.putBoolean("returnToCalendarSettings",returnToCalendarSettings);}
+ @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers||calendarTools||calendarSettings)render();syncOfficial();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  @Override protected void onPause(){if(location!=null)location.cancel();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);super.onPause();}
  private void palette(){bg=light?0xffeef4f7:0xff0c162b;surface=light?0xfff9fcff:0xff172b40;raised=light?0xffe2eef1:0xff21394b;ink=light?0xff14263a:0xfff5fcff;muted=light?0xff465d70:0xffbdd3e0;accent=light?0xff086d68:0xff72e0ce;onAccent=light?Color.WHITE:0xff10323c;stroke=light?0xffb4ced6:0xff4b6a7c;}
  private GradientDrawable glass(int top,int bottom,int border,int radius){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;}
@@ -77,13 +77,51 @@ public final class CalendarActivity extends Activity {
    FrameLayout root=new FrameLayout(this);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,light?0xffdae8ef:0xff263c53,bg}));
    ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
    content=vertical();content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);content.setPadding(dp(12),dp(12),dp(12),dp(20));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+   boolean setting=calendarSettings||(prayers&&prayerSettings);
    LinearLayout hero=card();LinearLayout bar=row();hero.addView(bar);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_calendar_date);logo.setColorFilter(accent);bar.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
-   LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);text(heading,"تقویم و اوقات شرعی",18,ink,true);text(heading,prayers?"اوقات شرعی • زمان محلی مکان انتخابی":"آفلاین • ساعت تهران",11,accent,true);
-   Button back=button("بازگشت",false,this::finish);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
-   LinearLayout tabs=row();hero.addView(tabs);addButton(tabs,"تقویم",!prayers,()->{prayers=false;render();});addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;render();});
-   if(prayers)buildPrayers();else {if(!calendarTools)headerDate();LinearLayout subtabs=card();LinearLayout row=row();subtabs.addView(row);addButton(row,"ماه",!calendarAgenda&&!calendarTools,()->{calendarAgenda=false;calendarTools=false;render();});addButton(row,"برنامهٔ روز",calendarAgenda&&!calendarTools,()->{calendarAgenda=true;calendarTools=false;render();});addButton(row,"ابزارک‌ها",calendarTools,()->{calendarTools=true;render();});if(calendarTools)buildWidgetTools();else if(calendarAgenda)buildDayAgenda();else buildCalendar();}
+   LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);
+   String title=calendarSettings?"تنظیمات تقویم":prayers&&prayerSettings?(prayerPage<0?"تنظیمات اذان‌گو":prayerSettingTitle(prayerPage)):"تقویم و اوقات شرعی";
+   text(heading,title,18,ink,true);text(heading,setting?"تنظیمات شخصی گوشی":prayers?"اوقات شرعی • زمان محلی مکان انتخابی":"آفلاین • ساعت تهران",11,accent,true);
+   Button back=button("بازگشت",false,this::navigateBack);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
+   if(calendarSettings)buildCalendarSettings();
+   else if(prayers&&prayerSettings)buildPrayerSettings();
+   else {
+     LinearLayout tabs=row();hero.addView(tabs);
+     addButton(tabs,"تقویم",!prayers,()->{prayers=false;prayerSettings=false;returnToCalendarSettings=false;render();});
+     addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;prayerSettings=false;returnToCalendarSettings=false;render();});
+     addButton(tabs,"تنظیمات",false,()->{calendarSettings=true;render();});
+     if(prayers)buildPrayers();
+     else {if(!calendarTools)headerDate();LinearLayout subtabs=card();LinearLayout row=row();subtabs.addView(row);
+       addButton(row,"ماه",!calendarAgenda&&!calendarTools,()->{calendarAgenda=false;calendarTools=false;returnToCalendarSettings=false;render();});
+       addButton(row,"برنامهٔ روز",calendarAgenda&&!calendarTools,()->{calendarAgenda=true;calendarTools=false;returnToCalendarSettings=false;render();});
+       addButton(row,"ابزارک‌ها",calendarTools,()->{calendarTools=true;returnToCalendarSettings=false;render();});
+       if(calendarTools)buildWidgetTools();else if(calendarAgenda)buildDayAgenda();else buildCalendar();
+     }
+   }
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
    setContentView(root);root.requestApplyInsets();
+ }
+ @Override public void onBackPressed(){navigateBack();}
+ private void navigateBack(){
+   if(calendarSettings){calendarSettings=false;returnToCalendarSettings=false;render();return;}
+   if(prayers&&prayerSettings){
+     if(prayerPage>=0){prayerPage=-1;render();return;}
+     prayerSettings=false;if(returnToCalendarSettings){calendarSettings=true;prayers=false;returnToCalendarSettings=false;}render();return;
+   }
+   if(!prayers&&calendarTools){calendarTools=false;if(returnToCalendarSettings){calendarSettings=true;returnToCalendarSettings=false;}render();return;}
+   finish();
+ }
+ private void openPrayerSettings(boolean fromCalendar){calendarSettings=false;prayers=true;prayerSettings=true;prayerPage=-1;returnToCalendarSettings=fromCalendar;render();}
+ private void settingLink(String title,String detail,Runnable action){
+   LinearLayout card=card();LinearLayout link=row();card.addView(link);
+   LinearLayout labels=vertical();link.addView(labels,new LinearLayout.LayoutParams(0,-2,1));text(labels,title,17,ink,true);text(labels,detail,12,muted,false);
+   ImageView arrow=new ImageView(this);arrow.setImageResource(R.drawable.ic_calendar_forward);arrow.setColorFilter(accent);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);link.addView(arrow,new LinearLayout.LayoutParams(dp(23),dp(23)));
+   card.setMinimumHeight(dp(69));card.setClickable(true);card.setFocusable(true);card.setContentDescription(title+"؛ "+detail);card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(raised,surface,stroke,18),null));card.setOnClickListener(v->action.run());
+ }
+ private void buildCalendarSettings(){
+   LinearLayout info=card();text(info,"تنظیمات تقویم",19,ink,true);text(info,"بخش موردنظر را انتخاب کنید؛ تنظیمات روی صفحه‌ای جدا باز می‌شوند.",13,muted,false);
+   settingLink("اذان‌گو","شهر، منبع اوقات شرعی، صدا، صفحهٔ اذان و اعلان‌ها",()->openPrayerSettings(true));
+   settingLink("ابزارک‌ها و همگام‌سازی","افزودن و تنظیم ظاهر و اندازهٔ ابزارک‌های صفحهٔ اصلی",()->{calendarSettings=false;prayers=false;prayerSettings=false;calendarTools=true;returnToCalendarSettings=true;render();});
  }
  private void move(int direction){LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);int y=d.year,m=d.month+direction;if(m<1){m=12;y--;}if(m>12){m=1;y++;}if(y<1300||y>1500)return;selected=LocalCalendar.toGregorian(y,m,1);render();}
  private void buildCalendar(){
@@ -157,7 +195,7 @@ public final class CalendarActivity extends Activity {
        TextView time=text(tile,PrayerTimes.time(value,data.city().zone),17,upcoming?accent:ink,true);time.setGravity(Gravity.CENTER);
      }
    }
-   fullButton(times,"تنظیم اذان‌گو و یادآوری",false,()->{prayers=true;prayerSettings=true;render();});
+   fullButton(times,"تنظیم اذان‌گو و یادآوری",false,()->openPrayerSettings(false));
  }
  private void edit(CalendarPrefs.Entry item){
    LinearLayout fields=vertical();fields.setPadding(dp(18),dp(8),dp(18),dp(8));fields.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -189,7 +227,7 @@ public final class CalendarActivity extends Activity {
    if(data.officialEnabled()){
      text(sync,"اوقات شرعی: "+data.prayerSourceLabel(LocalDate.now(data.city().zone)),13,accent,true);
      fullButton(sync,"بازبینی جدول رسمی اوقات شرعی",false,this::requestOfficial);
-   }else fullButton(sync,"انتخاب منبع اوقات شرعی",false,()->{prayers=true;prayerSettings=true;prayerPage=0;render();});
+   }else fullButton(sync,"انتخاب منبع اوقات شرعی",false,()->{openPrayerSettings(false);selectPrayerPage(0);});
  }
  private void buildWidgetCard(AppWidgetManager manager,int index){
    LinearLayout wrapper=card();LinearLayout head=row();wrapper.addView(head);
@@ -236,8 +274,6 @@ public final class CalendarActivity extends Activity {
    }else toast("از صفحهٔ اصلی گوشی، ابزارک‌ها را باز کنید و تقویم H Suite را انتخاب کنید.");
  }
  private void buildPrayers(){
-   LinearLayout nav=card();LinearLayout tabs=row();nav.addView(tabs);addButton(tabs,"اوقات امروز",!prayerSettings,()->{prayerSettings=false;render();});addButton(tabs,"تنظیمات بیشتر",prayerSettings,()->{prayerSettings=true;render();});
-   if(prayerSettings){buildPrayerSettings();return;}
    LinearLayout times=card();LocalDate today=LocalDate.now(data.city().zone);text(times,"اوقات شرعی "+data.city().name,20,ink,true);
    text(times,LocalCalendar.fromGregorian(today).label()+" • "+data.prayerSourceLabel(today),13,accent,true);
    Map<PrayerTimes.Prayer,Instant> values=data.prayerTimes(today);
@@ -251,28 +287,23 @@ public final class CalendarActivity extends Activity {
      });}
    }
    text(times,"منبع هر روز بالا مشخص است؛ فقط زمان‌های دارای جدول معتبر رسمی‌اند. اعلان اختیاری است. طلوع، غروب و نیمه‌شب فقط اعلان دارند و فایل اذان پخش نمی‌شود. صدای اعلان پیش‌فرض است؛ هشدارهای کوتاه و فایل اذان شخصی در تنظیمات قابل انتخاب‌اند.",12,muted,false);
-   fullButton(times,"تنظیمات بیشتر اذان‌گو",true,()->{prayerSettings=true;render();});
+   fullButton(times,"تنظیمات بیشتر اذان‌گو",true,()->openPrayerSettings(false));
  }
+ private static String prayerSettingTitle(int page){return switch(page){case 1->"صدا و بلندی";case 2->"صفحهٔ اذان";case 3->"اعلان‌ها";default->"مکان و روش محاسبه";};}
  private void buildPrayerSettings(){
-   LinearLayout preferences=card();
-   text(preferences,"تنظیمات بیشتر اذان‌گو",19,ink,true);
-   text(preferences,"هر بخش مستقل است؛ تغییرها به‌صورت خودکار ذخیره می‌شوند.",12,muted,false);
-   LinearLayout first=row();preferences.addView(first);
-   addButton(first,"مکان و روش محاسبه",prayerPage==0,()->selectPrayerPage(0));
-   addButton(first,"صدا و بلندی",prayerPage==1,()->selectPrayerPage(1));
-   LinearLayout second=row();preferences.addView(second);
-   addButton(second,"صفحهٔ اذان",prayerPage==2,()->selectPrayerPage(2));
-   addButton(second,"اعلان‌ها",prayerPage==3,()->selectPrayerPage(3));
-   LinearLayout section=card();
-   switch(prayerPage){
-     case 1 -> buildPrayerAudio(section);
-     case 2 -> buildPrayerScreen(section);
-     case 3 -> buildPrayerNotifications(section);
-     default -> buildPrayerMethod(section);
+   if(prayerPage<0){
+     LinearLayout info=card();text(info,"تنظیمات اذان‌گو",19,ink,true);text(info,"هر تنظیم در صفحه‌ای مستقل باز می‌شود. تغییرها ذخیره می‌شوند.",13,muted,false);
+     settingLink("مکان و روش محاسبه","شهر ثابت یا مسافرت، انتخاب منبع رسمی یا تقریبی",()->selectPrayerPage(0));
+     settingLink("صدا و بلندی","انتخاب فایل و تنظیم درصد صدا و آزمایش پخش",()->selectPrayerPage(1));
+     settingLink("صفحهٔ اختصاصی اذان","نمایش تمام‌صفحه و پیش‌نمایش روز و شب",()->selectPrayerPage(2));
+     settingLink("اعلان‌ها","یادآوری هر وقت شرعی و اجازهٔ زمان‌بندی",()->selectPrayerPage(3));
+     return;
    }
+   LinearLayout section=card();
+   switch(prayerPage){case 1->buildPrayerAudio(section);case 2->buildPrayerScreen(section);case 3->buildPrayerNotifications(section);default->buildPrayerMethod(section);}
  }
  private void selectPrayerPage(int page){prayerPage=page;render();}
- private boolean syncOfficial(){return data.officialEnabled()&&data.refreshOfficial(()->{if(!isFinishing()&&!isDestroyed()&&(prayers||calendarAgenda||calendarTools))render();});}
+ private boolean syncOfficial(){return data.officialEnabled()&&data.refreshOfficial(()->{if(!isFinishing()&&!isDestroyed()&&(prayers||calendarAgenda||calendarTools||calendarSettings))render();});}
  private void requestOfficial(){boolean started=syncOfficial();render();toast(started?"در حال بررسی جدول رسمی…":data.prayerSourceLabel(LocalDate.now(data.city().zone)));}
  private void buildPrayerMethod(LinearLayout preferences){
    text(preferences,"مکان و منبع اوقات شرعی",18,ink,true);
@@ -285,10 +316,10 @@ public final class CalendarActivity extends Activity {
    }
    int current=data.officialEnabled()?2:data.method()==PrayerTimes.Method.JAFARI?1:0;
    String[] methods={"تهران • محاسبهٔ تقریبی آفلاین","جعفری قم • محاسبهٔ تقریبی آفلاین","جدول رسمی دانشگاه تهران • آنلاین و ذخیرهٔ محلی"};
-   fullButton(preferences,"روش محاسبه: "+methods[current],true,()->dialog().setTitle("انتخاب منبع اوقات شرعی").setSingleChoiceItems(methods,current,(dlg,i)->{
-     data.setMethod(i==1);data.setOfficialEnabled(i==2);dlg.dismiss();
-     PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();
-   }).setNegativeButton("لغو",null).show());
+   text(preferences,"منبع زمان‌ها",15,ink,true);
+   for(int i=0;i<methods.length;i++){final int choice=i;fullButton(preferences,(i==current?"✓  ":"")+methods[i],i==current,()->{
+     data.setMethod(choice==1);data.setOfficialEnabled(choice==2);PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();
+   });}
    text(preferences,"روش تهران از زاویه فجر ۱۷٫۷° و مغرب ۴٫۵° استفاده می‌کند و روش جعفری به‌ترتیب ۱۶° و ۴°. عشا ۱۴° یک فرض محاسباتی است؛ نام روش تهران به معنی انتخاب شهر تهران نیست.",12,muted,false);
    if(data.officialEnabled()){
      text(preferences,data.prayerSourceLabel(LocalDate.now(data.city().zone)),14,accent,true);
@@ -300,7 +331,11 @@ public final class CalendarActivity extends Activity {
  }
  private void buildPrayerAudio(LinearLayout preferences){
    text(preferences,"صدای اذان و بلندی پخش",18,ink,true);
-   fullButton(preferences,"صدای یادآوری: "+data.audioName(),true,()->dialog().setTitle("انتخاب صدای یادآوری").setSingleChoiceItems(PrayerSound.LABELS,data.audioChoice(),(dlg,i)->{dlg.dismiss();if(i==PrayerSound.LOCAL&&data.audioUri().isEmpty())pickAudio();else {stopService(new Intent(this,PrayerAudioService.class));data.setAudioChoice(i);PrayerAlarm.schedule(this);render();}}).setNegativeButton("لغو",null).show());
+   text(preferences,"صدای یادآوری",15,ink,true);
+   for(int i=0;i<PrayerSound.LABELS.length;i++){final int choice=i;fullButton(preferences,(i==data.audioChoice()?"✓  ":"")+PrayerSound.LABELS[i],i==data.audioChoice(),()->{
+     if(choice==data.audioChoice())return;
+     if(choice==PrayerSound.LOCAL&&data.audioUri().isEmpty())pickAudio();else{stopService(new Intent(this,PrayerAudioService.class));data.setAudioChoice(choice);PrayerAlarm.schedule(this);render();}
+   });}
    text(preferences,"سه صدای پیش‌فرض، هشدارهای کوتاه اصیل هستند؛ ضبط اذان واقعی نیستند. برای اذان واقعی، فایل شخصی خود را انتخاب کنید. پس از انتخاب، کلید پخش هنگام اذان را روشن کنید.",12,muted,false);
    fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل اذان شخصی":"تغییر فایل اذان شخصی",false,this::pickAudio);
    if(!data.hasAudio())fullButton(preferences,"فعال‌سازی هشدار ملایم هنگام اذان",true,()->{data.setAudioChoice(1);data.setAudioEnabled(true);PrayerAlarm.schedule(this);render();});
