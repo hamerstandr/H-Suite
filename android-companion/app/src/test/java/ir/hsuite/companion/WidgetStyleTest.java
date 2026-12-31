@@ -17,7 +17,7 @@ public class WidgetStyleTest {
    WidgetStyle invalid=new WidgetStyle(0,0,false,-1,999);assertEquals(1,invalid.size);assertEquals(0,invalid.clock);
  }
  @Test public void creativeClockFacesRetainIdsAndAdaptToHost(){
-  assertArrayEquals(new int[]{0,1,3,4,5,6,7,8,9,10},WidgetStyle.availableClockIds(30));assertArrayEquals(new int[]{0,1,2,3,4,5,6,7,8,9,10},WidgetStyle.availableClockIds(31));
+  assertArrayEquals(new int[]{0,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16},WidgetStyle.availableClockIds(30));assertArrayEquals(new int[]{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16},WidgetStyle.availableClockIds(31));
   WidgetStyle stacked=new WidgetStyle(4,1,false,2,3),large=new WidgetStyle(5,1,false,2,4);
   assertEquals("HH\nmm",stacked.clockFormat(false,false,220,190));assertEquals("HH:mm",stacked.clockFormat(false,false,110,140));
   assertEquals("HH:mm",stacked.clockFormat(true,true,160,300));assertEquals("HH\nmm",stacked.clockFormat(true,false,310,330));
@@ -37,7 +37,7 @@ public class WidgetStyleTest {
   }
  }
  @Test public void referenceInspiredFacesKeepStableIdsAndFitHosts(){
-  assertEquals(11,WidgetStyle.CLOCKS.length);
+  assertEquals(17,WidgetStyle.CLOCKS.length);
   for(int id=6;id<=10;id++)for(int size=0;size<3;size++)for(int font=0;font<4;font++){
    WidgetStyle s=new WidgetStyle(1,font,false,size,id);
    assertTrue(s.customClock());assertEquals(id,s.fit(false,100,140).clock);
@@ -62,6 +62,22 @@ public class WidgetStyleTest {
   assertEquals(0,new WidgetStyle(0,0,false,1,5,999).digits);
   assertEquals(5,new WidgetStyle(0,0,false,2,10).displayClockGroup(true,false,370,390));
   assertEquals(4,new WidgetStyle(0,0,false,2,10).displayClockGroup(true,true,140,290));
+ }
+ @Test public void clockModeIsIndependentAndLegacyTwelveHourMigrates(){
+  assertEquals(1,new WidgetStyle(0,1,false,2,1).hourMode);
+  assertEquals(0,new WidgetStyle(0,1,false,2,5).hourMode);
+  assertEquals(16,WidgetStyle.pickerClockIds(31).length);
+  assertFalse(java.util.Arrays.stream(WidgetStyle.pickerClockIds(31)).anyMatch(i->i==1));
+  for(int face:WidgetStyle.pickerClockIds(31))for(int mode=0;mode<2;mode++)for(int digits=0;digits<4;digits++){
+   WidgetStyle st=new WidgetStyle(0,1,false,2,face,digits,mode);
+   WidgetStyle fitted=st.fit(true,140,290);
+   assertEquals(mode,fitted.hourMode);assertEquals(face,fitted.clock);assertEquals(digits,fitted.digits);
+   assertEquals(mode==1?"h:mm a":"HH:mm",st.clockFormat(true,true,140,290));
+   assertEquals(mode==1?"h:mm a":"HH:mm",st.clockFormat());
+   if(WidgetStyle.prefersStacked(face))assertEquals(mode==1?"h\nmm a":"HH\nmm",st.clockFormat(true,false,380,390));
+   assertTrue(st.clockSize(true,true,140,290)>=14);
+   assertTrue(st.clockSize(true,true,140,290)<=35);
+  }
  }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
 }

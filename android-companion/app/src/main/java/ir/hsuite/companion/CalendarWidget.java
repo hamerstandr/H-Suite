@@ -80,7 +80,11 @@ public class CalendarWidget extends AppWidgetProvider {
        clock.setString(R.id.widget_analog_clock,"setTimeZone",zone);
        clock.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
        clock.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
-       v.addView(R.id.widget_clock_slot,clock);
+       int script=style.numeralScript(java.util.Locale.getDefault().getLanguage());
+       RemoteViews digital=new RemoteViews(c.getPackageName(),WidgetClockFace.layout(0,script));
+       digital.setString(R.id.widget_clock_live,"setTimeZone",zone);digital.setCharSequence(R.id.widget_clock_live,"setFormat12Hour",style.clockFormat());digital.setCharSequence(R.id.widget_clock_live,"setFormat24Hour",style.clockFormat());
+       digital.setTextColor(R.id.widget_clock_live,ink);digital.setTextViewTextSize(R.id.widget_clock_live,android.util.TypedValue.COMPLEX_UNIT_SP,style.analogTimeSize(full,compact,width));
+       v.addView(R.id.widget_clock_slot,digital);v.addView(R.id.widget_clock_slot,clock);
      }else{
        int script=style.numeralScript(java.util.Locale.getDefault().getLanguage());
        int group=style.displayClockGroup(full,compact,height,width);
@@ -92,7 +96,7 @@ public class CalendarWidget extends AppWidgetProvider {
        clock.setCharSequence(R.id.widget_clock_live,"setFormat24Hour",styled);
        clock.setTextColor(R.id.widget_clock_live,style.vividClock()?accent:ink);
        clock.setTextViewTextSize(R.id.widget_clock_live,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
-       if(group==5)clock.setInt(R.id.widget_clock_live,"setBackgroundResource",WidgetClockFace.ringDrawable(colors));
+       int decoration=WidgetClockFace.decoration(style.clock,group==5,colors);if(decoration!=0)clock.setInt(R.id.widget_clock_live,"setBackgroundResource",decoration);
        v.addView(R.id.widget_clock_slot,clock);
      }
      if(full){

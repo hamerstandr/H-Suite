@@ -5,12 +5,14 @@ final class WidgetStyle {
  static final String[] PALETTES={"هماهنگ با برنامه","آبی نیمه‌شب","بنفش یاسی","کهربایی","آسمان صبحگاهی","رز شب"};
  static final String[] FONTS={"فونت گوشی","وزیرمتن","استعداد","نسخ عربی"};
  static final String[] SIZES={"کوچک","معمولی","بزرگ"};
- static final String[] CLOCKS={"دیجیتال ۲۴ ساعته","دیجیتال ۱۲ ساعته","عقربه‌ای","دوطبقهٔ نوری","ساعت بزرگ مینیمال","ساعت قفل‌صفحه‌ای","کشیدهٔ مینیمال","دو رنگِ عمودی","خطی دیجیتال","ساعت هندسی","حلقهٔ نور"};
+ static final String[] CLOCKS={"دیجیتال کلاسیک","دیجیتال کلاسیک (قدیمی)","عقربه‌ای","دوطبقهٔ نوری","ساعت بزرگ مینیمال","ساعت قفل‌صفحه‌ای","کشیدهٔ مینیمال","دو رنگِ عمودی","خطی دیجیتال","ساعت هندسی","حلقهٔ نور","کپسول شیشه‌ای","کشیدهٔ دوطبقه","هندسی دوطبقه","قابِ نوری","خطی افقی","دو رنگِ افقی"};
+ static final String[] HOUR_MODES={"۲۴ ساعته","۱۲ ساعته"};
  static final String[] NUMERALS={"هماهنگ با زبان گوشی","فارسی (۰۱۲۳۴)","عربی (٠١٢٣٤)","انگلیسی (01234)"};
- final int palette,font,size,clock,digits;final boolean dense;
+ final int palette,font,size,clock,digits,hourMode;final boolean dense;
  WidgetStyle(int palette,int font,boolean dense){this(palette,font,dense,1,0);}
  WidgetStyle(int palette,int font,boolean dense,int size,int clock){this(palette,font,dense,size,clock,0);}
- WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits){this.digits=range(digits,NUMERALS.length);this.palette=range(palette,PALETTES.length);this.font=range(font,FONTS.length);this.dense=dense;this.size=size>=0&&size<SIZES.length?size:1;this.clock=range(clock,CLOCKS.length);}
+ WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits){this(palette,font,dense,size,clock,digits,clock==1?1:0);}
+ WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits,int hourMode){this.hourMode=range(hourMode,HOUR_MODES.length);this.digits=range(digits,NUMERALS.length);this.palette=range(palette,PALETTES.length);this.font=range(font,FONTS.length);this.dense=dense;this.size=size>=0&&size<SIZES.length?size:1;this.clock=range(clock,CLOCKS.length);}
  private static int range(int value,int count){return value>=0&&value<count?value:0;}
  static final class Colors {final int top,bottom,ink,muted,accent,stroke;Colors(int t,int b,int i,int m,int a,int s){top=t;bottom=b;ink=i;muted=m;accent=a;stroke=s;}}
  Colors colors(boolean light){return switch(palette){
@@ -24,29 +26,41 @@ final class WidgetStyle {
  boolean compactPrayer(int height){return dense||height>0&&height<185;}
  boolean showSecondary(boolean occasion,int height){return !dense&&(height<=0||height>=(occasion?105:145));}
  int fontSize(int base){int adjusted=Math.round(base*(size==0?.90f:size==2?1.13f:1f));return Math.max(10,adjusted-(font==3?1:0));}
- WidgetStyle fit(boolean full,int height,int width){int allowed=height>0&&height<(full?175:110)||width>0&&width<(full?290:150)?0:height>0&&height<(full?235:160)||width>0&&width<(full?320:190)?1:2;return new WidgetStyle(palette,font,dense,Math.min(size,allowed),clock,digits);}
+ WidgetStyle fit(boolean full,int height,int width){int allowed=height>0&&height<(full?175:110)||width>0&&width<(full?290:150)?0:height>0&&height<(full?235:160)||width>0&&width<(full?320:190)?1:2;return new WidgetStyle(palette,font,dense,Math.min(size,allowed),clock,digits,hourMode);}
  int numeralScript(String language){return switch(digits){case 1->1;case 2->2;case 3->0;default->"fa".equals(language)?1:"ar".equals(language)?2:0;};}
- static int clockGroup(int face){return switch(face){case 3,4,5,7->1;case 6->2;case 8->3;case 9->4;case 10->5;default->0;};}
+ static int clockGroup(int face){return switch(face){case 3,4,5,7,16->1;case 6,12->2;case 8,15->3;case 9,13->4;case 10->5;default->0;};}
  int displayClockGroup(boolean full,boolean compact,int height,int width){return clock==10&&!ringClock(full,compact,height,width)?4:clockGroup(clock);}
  int clockFontSize(int base){return Math.max(10,Math.round(base*(size==0?.90f:size==2?1.13f:1f)));}
  boolean analog(int api){return clock==2&&api>=31;}
  // New formats retain persisted IDs: analog remains 2, creative faces use 3 and 4.
- static int[] availableClockIds(int api){return api>=31?new int[]{0,1,2,3,4,5,6,7,8,9,10}:new int[]{0,1,3,4,5,6,7,8,9,10};}
- boolean stackedClock(boolean full,boolean compact,int height,int width){return (clock==3||clock==7||clock==8)&&!compact&&!dense&&height>=(full?(clock==3?290:330):(clock==3?190:230))&&width>=(full?300:150);}
- String clockFormat(){return clock==1?"h:mm a":"HH:mm";}
- String clockFormat(boolean full,boolean compact,int height,int width){return stackedClock(full,compact,height,width)?"HH\nmm":clockFormat();}
+ static int[] availableClockIds(int api){return api>=31?new int[]{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}:new int[]{0,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16};}
+ static int[] pickerClockIds(int api){return java.util.Arrays.stream(availableClockIds(api)).filter(face->face!=1).toArray();}
+ static boolean prefersStacked(int face){return face==3||face==7||face==8||face==12||face==13;}
+ boolean stackedClock(boolean full,boolean compact,int height,int width){return prefersStacked(clock)&&!compact&&!dense&&height>=(full?(clock==3?290:330):(clock==3?190:230))&&width>=(full?300:150);}
+ String clockFormat(){return hourMode==1?"h:mm a":"HH:mm";}
+ String clockFormat(boolean full,boolean compact,int height,int width){return stackedClock(full,compact,height,width)?(hourMode==1?"h\nmm a":"HH\nmm"):clockFormat();}
  int clockSize(boolean full,boolean compact,int height,int width){
+   int recommended=clockSizeBase(full,compact,height,width);
+   if(hourMode==0)return recommended;
+   if(ringClock(full,compact,height,width))return Math.min(19,recommended);
+   int w=width>0?width:(full?290:140);
+   int usable=compact?Math.max(80,(w-24)/2):Math.max(90,w-20);
+   return Math.max(14,Math.min(recommended,Math.round(usable*(stackedClock(full,compact,height,width)?.29f:.205f))));
+ }
+ int analogTimeSize(boolean full,boolean compact,int width){return Math.max(12,Math.min(clockFontSize(compact?13:16),Math.round((width>0?width:140)*(compact?.075f:.13f))));}
+ private int clockSizeBase(boolean full,boolean compact,int height,int width){
    if(clock>=6)return enhancedClockSize(full,compact,height,width);
    if(lockClock())return lockClockSize(full,compact,height,width);
    if(stackedClock(full,compact,height,width))return clockFontSize(full?31:29);
    if(clock==4&&!compact&&!dense&&height>=(full?250:164)&&width>=(full?300:160))return clockFontSize(full?43:36);
-   return clockFontSize(full?(clock==1?(compact?21:30):(compact?26:38)):(clock==1?22:30));
+   return clockFontSize(full?(compact?26:38):30);
  }
  boolean lockClock(){return clock==5;}
  boolean customClock(){return clock>=6;}
  boolean ringClock(boolean full,boolean compact,int height,int width){return clock==10&&!compact&&!dense&&height>=(full?350:235)&&width>=(full?290:150);}
  int enhancedClockSize(boolean full,boolean compact,int height,int width){
    if(ringClock(full,compact,height,width))return Math.min(28,clockFontSize(26));
+   if(clock==11||clock==14)return Math.min(44,Math.min(lockClockSize(full,compact,height,width),clockFontSize(compact?24:42)));
    if(stackedClock(full,compact,height,width)){
      int remaining=height-(full?205:105);return Math.max(26,Math.min(clockFontSize(clock==8?39:43),remaining/2));
    }
@@ -68,6 +82,6 @@ final class WidgetStyle {
  int detailSize(boolean full,boolean compact,boolean occasion){return Math.max(13,fontSize(occasion?16:full&&compact?14:15));}
  int cellSize(int width){return width>0&&width<320?12:Math.min(16,Math.max(13,fontSize(14)));}
  int supportingSize(boolean compact){return Math.max(12,fontSize(compact?13:14));}
- boolean vividClock(){return clock==3||clock==4;}
+ boolean vividClock(){return clock==3||clock==4||clock==14;}
  int analogDp(boolean full,boolean compact,int height){int wanted=size==0?38:size==2?72:54;int cap=height>0?Math.max(30,Math.min(wanted,height-(full?(compact?96:150):70))):wanted;return compact?Math.min(40,cap):cap;}
 }
