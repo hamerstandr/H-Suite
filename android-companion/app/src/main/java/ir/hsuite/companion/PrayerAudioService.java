@@ -13,9 +13,27 @@ public final class PrayerAudioService extends Service {
  private Intent request;private boolean started;
  static String blockReason(Context c){
    AudioManager am=c.getSystemService(AudioManager.class);NotificationManager nm=c.getSystemService(NotificationManager.class);
-   return PrayerAlertPolicy.blockReason(am.getRingerMode()==AudioManager.RINGER_MODE_NORMAL,
-       nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL,
-       am.getStreamVolume(AudioManager.STREAM_ALARM),am.isMusicActive());
+   int filter=nm.getCurrentInterruptionFilter();
+   PrayerAlertPolicy.DndMode dnd=switch(filter){
+     case NotificationManager.INTERRUPTION_FILTER_ALL->PrayerAlertPolicy.DndMode.NORMAL;
+     case NotificationManager.INTERRUPTION_FILTER_ALARMS->PrayerAlertPolicy.DndMode.ALARMS_ONLY;
+     case NotificationManager.INTERRUPTION_FILTER_PRIORITY->PrayerAlertPolicy.DndMode.PRIORITY;
+     case NotificationManager.INTERRUPTION_FILTER_NONE->PrayerAlertPolicy.DndMode.TOTAL_SILENCE;
+     default->PrayerAlertPolicy.DndMode.UNKNOWN;
+   };
+   Boolean priorityAllows=null;
+   if(dnd==PrayerAlertPolicy.DndMode.PRIORITY&&Build.VERSION.SDK_INT>=28){
+     try{
+       NotificationManager.Policy policy=Build.VERSION.SDK_INT>=30?nm.getConsolidatedNotificationPolicy():
+         nm.isNotificationPolicyAccessGranted()?nm.getNotificationPolicy():null;
+       if(policy!=null)priorityAllows=(policy.priorityCategories&NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS)!=0;
+     }catch(SecurityException ignored){/* The OS still enforces its policy through USAGE_ALARM. */}
+   }
+   int mode=am.getMode();
+   boolean call=mode==AudioManager.MODE_IN_CALL||mode==AudioManager.MODE_IN_COMMUNICATION||mode==AudioManager.MODE_RINGTONE;
+   // Ringer mode controls calls/notifications, not the independent alarm channel.
+   return PrayerAlertPolicy.blockReason(PrayerAlertPolicy.dndBlocksAlarm(dnd,priorityAllows),
+       am.getStreamVolume(AudioManager.STREAM_ALARM),am.isMusicActive(),call);
  }
  static boolean allowed(Context c){return blockReason(c).isEmpty();}
  @Override public IBinder onBind(Intent i){return null;}
@@ -42,7 +60,7 @@ public final class PrayerAudioService extends Service {
        String blocked=blockReason(this);
        if(!blocked.isEmpty()){fail(blocked);return;}
        if(!preview&&!new CalendarPrefs(this).audioEnabled()){stopSelf();return;}
-       try{x.start();started=true;handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);if(!preview)PrayerAlarm.recordStatus(this,"پخش صدای انتخابی آغاز شد");handler.postDelayed(timeout,preview?30000:180000);}
+       try{x.start();started=true;handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);PrayerAlarm.recordStatus(this,preview?"پیش‌شنوی صدای انتخابی آغاز شد":"پخش صدای انتخابی آغاز شد");handler.postDelayed(timeout,preview?30000:180000);handler.postDelayed(playbackMonitor,500);}
        catch(RuntimeException ex){fail("پخش فایل صوتی آغاز نشد");}
      });
      player.prepareAsync();handler.postDelayed(prepareTimeout,12000);
@@ -50,7 +68,13 @@ public final class PrayerAudioService extends Service {
    return START_NOT_STICKY;
  }
  private final Runnable prepareTimeout=()->{if(!started)fail("آماده‌سازی صدا بیش از حد طول کشید");};
+ private final Runnable playbackMonitor=new Runnable(){@Override public void run(){
+   if(!started||player==null)return;
+   String blocked=blockReason(PrayerAudioService.this);
+   if(!blocked.isEmpty()){PrayerAlarm.recordStatus(PrayerAudioService.this,"پخش متوقف شد: "+blocked);stopSelf();return;}
+   handler.postDelayed(this,500);
+ }};
  private void fail(String reason){if(!started)PrayerAlarm.fallback(this,request,reason);else PrayerAlarm.recordStatus(this,reason);stopSelf();}
- private void release(){handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);if(player!=null){try{player.release();}catch(RuntimeException ignored){}player=null;}}
+ private void release(){handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);handler.removeCallbacks(playbackMonitor);if(player!=null){try{player.release();}catch(RuntimeException ignored){}player=null;}}
  @Override public void onDestroy(){release();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

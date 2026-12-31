@@ -80,7 +80,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
      long when=intent.getLongExtra("when",0);
      if(timely(when,System.currentTimeMillis())&&new CalendarPrefs(c).enabled(prayer)){
        c.getSystemService(NotificationManager.class).cancel(615+prayer.ordinal());
-       publish(c,prayer,when,false,"پخش فایل انجام نشد");
+       publish(c,prayer,when,!PrayerAudioService.allowed(c),"پخش فایل انجام نشد");
      }
    }catch(IllegalArgumentException|NullPointerException ignored){}
  }
@@ -90,9 +90,10 @@ public final class PrayerAlarm extends BroadcastReceiver {
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
      if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))){
-       boolean customStarted=false;
+       boolean customStarted=false,policyBlocked=false;
        if(prayer.audioPrayer()&&p.audioEnabled()){
          String reason=PrayerAudioService.blockReason(c);
+         policyBlocked=!reason.isEmpty();
          if(reason.isEmpty()){
            try{c.startForegroundService(new Intent(c,PrayerAudioService.class).setAction("play")
                  .putExtra("prayer",prayer.name()).putExtra("when",when));customStarted=true;}
@@ -103,7 +104,8 @@ public final class PrayerAlarm extends BroadcastReceiver {
          NotificationChannel channel=c.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
          recordStatus(c,channel!=null&&channel.getSound()==null?"صدای کانال اعلان خاموش است؛ صدای هشدار را در تنظیم اذان‌گو فعال کنید":"اعلان معمول؛ پخش فایل انتخابی فعال نیست");
        }
-       publish(c,prayer,when,customStarted,"");
+       // In a blocked audio state show the reminder without playing a competing notification sound.
+       publish(c,prayer,when,customStarted||policyBlocked,"");
      }
    }
    schedule(c);CalendarWidget.updateAll(c);

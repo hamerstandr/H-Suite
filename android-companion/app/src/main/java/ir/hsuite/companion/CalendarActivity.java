@@ -207,7 +207,8 @@ public final class CalendarActivity extends Activity {
      text(preferences,data.travelAvailable()?"موقعیت دریافت شده؛ منطقه زمانی از تنظیمات گوشی خوانده شده است. حداکثر ۲۴ ساعت معتبر است.":"موقعیت تازه یا مجوز مکان در دسترس نیست؛ شهر ثابت استفاده می‌شود.",12,muted,false);
      fullButton(preferences,"به‌روزرسانی موقعیت فعلی",true,location::refresh);
    }
-   fullButton(preferences,data.method().label,false,()->dialog().setTitle("روش محاسبه (تقریبی)").setSingleChoiceItems(new String[]{"تهران • صبح ۱۷٫۷°، مغرب ۴٫۵°","جعفری قم • صبح ۱۶°، مغرب ۴°"},data.method()==PrayerTimes.Method.JAFARI?1:0,(dlg,i)->{data.setMethod(i==1);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show());
+   fullButton(preferences,"روش محاسبه: "+data.method().label,false,()->dialog().setTitle("روش محاسبه (تقریبی)").setSingleChoiceItems(new String[]{"تهران • صبح ۱۷٫۷°، مغرب ۴٫۵°","جعفری قم • صبح ۱۶°، مغرب ۴°"},data.method()==PrayerTimes.Method.JAFARI?1:0,(dlg,i)->{data.setMethod(i==1);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show());
+   text(preferences,"روش تهران (مؤسسه ژئوفیزیک) از زاویه فجر ۱۷٫۷°، مغرب ۴٫۵° و عشا ۱۴° استفاده می‌کند؛ روش جعفری به‌ترتیب ۱۶°، ۴° و ۱۴°. اوقات بر اساس شهر انتخابی و منطقه زمانی آن، آفلاین و تقریبی محاسبه می‌شوند؛ این نام به معنی شهر تهران نیست و جدول رسمی روزانه نیست.",12,muted,false);
    fullButton(preferences,"صدای یادآوری: "+data.audioName(),true,()->dialog().setTitle("انتخاب صدای یادآوری").setSingleChoiceItems(PrayerSound.LABELS,data.audioChoice(),(dlg,i)->{dlg.dismiss();if(i==PrayerSound.LOCAL&&data.audioUri().isEmpty())pickAudio();else {stopService(new Intent(this,PrayerAudioService.class));data.setAudioChoice(i);PrayerAlarm.schedule(this);render();}}).setNegativeButton("لغو",null).show());
    text(preferences,"سه صدای پیش‌فرض، هشدارهای کوتاه اصیل هستند؛ ضبط اذان واقعی نیستند. برای اذان واقعی، فایل شخصی خود را انتخاب کنید. پس از انتخاب، کلید پخش هنگام اذان را روشن کنید.",12,muted,false);
    fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل اذان شخصی":"تغییر فایل اذان شخصی",false,this::pickAudio);
@@ -215,11 +216,16 @@ public final class CalendarActivity extends Activity {
    if(data.hasAudio()){
      Switch playback=new Switch(this);playback.setText("پخش صدای انتخابی هنگام یادآوری نماز");playback.setTextColor(ink);playback.setChecked(data.audioEnabled());preferences.addView(playback);
      playback.setOnCheckedChangeListener((v,b)->{data.setAudioEnabled(b);if(!b)stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);});
-     fullButton(preferences,"پیش‌شنوی صدا (حداکثر ۳۰ ثانیه)",false,()->{if(PrayerAudioService.allowed(this)&&PrayerAlarm.notificationAllowed(this)){try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("پخش در دسترس نیست");}}else toast(PrayerAudioService.blockReason(this).isEmpty()?"مجوز اعلان لازم است":PrayerAudioService.blockReason(this));});
+     fullButton(preferences,"تست پخش صدا (حداکثر ۳۰ ثانیه)",false,()->{
+       String reason=PrayerAudioService.blockReason(this);
+       if(!reason.isEmpty()){PrayerAlarm.recordStatus(this,reason);toast(reason);render();return;}
+       if(!PrayerAlarm.notificationAllowed(this)){toast("مجوز اعلان لازم است");return;}
+       try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("اجرای پخش در دسترس نیست");}
+     });
      fullButton(preferences,"توقف پخش",false,()->stopService(new Intent(this,PrayerAudioService.class)));
    }
    if(!data.audioUri().isEmpty())fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);render();});
-   text(preferences,"صدای انتخابی از کانال صدای هشدار گوشی (Alarm) حداکثر ۳ دقیقه پخش می‌شود. سکوت، مزاحم نشوید و موسیقی دیگر رعایت می‌شوند. اگر پخش ممکن نباشد، اعلان عادی و علت در این صفحه نمایش داده می‌شوند.",12,muted,false);
+   text(preferences,"صدای انتخابی از کانال مستقل هشدار گوشی (Alarm) حداکثر ۳ دقیقه پخش می‌شود؛ حتی در حالت زنگ بی‌صدا یا لرزش، اگر صدای هشدار روشن و در تنظیم مزاحم نشوید مجاز باشد. هنگام موسیقی یا تماس پخش متوقف می‌شود. صدای گوشی یا تنظیم مزاحم نشوید تغییر نمی‌کند.",12,muted,false);
    String last=data.prefs.getString("lastPrayerAudioStatus","");
    if(!last.isEmpty())text(preferences,"آخرین وضعیت: "+last,13,muted,true);
    AudioManager audio=getSystemService(AudioManager.class);

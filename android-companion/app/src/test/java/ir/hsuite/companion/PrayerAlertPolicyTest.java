@@ -2,12 +2,21 @@ package ir.hsuite.companion;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class PrayerAlertPolicyTest {
- @Test public void usesAlarmVolumeWithoutOverridingDevicePolicy(){
-   assertEquals("",PrayerAlertPolicy.blockReason(true,true,3,false));
-   assertFalse(PrayerAlertPolicy.blockReason(true,true,0,false).isEmpty());
-   assertFalse(PrayerAlertPolicy.blockReason(false,true,3,false).isEmpty());
-   assertFalse(PrayerAlertPolicy.blockReason(true,false,3,false).isEmpty());
-   assertFalse(PrayerAlertPolicy.blockReason(true,true,3,true).isEmpty());
+ @Test public void independentAlarmVolumeAndMedia(){
+   // Ringer mode intentionally is not an input: silent/vibrate cannot block a permitted alarm.
+   assertEquals("",PrayerAlertPolicy.blockReason(false,3,false,false));
+   assertFalse(PrayerAlertPolicy.blockReason(false,0,false,false).isEmpty());
+   assertFalse(PrayerAlertPolicy.blockReason(true,3,false,false).isEmpty());
+   assertFalse(PrayerAlertPolicy.blockReason(false,3,true,false).isEmpty());
+   assertFalse(PrayerAlertPolicy.blockReason(false,3,false,true).isEmpty());
+ }
+ @Test public void dndAllowsAlarmsWhenConfiguredAndDoesNotOverrideRestrictions(){
+   assertFalse(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.NORMAL,null));
+   assertFalse(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.ALARMS_ONLY,null));
+   assertFalse(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.PRIORITY,true));
+   assertTrue(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.PRIORITY,false));
+   assertTrue(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.TOTAL_SILENCE,null));
+   assertFalse(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.PRIORITY,null)); // actual OS still enforces audio routing
  }
  @Test public void fullScreenRespectsEveryGate(){
    for(int n=0;n<16;n++){
