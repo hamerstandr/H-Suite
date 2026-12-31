@@ -54,9 +54,10 @@ internal static class RemoteWizardSmoke
                 }
                 var pane=window.WizardApproval;
                 using var life=new CancellationTokenSource();
-                var pending=pane.AskAsync("درخواست اتصال آزمایشی","نشان آزمایشی \u200e1234-ABCD-5678\u200e. فقط پس از تطبیق تأیید کنید.",life.Token,canRemember:true);
+                var pending=pane.AskAsync("درخواست اتصال آزمایشی","فقط پس از تطبیق نشان آزمایشی تأیید کنید.",life.Token,canRemember:true,comparisonMark:"1234-ABCD-5678");
                 window.UpdateLayout();
                 Check(pane.Pending&&pane.Visibility==Visibility.Visible&&pane.RememberToggle.IsChecked==false,"visible inline prompt without default trust");
+                Check(pane.ComparisonMark.Visibility==Visibility.Visible&&pane.ComparisonMark.FlowDirection==FlowDirection.LeftToRight&&pane.ComparisonMark.Text=="1234-ABCD-5678","comparison mark is exact and explicitly LTR");
                 Check(!Complete(pane.AskAsync("درخواست دیگر","نباید جایگزین شود.",life.Token)).Approved,"concurrent request denied");
                 Snap((FrameworkElement)window.Content,"remote-"+width+"-approval");
                 var oldApprove=pane.AllowButton;pane.DenyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
