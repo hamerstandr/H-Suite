@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.net.Uri;
+import android.media.AudioManager;
 import android.os.*;
 import android.provider.Settings;
 import android.text.InputFilter;
@@ -208,16 +209,27 @@ public final class CalendarActivity extends Activity {
    }
    fullButton(preferences,data.method().label,false,()->dialog().setTitle("روش محاسبه (تقریبی)").setSingleChoiceItems(new String[]{"تهران • صبح ۱۷٫۷°، مغرب ۴٫۵°","جعفری قم • صبح ۱۶°، مغرب ۴°"},data.method()==PrayerTimes.Method.JAFARI?1:0,(dlg,i)->{data.setMethod(i==1);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show());
    fullButton(preferences,"صدای یادآوری: "+data.audioName(),true,()->dialog().setTitle("انتخاب صدای یادآوری").setSingleChoiceItems(PrayerSound.LABELS,data.audioChoice(),(dlg,i)->{dlg.dismiss();if(i==PrayerSound.LOCAL&&data.audioUri().isEmpty())pickAudio();else {stopService(new Intent(this,PrayerAudioService.class));data.setAudioChoice(i);PrayerAlarm.schedule(this);render();}}).setNegativeButton("لغو",null).show());
-   text(preferences,"سه صدای پیش‌فرض، هشدارهای کوتاه اصیل هستند؛ ضبط اذان واقعی نیستند. برای اذان واقعی، فایل شخصی خود را انتخاب کنید.",12,muted,false);
+   text(preferences,"سه صدای پیش‌فرض، هشدارهای کوتاه اصیل هستند؛ ضبط اذان واقعی نیستند. برای اذان واقعی، فایل شخصی خود را انتخاب کنید. پس از انتخاب، کلید پخش هنگام اذان را روشن کنید.",12,muted,false);
    fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل اذان شخصی":"تغییر فایل اذان شخصی",false,this::pickAudio);
+   if(!data.hasAudio())fullButton(preferences,"فعال‌سازی هشدار ملایم هنگام اذان",true,()->{data.setAudioChoice(1);data.setAudioEnabled(true);PrayerAlarm.schedule(this);render();});
    if(data.hasAudio()){
      Switch playback=new Switch(this);playback.setText("پخش صدای انتخابی هنگام یادآوری نماز");playback.setTextColor(ink);playback.setChecked(data.audioEnabled());preferences.addView(playback);
      playback.setOnCheckedChangeListener((v,b)->{data.setAudioEnabled(b);if(!b)stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);});
-     fullButton(preferences,"پیش‌شنوی صدا (حداکثر ۳۰ ثانیه)",false,()->{if(PrayerAudioService.allowed(this)&&PrayerAlarm.notificationAllowed(this)){try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("پخش در دسترس نیست");}}else toast("پخش در حالت ساکت، مزاحم نشوید یا هنگام موسیقی انجام نمی‌شود.");});
+     fullButton(preferences,"پیش‌شنوی صدا (حداکثر ۳۰ ثانیه)",false,()->{if(PrayerAudioService.allowed(this)&&PrayerAlarm.notificationAllowed(this)){try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("پخش در دسترس نیست");}}else toast(PrayerAudioService.blockReason(this).isEmpty()?"مجوز اعلان لازم است":PrayerAudioService.blockReason(this));});
      fullButton(preferences,"توقف پخش",false,()->stopService(new Intent(this,PrayerAudioService.class)));
    }
    if(!data.audioUri().isEmpty())fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);render();});
-   text(preferences,"صدای انتخابی حداکثر ۳ دقیقه، تنها در حالت عادی صدا، بدون قطع موسیقی دیگر و با دکمه توقف پخش می‌شود. در صورت عدم امکان، یادآوری عادی باقی می‌ماند.",12,muted,false);
+   text(preferences,"صدای انتخابی از کانال صدای هشدار گوشی (Alarm) حداکثر ۳ دقیقه پخش می‌شود. سکوت، مزاحم نشوید و موسیقی دیگر رعایت می‌شوند. اگر پخش ممکن نباشد، اعلان عادی و علت در این صفحه نمایش داده می‌شوند.",12,muted,false);
+   String last=data.prefs.getString("lastPrayerAudioStatus","");
+   if(!last.isEmpty())text(preferences,"آخرین وضعیت: "+last,13,muted,true);
+   AudioManager audio=getSystemService(AudioManager.class);
+   text(preferences,"بلندی صدای هشدار: "+LocalCalendar.fa(audio.getStreamVolume(AudioManager.STREAM_ALARM))+" / "+LocalCalendar.fa(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)),13,accent,true);
+   fullButton(preferences,"تنظیم بلندی صدای گوشی",false,()->startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+   Switch screen=new Switch(this);screen.setText("صفحه اختصاصی هنگام اذان");screen.setTextColor(ink);screen.setChecked(data.prefs.getBoolean("prayerFullScreen",true));preferences.addView(screen);
+   screen.setOnCheckedChangeListener((v,b)->{data.prefs.edit().putBoolean("prayerFullScreen",b).apply();render();});
+   text(preferences,PrayerAlarm.fullScreenAllowed(this)?"نمایش تمام‌صفحه: در صورت اجازهٔ سیستم و فعال بودن یادآوری":"نمایش تمام‌صفحه هنوز مجاز نیست؛ اعلان قابل لمس نمایش داده می‌شود.",12,muted,false);
+   if(Build.VERSION.SDK_INT>=34&&!PrayerAlarm.fullScreenAllowed(this))fullButton(preferences,"اجازهٔ نمایش صفحه اذان",false,()->{try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ex){toast("تنظیم در این دستگاه در دسترس نیست");}});
+   fullButton(preferences,"پیش‌نمایش صفحه اذان",false,()->startActivity(new Intent(this,PrayerAlertActivity.class).putExtra("prayer",PrayerTimes.Prayer.DHUHR.name()).putExtra("when",System.currentTimeMillis()).putExtra("preview",true)));
    text(preferences,PrayerAlarm.notificationAllowed(this)?"اعلان اندروید: مجاز":"اعلان اندروید: غیرفعال / مجوز داده نشده",13,muted,true);
    fullButton(preferences,"تنظیم اعلان‌ها در اندروید",false,()->{Intent intent=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(intent);});
    text(preferences,PrayerAlarm.exactAllowed(this)?"زمان‌بندی دقیق: مجاز":"زمان‌بندی تقریبی: در حالت کم‌مصرف ممکن است تأخیر داشته باشد",12,muted,false);
