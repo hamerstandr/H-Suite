@@ -32,7 +32,7 @@ internal static class TypographySmoke
             tabs.Items.Add(new TabItem{Header="دانلودها",Content=new TextBlock{Text="دانلودهای کامل‌شده"}});
             tabs.Items.Add(new TabItem{Header="تنظیمات",Content=new TextBlock{Text="تنظیمات برنامه"}});
             panel.Children.Add(tabs);
-            var input=new TextBox{Text=sample,FontSize=16,Padding=new Thickness(8,4),MinHeight=38,VerticalContentAlignment=VerticalAlignment.Center};
+            var input=new TextBox{Text=sample,FontSize=16,Padding=new Thickness(8,4,8,4),MinHeight=38,VerticalContentAlignment=VerticalAlignment.Center};
             panel.Children.Add(input);
             var scroll=new ScrollViewer{Height=120,Width=250,HorizontalScrollBarVisibility=ScrollBarVisibility.Visible,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,Content=new Border{Width=800,Height=600}};
             panel.Children.Add(scroll);
