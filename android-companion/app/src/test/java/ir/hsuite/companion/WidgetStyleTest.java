@@ -5,7 +5,7 @@ public class WidgetStyleTest {
  private static double channel(int v){double s=v/255.0;return s<=0.04045?s/12.92:Math.pow((s+0.055)/1.055,2.4);}
  private static double lum(int v){return .2126*channel(v>>16&255)+.7152*channel(v>>8&255)+.0722*channel(v&255);}
  private static double ratio(int a,int b){double x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
- @Test public void paletteTextContrast(){for(int i=0;i<4;i++)for(boolean light:new boolean[]{true,false}){WidgetStyle.Colors c=new WidgetStyle(i,0,false).colors(light);for(int text:new int[]{c.ink,c.muted,c.accent})for(int bg:new int[]{c.top,c.bottom})assertTrue("palette "+i+", contrast "+ratio(text,bg),ratio(text,bg)>=4.5);}}
+ @Test public void paletteTextContrast(){for(int i=0;i<WidgetStyle.PALETTES.length;i++)for(boolean light:new boolean[]{true,false}){WidgetStyle.Colors c=new WidgetStyle(i,0,false).colors(light);for(int text:new int[]{c.ink,c.muted,c.accent})for(int bg:new int[]{c.top,c.bottom})assertTrue("palette "+i+", contrast "+ratio(text,bg),ratio(text,bg)>=4.5);}}
  @Test public void boundsAndCompactRules(){WidgetStyle s=new WidgetStyle(999,-1,false);assertEquals(0,s.palette);assertEquals(0,s.font);assertTrue(s.compactPrayer(150));assertFalse(s.compactPrayer(206));assertFalse(s.showSecondary(false,100));assertTrue(s.showSecondary(false,180));for(int i=0;i<4;i++){WidgetStyle dense=new WidgetStyle(i,i,true);assertTrue(dense.compactPrayer(500));assertFalse(dense.showSecondary(true,500));assertTrue(dense.fontSize(14)>=13);}}
  @Test public void contentSizeAndClockAreIndependentAndBounded(){
    WidgetStyle old=new WidgetStyle(1,2,false);assertEquals(1,old.size);assertEquals(0,old.clock);
@@ -15,6 +15,14 @@ public class WidgetStyleTest {
    assertTrue(large.fit(true,140,290).analogDp(true,true,140)<=40);
    assertEquals("h:mm a",new WidgetStyle(0,0,false,1,1).clockFormat());
    WidgetStyle invalid=new WidgetStyle(0,0,false,-1,999);assertEquals(1,invalid.size);assertEquals(0,invalid.clock);
+ }
+ @Test public void creativeClockFacesRetainIdsAndAdaptToHost(){
+  assertArrayEquals(new int[]{0,1,3,4},WidgetStyle.availableClockIds(30));assertArrayEquals(new int[]{0,1,2,3,4},WidgetStyle.availableClockIds(31));
+  WidgetStyle stacked=new WidgetStyle(4,1,false,2,3),large=new WidgetStyle(5,1,false,2,4);
+  assertEquals("HH\nmm",stacked.clockFormat(false,false,220,190));assertEquals("HH:mm",stacked.clockFormat(false,false,110,140));
+  assertEquals("HH:mm",stacked.clockFormat(true,true,160,300));assertEquals("HH\nmm",stacked.clockFormat(true,false,310,330));
+  assertTrue(large.clockSize(false,false,220,190)>large.clockSize(false,false,110,140));assertTrue(stacked.clockSize(false,false,220,190)<=large.clockSize(false,false,220,190));
+  assertFalse(new WidgetStyle(4,1,true,2,3).stackedClock(false,false,300,300));assertEquals(3,stacked.fit(false,100,140).clock);assertEquals(4,large.fit(false,100,140).clock);
  }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
 }

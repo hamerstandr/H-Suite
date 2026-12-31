@@ -25,7 +25,7 @@ public final class CalendarActivity extends Activity {
  private final int NOTIFY_CODE=83,AUDIO_PICK=84;
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override public void onCreate(Bundle state){
-   super.onCreate(state);
+   light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);setTheme(light?R.style.HSuiteAppLight:R.style.HSuiteAppDark);super.onCreate(state);
    if(Build.VERSION.SDK_INT>=33){setRecentsScreenshotEnabled(false);getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);}
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    data=new CalendarPrefs(this);occasions=new OccasionTable(this);selected=LocalCalendar.today();
@@ -34,7 +34,7 @@ public final class CalendarActivity extends Activity {
    light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);palette();location=new PrayerLocationChooser(this,data,light,()->{PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();});render();
  }
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putInt("prayerPage",prayerPage);state.putBoolean("calendarAgenda",calendarAgenda);state.putBoolean("calendarTools",calendarTools);state.putBoolean("calendarSettings",calendarSettings);state.putBoolean("returnToCalendarSettings",returnToCalendarSettings);state.putBoolean("calendarConverter",calendarConverter);state.putInt("conversionMode",conversionMode);state.putStringArray("conversionInput",conversionInput);if(converted!=null)state.putString("converted",converted.toString());}
- @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers||calendarTools||calendarSettings)render();syncOfficial();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+ @Override protected void onResume(){super.onResume();boolean selectedLight=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);if(selectedLight!=light)applyAppearance(selectedLight);PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers||calendarTools||calendarSettings)render();syncOfficial();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  @Override protected void onPause(){if(location!=null)location.cancel();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);super.onPause();}
  private void palette(){bg=light?0xffeef4f7:0xff0c162b;surface=light?0xfff9fcff:0xff172b40;raised=light?0xffe2eef1:0xff21394b;ink=light?0xff14263a:0xfff5fcff;muted=light?0xff465d70:0xffbdd3e0;accent=light?0xff086d68:0xff72e0ce;onAccent=light?Color.WHITE:0xff10323c;stroke=light?0xffb4ced6:0xff4b6a7c;}
  private GradientDrawable glass(int top,int bottom,int border,int radius){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;}
@@ -43,7 +43,7 @@ public final class CalendarActivity extends Activity {
  private TextView label(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(1),1.07f);if(bold)v.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);return v;}
  private TextView text(LinearLayout host,String s,int size,int color,boolean bold){TextView v=label(s,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
  private LinearLayout card(){LinearLayout v=vertical();v.setBackground(glass(raised,surface,stroke,20));v.setPadding(dp(13),dp(12),dp(13),dp(12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));content.addView(v,p);return v;}
- private Button button(String text,boolean active,Runnable action){Button b=new Button(this);b.setText(text);b.setTextColor(active?onAccent:ink);b.setTextSize(13);b.setAllCaps(false);b.setMinHeight(dp(45));b.setMinimumHeight(dp(45));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(8),dp(4),dp(8),dp(4));b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,active?accent:stroke,12),null));b.setOnClickListener(v->action.run());return b;}
+ private Button button(String text,boolean active,Runnable action){Button b=new Button(this);b.setText(text);b.setTextColor(active?onAccent:ink);b.setTextSize(13);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(8),dp(4),dp(8),dp(4));b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(active?accent:raised,active?accent:surface,active?accent:stroke,12),null));b.setOnClickListener(v->action.run());return b;}
  private void addButton(LinearLayout row,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,p);}
  private void fullButton(LinearLayout parent,String text,boolean active,Runnable action){Button b=button(text,active,action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));parent.addView(b,p);}
  private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,light?R.style.HSuiteDialogLight:R.style.HSuiteDialogDark);}
@@ -82,7 +82,7 @@ public final class CalendarActivity extends Activity {
    LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);
    String title=calendarTools?"ابزارک‌ها و همگام‌سازی":calendarConverter?"ابزارهای تقویم":calendarSettings?"تنظیمات تقویم":prayers&&prayerSettings?(prayerPage<0?"تنظیمات اذان‌گو":prayerSettingTitle(prayerPage)):"تقویم و اوقات شرعی";
    text(heading,title,18,ink,true);text(heading,setting?"تنظیمات شخصی گوشی":prayers?"اوقات شرعی • زمان محلی مکان انتخابی":"آفلاین • ساعت تهران",11,accent,true);
-   Button back=button("بازگشت",false,this::navigateBack);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
+   Button back=button("بازگشت",false,this::navigateBack);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));
    if(calendarTools)buildWidgetTools();else if(calendarConverter)buildDateTools();else if(calendarSettings)buildCalendarSettings();
    else if(prayers&&prayerSettings)buildPrayerSettings();
    else {
@@ -99,7 +99,7 @@ public final class CalendarActivity extends Activity {
      }
    }
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
-   setContentView(root);root.requestApplyInsets();
+   setContentView(root);root.requestApplyInsets();root.post(()->{if(!root.isAttachedToWindow())return;if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=root.getWindowInsetsController();if(c!=null){int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(light?flags:0,flags);}}else getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);});
  }
  // API 33+ is handled by the registered native OnBackInvokedCallback; API 26–32 still require this override.
  @android.annotation.SuppressLint("GestureBackNavigation")
@@ -120,8 +120,10 @@ public final class CalendarActivity extends Activity {
    ImageView arrow=new ImageView(this);arrow.setImageResource(R.drawable.ic_calendar_forward);arrow.setColorFilter(accent);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);link.addView(arrow,new LinearLayout.LayoutParams(dp(23),dp(23)));
    card.setMinimumHeight(dp(69));card.setClickable(true);card.setFocusable(true);card.setContentDescription(title+"؛ "+detail);card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3383e5d3),glass(raised,surface,stroke,18),null));card.setOnClickListener(v->action.run());
  }
+ private void applyAppearance(boolean selectedLight){if(light==selectedLight)return;if(location!=null)location.cancel();light=selectedLight;getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean("light",light).apply();setTheme(light?R.style.HSuiteAppLight:R.style.HSuiteAppDark);palette();location=new PrayerLocationChooser(this,data,light,()->{PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();syncOfficial();});CalendarWidget.updateAll(this);render();}
  private void buildCalendarSettings(){
    LinearLayout info=card();text(info,"تنظیمات تقویم",19,ink,true);text(info,"بخش موردنظر را انتخاب کنید؛ تنظیمات روی صفحه‌ای جدا باز می‌شوند.",13,muted,false);
+   settingLink("ظاهر برنامه",light?"تم روشن • تغییر به تم تیره":"تم تیره • تغییر به تم روشن",()->dialog().setTitle("ظاهر برنامه").setSingleChoiceItems(new String[]{"تم روشن","تم تیره"},light?0:1,(d,which)->{d.dismiss();applyAppearance(which==0);}).setNegativeButton("لغو",null).show());
    settingLink("اذان‌گو","شهر، منبع اوقات شرعی، صدا، صفحهٔ اذان و اعلان‌ها",()->openPrayerSettings(true));
    settingLink("ابزارک‌ها و همگام‌سازی","افزودن و تنظیم ظاهر و اندازهٔ ابزارک‌های صفحهٔ اصلی",()->{calendarSettings=false;prayers=false;prayerSettings=false;calendarTools=true;calendarConverter=false;returnToCalendarSettings=true;render();});
  }

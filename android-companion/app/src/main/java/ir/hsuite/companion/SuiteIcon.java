@@ -5,8 +5,11 @@ import android.graphics.drawable.Drawable;
 
 /** Original simple native line icons. No third-party artwork or emoji-dependent shapes. */
 final class SuiteIcon extends Drawable {
-    private final String kind;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    SuiteIcon(String kind,int color){this.kind=kind;paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);}
+    private final String kind;private final int intrinsic;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    SuiteIcon(String kind,int color){this(kind,color,24);}
+    SuiteIcon(String kind,int color,int intrinsic){this.kind=kind;this.intrinsic=intrinsic;paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);}
+    @Override public int getIntrinsicWidth(){return intrinsic;}
+    @Override public int getIntrinsicHeight(){return intrinsic;}
     private void line(Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,paint);}
     private void rect(Canvas c,float x,float y,float a,float b){c.drawRoundRect(x,y,a,b,1.8f,1.8f,paint);}
     @Override public void draw(Canvas c){
@@ -35,8 +38,9 @@ final class SuiteIcon extends Drawable {
             case "home":
                 line(c,2,10,12,2);line(c,12,2,22,10);line(c,5,8,5,21);line(c,5,21,19,21);line(c,19,21,19,8);
                 line(c,10,21,10,14);line(c,10,14,14,14);line(c,14,14,14,21);break;
-            case "tabs":
-                rect(c,2,7,17,22);line(c,7,7,7,3);line(c,7,3,22,3);line(c,22,3,22,17);line(c,22,17,17,17);break;
+            case "tabs": case "tabs1": case "tabs2": case "tabs3":
+                rect(c,2,7,17,22);line(c,7,7,7,3);line(c,7,3,22,3);line(c,22,3,22,17);line(c,22,17,17,17);
+                if(kind.length()==5){paint.setStyle(Paint.Style.FILL);paint.setTextSize(10);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));paint.setTextAlign(Paint.Align.CENTER);c.drawText(kind.substring(4),9.5f,18.5f,paint);paint.setStyle(Paint.Style.STROKE);}break;
             case "tab-active":
                 rect(c,3,5,21,21);line(c,3,9,21,9);line(c,7,15,10,18);line(c,10,18,17,12);break;
             case "bookmark":
