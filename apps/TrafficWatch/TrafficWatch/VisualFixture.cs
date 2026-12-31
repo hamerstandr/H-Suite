@@ -109,11 +109,11 @@ namespace TrafficWatch
                 Snap(new GenericAddonTab(addon),"generic-addon",440,360);
                 var settings=new WindowSetting(true);
                 DateTime observed=DateTime.UtcNow;
-                var rows=new[]{
+                var trafficRows=new[]{
                     new TrafficUsageRow(new TrafficProcessIdentity(1234,123456,@"C:\QA\OrdinaryDemo.exe"),1234,"نمونهٔ مرورگر",8000000,42000000,24500,2400000,observed),
                     new TrafficUsageRow(null,4321,"پردازش تأییدنشده",2000000,12000000,0,0,observed),
                     new TrafficUsageRow(null,null,"نامشخص / بدون شناسه",150,900,0,0,observed)};
-                settings.SetUsageFixture(rows);
+                settings.SetUsageFixture(trafficRows);
                 var tabs=(TabControl)settings.FindName("SettingsTabs");
                 if(tabs.SelectedIndex!=0||((TabItem)tabs.Items[0]).Header.ToString()!="ترافیک زنده"||((TabItem)tabs.Items[tabs.Items.Count-1]).Header.ToString()!="H Suite")
                     throw new InvalidOperationException("Wrong default or H Suite placement");
