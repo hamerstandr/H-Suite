@@ -14,6 +14,25 @@ jobs:
       - if: hashFiles('HSuite/Test.ps1') != ''
         run: ./HSuite/Test.ps1
       - run: dotnet run --project apps/music-player-H/HSuite/Tests -c Release
+      - name: Ordinary-user Windows entrypoint fixtures (synthetic data)
+        shell: pwsh
+        run: |
+          dotnet run --project apps/DownloadManagerH/DownloadManagerH/DownloadManager -c Release -- --test-layout
+          if ($LASTEXITCODE) { throw "DownloadManager entrypoint failed" }
+          dotnet run --project apps/ToDoHWork2/ToDoHWork2 -c Release -- --test-layout "$env:RUNNER_TEMP/todo-qa"
+          if ($LASTEXITCODE) { throw "Tasks entrypoint failed" }
+          dotnet run --project HSuite/CalendarTests -c Release
+          if ($LASTEXITCODE) { throw "Calendar calculation tests failed" }
+          foreach ($theme in 'dark','light') {
+            foreach ($direction in 'rtl','ltr') {
+              dotnet run --project HSuite/Calendar -c Release -- --test-layout "$env:RUNNER_TEMP/calendar-$theme-$direction" "--$direction" "--$theme"
+              if ($LASTEXITCODE) { throw "Calendar entrypoint failed: $theme/$direction" }
+              dotnet run --project apps/music-player-H/MusicPlayerH -c Release -- --test-layout "$env:RUNNER_TEMP/player-$theme-$direction" "--$direction" "--$theme"
+              if ($LASTEXITCODE) { throw "MusicPlayer entrypoint failed: $theme/$direction" }
+            }
+          }
+          Get-Content "$env:RUNNER_TEMP/todo-qa/report.txt"
+          Get-ChildItem "$env:RUNNER_TEMP/calendar-*/report.txt","$env:RUNNER_TEMP/player-*/layout-report.txt" | Get-Content
       - run: dotnet run --project HSuite/Center -c Release -- --test-suite
       - run: dotnet run --project HSuite/Center -c Release -- --test-typography
       - run: dotnet run --project HSuite/Center -c Release -- --test-wizard
