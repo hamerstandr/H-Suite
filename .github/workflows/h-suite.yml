@@ -25,6 +25,16 @@ jobs:
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release
       - run: dotnet run --project apps/TrafficWatch/TrafficWatch -c Release -- --test-toast
+      - name: TrafficWatch visual layout regression matrix
+        shell: pwsh
+        run: |
+          foreach ($theme in 'dark','light') {
+            foreach ($direction in 'rtl','ltr') {
+              $output = Join-Path $env:RUNNER_TEMP "traffic-qa-$theme-$direction"
+              dotnet run --project apps/TrafficWatch/TrafficWatch -c Release -- --test-visual $output "--$theme" "--$direction"
+              if ($LASTEXITCODE) { throw "TrafficWatch visual fixture failed: $theme/$direction" }
+            }
+          }
       - run: ./HSuite/Build.ps1
       - name: Verify published TrafficWatch tray icon resource
         shell: pwsh
