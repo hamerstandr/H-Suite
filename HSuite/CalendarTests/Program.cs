@@ -17,10 +17,39 @@ foreach(var city in CalendarPrayerTimes.Cities)foreach(var date in new[]{new Dat
     var times=CalendarPrayerTimes.Calculate(date,city);
     if(times.Any(x=>!x.HasValue)||times.Zip(times.Skip(1)).Any(pair=>pair.First>=pair.Second))throw new Exception("Invalid prayer times "+city.Name);
 }
-Check(true,"18 cities and seasonal ordering, no invalid or missing solar times");
+Check(true,"31 cities and seasonal ordering, no invalid or missing solar times");
 Check(CalendarPrayerTimes.Display(null)=="—","missing prayer time never invented");
+// Reminder and widget settings remain independent of events and disabled on first use.
+Check(CalendarPrayerTimes.Cities.Length==31&&CalendarPrayerTimes.Cities.Select(c=>c.Name).Distinct().Count()==31,"all 31 province capitals");
+var day=CalendarPrayerTimes.IranDate(new DateTimeOffset(2026,12,30,21,30,0,TimeSpan.Zero));
+Check(day==new DateTime(2026,12,31),"Iran civil day across UTC midnight");
+Check(CalendarPrayerTimes.IranLocal(new DateTimeOffset(2026,6,21,12,0,0,TimeSpan.Zero))?.Offset==TimeSpan.FromMinutes(210),"current Iran summer offset without invented DST");
+var city=CalendarPrayerTimes.Cities[0];var dawn=qom[0]!.Value;
+var engine=new PrayerReminderEngine();
+Check(engine.Advance(dawn.AddSeconds(-5),city,true,1).Count==0,"startup no catch-up");
+Check(engine.Advance(dawn.AddSeconds(1),city,true,1).Single().Index==0,"selected dawn alert exact time");
+Check(engine.Advance(dawn.AddSeconds(3),city,true,1).Count==0,"alert once per occurrence");
+engine.Advance(dawn.AddSeconds(-4),city,true,1);
+Check(engine.Advance(dawn.AddSeconds(2),city,true,1).Count==0,"clock rollback cannot duplicate alert");
+var asleep=new PrayerReminderEngine();asleep.Advance(dawn.AddMinutes(-5),city,true,1);
+Check(asleep.Advance(dawn.AddMinutes(1),city,true,1).Count==0,"sleep gap skips stale reminder");
+var disabled=new PrayerReminderEngine();disabled.Advance(dawn.AddSeconds(-1),city,false,7);
+Check(disabled.Advance(dawn.AddSeconds(1),city,false,7).Count==0&&disabled.Advance(dawn.AddSeconds(2),city,true,7).Count==0,"notification off and enable no stale reminder");
+var masked=new PrayerReminderEngine();masked.Advance(dawn.AddSeconds(-2),city,true,2);
+Check(masked.Advance(dawn.AddSeconds(2),city,true,2).Count==0,"unselected dawn not notified");
+var switched=new PrayerReminderEngine();switched.Advance(dawn.AddSeconds(-1),city,true,7);
+Check(switched.Advance(dawn.AddSeconds(1),CalendarPrayerTimes.Cities[1],true,7).Count==0,"city change resets baseline");
+Check(CalendarPrayerTimes.Next(dawn.AddSeconds(-1),city)?.Index==0,"next time uses same calculation and city");
+Check(!PrayerAudioPath.IsLocal(@"\\server\audio.mp3")&&!PrayerAudioPath.IsLocal("https://example.com/a.mp3")&&!PrayerAudioPath.IsLocal(@"C:\temp\x.exe")&&PrayerAudioPath.IsLocal(@"C:\Music\test.wav"),"local audio path only");
 var root=Path.Combine(Path.GetTempPath(),"HCalendar-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 try{
+var settingsPath=Path.Combine(root,"prayer-settings.json");var reminderStore=new CalendarReminderStore(settingsPath);
+var emptyReminder=reminderStore.Load();Check(!emptyReminder.AlertsEnabled&&!emptyReminder.AudioEnabled&&!emptyReminder.WidgetEnabled,"default widget/voice/alerts off");
+reminderStore.Save(emptyReminder with { City="تهران",WidgetEnabled=true,WidgetPinned=true,WidgetX=123,WidgetY=456,Volume=.4,PrayerMask=5,AudioFile=@"C:\Music\test.wav",AudioEnabled=true });
+var reloadReminder=reminderStore.Load();Check(reloadReminder.City=="تهران"&&reloadReminder.WidgetEnabled&&reloadReminder.WidgetPinned&&reloadReminder.WidgetX==123&&reloadReminder.Volume==.4&&reloadReminder.PrayerMask==5&&reloadReminder.AudioEnabled,"widget and prayer preferences persist");
+var invalidReminder=(reloadReminder with {City="invalid",AudioFile="https://example.org/a.mp3",Volume=double.NaN,WidgetX=double.PositiveInfinity,PrayerMask=255}).Validated();
+Check(invalidReminder.City=="قم"&&invalidReminder.AudioFile==""&&!invalidReminder.AudioEnabled&&invalidReminder.Volume==.65&&invalidReminder.WidgetX==null&&invalidReminder.PrayerMask==7,"invalid preferences safe fallback");
+File.WriteAllText(settingsPath,"{broken");Check(!reminderStore.Load().AlertsEnabled&&File.ReadAllText(settingsPath)=="{broken","invalid reminder settings preserved and alarms off");
 var path=Path.Combine(root,"events.json");var store=new CalendarStore(path);var e=new CalendarEntry(Guid.NewGuid(),CalendarData.Date(1405,10,1),"جلسه","خصوصی",false);
 Check(store.Load().Count==0,"new store");store.Save([e]);Check(store.Load().Single()==e,"event persistence");
 try{store.Save([e,e]);throw new Exception("duplicate accepted");}catch(InvalidDataException){}Check(store.Load().Single()==e,"duplicate rejected and old file preserved");
@@ -127,12 +156,19 @@ var ui = new System.Threading.Thread(()=>
                 using var f=File.Create(Path.Combine(export,$"layout-{width}.png"));png.Save(f);
             }
         }
-        win.Close(); app.Shutdown();
+        var widget=new PrayerWidgetWindow(new CalendarReminderSettings{WidgetPinned=true},()=>{},()=>{},_=>{},(_,_)=>{});
+        widget.Update(new DateTimeOffset(2026,12,31,9,0,0,TimeSpan.Zero),CalendarPrayerTimes.Cities[1]);
+        var widgetContent=(System.Windows.FrameworkElement)widget.Content;
+        widgetContent.Measure(new System.Windows.Size(324,1000));widgetContent.Arrange(new System.Windows.Rect(0,0,324,widgetContent.DesiredSize.Height));widgetContent.UpdateLayout();
+        if(!widget.Topmost||widget.ShowInTaskbar||widgetContent.ActualWidth>324||widgetContent.ActualHeight<=0||widgetContent.ActualHeight>700)throw new Exception("Widget layout or pin invalid");
+        var widgetText=typeof(PrayerWidgetWindow).GetField("city",flags)!.GetValue(widget) as System.Windows.Controls.TextBlock;
+        if(widgetText==null||!widgetText.Text.Contains("تهران"))throw new Exception("Widget city did not update");
+        widget.Close();win.Close(); app.Shutdown();
     }
     catch(Exception ex){layoutError=ex;}
 });
 ui.SetApartmentState(System.Threading.ApartmentState.STA);ui.Start();ui.Join();
 if(layoutError!=null)throw new Exception("WPF fixture layout",layoutError);
-Check(true,"WPF fixture arrange at compact and desktop size, accent resources and contrast");Check(true,"refresh preserves unsaved draft");
+Check(true,"WPF calendar compact/desktop and movable widget arrangement, selected city, pin, accent and contrast");Check(true,"refresh preserves unsaved draft");
 File.WriteAllText(path,"{broken");try{store.Load();throw new Exception("corrupt accepted");}catch(System.Text.Json.JsonException){}Check(File.ReadAllText(path)=="{broken","corrupt data preserved");
 }finally{foreach(var f in Directory.GetFiles(root))File.Delete(f);Directory.Delete(root);}
