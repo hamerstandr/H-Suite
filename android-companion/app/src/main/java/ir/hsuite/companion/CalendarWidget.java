@@ -10,6 +10,7 @@ import java.util.*;
 
 /** Independent home-screen providers share one read-only local calendar snapshot. */
 public class CalendarWidget extends AppWidgetProvider {
+ static final String REFRESH_ONE="ir.hsuite.companion.CALENDAR_WIDGET_REFRESH_ONE";
  static final String CLOCK_REFRESH="ir.hsuite.companion.CALENDAR_CLOCK_REFRESH";
  static final String REFRESH="ir.hsuite.companion.CALENDAR_WIDGET_REFRESH";
  static final Class<?>[] PROVIDERS={CalendarWidget.class,CalendarPrayerWidget.class,CalendarOccasionWidget.class};
@@ -53,6 +54,15 @@ public class CalendarWidget extends AppWidgetProvider {
    long when=(next.isBefore(midnight)?next:midnight).toEpochMilli()+1000;
    alarms.set(AlarmManager.RTC,when,refresh);
  }
+ static boolean refreshOne(Context c,int id){
+   AppWidgetManager m=AppWidgetManager.getInstance(c);AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
+   if(id<=0||info==null||!c.getPackageName().equals(info.provider.getPackageName()))return false;
+   boolean owned=false;for(Class<?> type:PROVIDERS)owned|=type.getName().equals(info.provider.getClassName());
+   if(!owned)return false;update(c,m,id);scheduleRefresh(c);scheduleClockRefresh(c);return true;
+ }
+ private static PendingIntent refreshAction(Context c,int id){
+   return PendingIntent.getBroadcast(c,800000+id,new Intent(c,PrayerAlarm.class).setAction(REFRESH_ONE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+ }
  private static PendingIntent open(Context c,int id,boolean prayers){
    return PendingIntent.getActivity(c,100000+id*2+(prayers?1:0),new Intent(c,CalendarActivity.class)
       .putExtra("prayers",prayers),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
@@ -79,7 +89,10 @@ public class CalendarWidget extends AppWidgetProvider {
    v.setTextViewTextSize(R.id.widget_occasion,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
    v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
    List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
-   v.setTextViewText(R.id.widget_occasion,events.isEmpty()?"امروز":events.get(0).title);v.setTextColor(R.id.widget_occasion,muted);
+   String occasion=events.isEmpty()?"":events.get(0).title;
+   v.setTextViewText(R.id.widget_occasion,full?(occasion.isEmpty()?"":occasion):"↻ امروز"+(occasion.isEmpty()?"":" · "+occasion));v.setTextColor(R.id.widget_occasion,muted);
+   if(!full){v.setOnClickPendingIntent(R.id.widget_date,refreshAction(c,id));v.setContentDescription(R.id.widget_occasion,"تازه‌سازی ابزارک"+(occasion.isEmpty()?"":"؛ "+occasion));v.setOnClickPendingIntent(R.id.widget_occasion,refreshAction(c,id));}
+
    if(occasionOnly){
      int count=0;try{count=p.entries(today).size();}catch(IllegalStateException ignored){}
      v.setTextViewText(R.id.widget_prayer,count==0?"بدون یادداشت شخصی":LocalCalendar.fa(count)+" رویداد شخصی");v.setTextColor(R.id.widget_prayer,accent);
@@ -119,13 +132,16 @@ public class CalendarWidget extends AppWidgetProvider {
      }
      if(full){
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(true,compact,false));
-       v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
+       v.setViewVisibility(R.id.widget_occasion,compact||occasion.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
+       v.setInt(R.id.widget_prayer_grid,"setBackgroundResource",WidgetPrayerFrame.group(style,light));
+       v.setViewVisibility(R.id.widget_prayer_grid,style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);
+       int pad=style.groupPrayerFrame()?Math.round(2*c.getResources().getDisplayMetrics().density):0;v.setViewPadding(R.id.widget_prayer_grid,pad,pad,pad,pad);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
        Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));
        for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
-         v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(times.get(k),p.city().zone),"\n"));v.setViewVisibility(cells[i],style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
+         v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(times.get(k),p.city().zone),"\n"));v.setViewVisibility(cells[i],style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);v.setInt(cells[i],"setBackgroundResource",WidgetPrayerFrame.cell(style,light,selected));v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
        long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);
        v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remaining,"تا وقت بعدی  %s",remaining>0L);
        v.setChronometerCountDown(R.id.widget_countdown,true);
@@ -136,7 +152,7 @@ public class CalendarWidget extends AppWidgetProvider {
        v.setTextViewTextSize(R.id.widget_settings,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewText(R.id.widget_status,p.enabled().isEmpty()?"یادآوری خاموش":!PrayerAlarm.notificationAllowed(c)?"مجوز اعلان لازم است":PrayerAlarm.exactAllowed(c)?"یادآوری فعال • دقیق":"یادآوری فعال • تقریبی");
        v.setTextColor(R.id.widget_status,muted);
-       v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);
+       v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);v.setTextColor(R.id.widget_today,ink);v.setTextViewTextSize(R.id.widget_today,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));v.setOnClickPendingIntent(R.id.widget_today,refreshAction(c,id));v.setContentDescription(R.id.widget_today,"امروز؛ تازه‌سازی ابزارک");
        v.setOnClickPendingIntent(R.id.widget_calendar,open(c,id,false));
        v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
      }

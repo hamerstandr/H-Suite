@@ -34,3 +34,6 @@ Galaxy A53 / One UI device QA: explicit numeral choices render in the picker, wh
 The app formats explicit Persian, Arabic or English numerals and 12-hour markers (ق.ظ/ب.ظ, ص/م, am/pm) independently of the launcher. It rasterizes only the clock face with accessible text; one shared non-wakeup RTC minute alarm runs for independent/12-hour clocks when existing exact-alarm access is available. Without access, use a native live-clock fallback. Prayer alarms and system language are unchanged.
 
 Physical Galaxy A53 / One UI acceptance: English, Arabic and Persian 12-hour clock faces and English 24-hour face visibly verified on the actual home widget. Minute refresh observed; restoring the native default also passed. 103 unit tests, lint and release build passed.
+
+### Prayer widget frames (1.0.33)
+Choose plain, one shared border, or six individual prayer cells with the upcoming prayer emphasized. Clock/opacity and time/name order remain separate settings. The Today button refreshes just that widget locally, without launching the calendar or sending an adhan notification. All three styles and Today action verified on Galaxy A53 / One UI; 104 unit tests passed.

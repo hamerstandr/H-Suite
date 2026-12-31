@@ -106,4 +106,12 @@ public class WidgetStyleTest {
    assertTrue(WidgetClockText.needsIndependentClock(new WidgetStyle(0,1,false,1,4,3,0)));
    assertTrue(WidgetClockText.needsIndependentClock(new WidgetStyle(0,1,false,1,4,0,1)));
  }
+ @Test public void prayerFramesAreIndependentAndRetainedOnFit(){
+  for(int frame=0;frame<3;frame++)for(int order=0;order<3;order++){
+    WidgetStyle s=new WidgetStyle(2,1,false,2,4,3,1,order,1,frame),fit=s.fit(true,145,290);
+    assertEquals(frame,fit.prayerFrame);assertEquals(order,fit.prayerStyle);assertEquals(3,fit.digits);
+    assertEquals(frame==1&&order!=2,fit.groupPrayerFrame());assertEquals(frame==2&&order!=2,fit.cellPrayerFrame());
+  }
+  assertEquals(0,new WidgetStyle(0,1,false,1,0,0,0,0,0,99).prayerFrame);
+ }
 }

@@ -10,12 +10,14 @@ final class WidgetStyle {
  static final String[] NUMERALS={"هماهنگ با زبان گوشی","فارسی (۰۱۲۳۴)","عربی (٠١٢٣٤)","انگلیسی (01234)"};
  static final String[] PRAYER_STYLES={"نام و زمان","زمان و نام","فقط نوبت بعدی"};
  static final String[] OPACITIES={"پیش‌فرض","۱۵٪ شفاف","۳۰٪ شفاف","۴۵٪ شفاف"};
- final int palette,font,size,clock,digits,hourMode,prayerStyle,opacity;final boolean dense;
+ static final String[] PRAYER_FRAMES={"ساده","قاب مشترک اوقات شرعی","شش قاب مجزا"};
+ final int palette,font,size,clock,digits,hourMode,prayerStyle,opacity,prayerFrame;final boolean dense;
  WidgetStyle(int palette,int font,boolean dense){this(palette,font,dense,1,0);}
  WidgetStyle(int palette,int font,boolean dense,int size,int clock){this(palette,font,dense,size,clock,0);}
  WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits){this(palette,font,dense,size,clock,digits,clock==1?1:0);}
  WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits,int hourMode){this(palette,font,dense,size,clock,digits,hourMode,0,0);}
- WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits,int hourMode,int prayerStyle,int opacity){this.prayerStyle=range(prayerStyle,PRAYER_STYLES.length);this.opacity=range(opacity,OPACITIES.length);this.hourMode=range(hourMode,HOUR_MODES.length);this.digits=range(digits,NUMERALS.length);this.palette=range(palette,PALETTES.length);this.font=range(font,FONTS.length);this.dense=dense;this.size=size>=0&&size<SIZES.length?size:1;this.clock=range(clock,CLOCKS.length);}
+ WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits,int hourMode,int prayerStyle,int opacity){this(palette,font,dense,size,clock,digits,hourMode,prayerStyle,opacity,0);}
+ WidgetStyle(int palette,int font,boolean dense,int size,int clock,int digits,int hourMode,int prayerStyle,int opacity,int prayerFrame){this.prayerFrame=range(prayerFrame,PRAYER_FRAMES.length);this.prayerStyle=range(prayerStyle,PRAYER_STYLES.length);this.opacity=range(opacity,OPACITIES.length);this.hourMode=range(hourMode,HOUR_MODES.length);this.digits=range(digits,NUMERALS.length);this.palette=range(palette,PALETTES.length);this.font=range(font,FONTS.length);this.dense=dense;this.size=size>=0&&size<SIZES.length?size:1;this.clock=range(clock,CLOCKS.length);}
  private static int range(int value,int count){return value>=0&&value<count?value:0;}
  static final class Colors {final int top,bottom,ink,muted,accent,stroke;Colors(int t,int b,int i,int m,int a,int s){top=t;bottom=b;ink=i;muted=m;accent=a;stroke=s;}}
  Colors colors(boolean light){return switch(palette){
@@ -28,11 +30,13 @@ final class WidgetStyle {
  };}
  int backgroundColor(int color){int[] alpha={255,217,179,140};return (alpha[opacity]<<24)|(color&0xffffff);}
  String prayerText(String name,String time,String separator){return prayerStyle==1?time+separator+name:name+separator+time;}
+ boolean groupPrayerFrame(){return showPrayerGrid()&&prayerFrame==1;}
+ boolean cellPrayerFrame(){return showPrayerGrid()&&prayerFrame==2;}
  boolean showPrayerGrid(){return prayerStyle!=2;}
  boolean compactPrayer(int height){return dense||height>0&&height<185;}
  boolean showSecondary(boolean occasion,int height){return !dense&&(height<=0||height>=(occasion?105:145));}
  int fontSize(int base){int adjusted=Math.round(base*(size==0?.90f:size==2?1.13f:1f));return Math.max(10,adjusted-(font==3?1:0));}
- WidgetStyle fit(boolean full,int height,int width){int allowed=height>0&&height<(full?175:110)||width>0&&width<(full?290:150)?0:height>0&&height<(full?235:160)||width>0&&width<(full?320:190)?1:2;return new WidgetStyle(palette,font,dense,Math.min(size,allowed),clock,digits,hourMode,prayerStyle,opacity);}
+ WidgetStyle fit(boolean full,int height,int width){int allowed=height>0&&height<(full?175:110)||width>0&&width<(full?290:150)?0:height>0&&height<(full?235:160)||width>0&&width<(full?320:190)?1:2;return new WidgetStyle(palette,font,dense,Math.min(size,allowed),clock,digits,hourMode,prayerStyle,opacity,prayerFrame);}
  int numeralScript(String language){return switch(digits){case 1->1;case 2->2;case 3->0;default->"fa".equals(language)?1:"ar".equals(language)?2:0;};}
  static int clockGroup(int face){return switch(face){case 3,4,5,7,16->1;case 6,12->2;case 8,15->3;case 9,13->4;case 10->5;default->0;};}
  int displayClockGroup(boolean full,boolean compact,int height,int width){return clock==10&&!ringClock(full,compact,height,width)?4:clockGroup(clock);}

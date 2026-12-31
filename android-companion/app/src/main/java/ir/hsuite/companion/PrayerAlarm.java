@@ -93,6 +93,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
    }catch(IllegalArgumentException|NullPointerException ignored){}
  }
  @Override public void onReceive(Context c,Intent intent){
+   if(CalendarWidget.REFRESH_ONE.equals(intent.getAction())){if(CalendarWidget.refreshOne(c,intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,-1)))android.widget.Toast.makeText(c,"ابزارک به‌روز شد",android.widget.Toast.LENGTH_SHORT).show();return;}
    if(CalendarWidget.CLOCK_REFRESH.equals(intent.getAction())){CalendarWidget.refreshIndependentClocks(c);return;}
    if(CalendarWidget.REFRESH.equals(intent.getAction())){CalendarWidget.updateAll(c);return;}
    if(ACTION.equals(intent.getAction())){
