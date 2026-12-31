@@ -58,8 +58,11 @@ namespace ToDoHWork2
         private StackPanel CreateHeader(Tasks tasks)
         {
             var panel = new StackPanel { MaxWidth=165, MinWidth=86 };
-            var title = new TextBlock { Text=tasks.Title, FontSize=13, FontWeight=FontWeights.SemiBold, TextTrimming=TextTrimming.CharacterEllipsis, ToolTip=tasks.Title, Foreground=(Brush)FindResource("TaskInk") };
-            var date = new TextBlock { Text=tasks.Date.ToString("yyyy-MM-dd HH:mm"), FontSize=10, Foreground=(Brush)FindResource("TaskMuted") };
+            var title = new TextBlock { Text=tasks.Title, FontSize=13, FontWeight=FontWeights.SemiBold, TextTrimming=TextTrimming.CharacterEllipsis, ToolTip=tasks.Title };
+            var date = new TextBlock { Text=tasks.Date.ToString("yyyy-MM-dd HH:mm"), FontSize=10, FlowDirection=FlowDirection.LeftToRight, TextAlignment=TextAlignment.Right };
+            var headerForeground = new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(TabItem),1)};
+            title.SetBinding(TextBlock.ForegroundProperty, headerForeground);
+            date.SetBinding(TextBlock.ForegroundProperty, headerForeground);
             panel.Children.Add(title); panel.Children.Add(date);
             return panel;
         }

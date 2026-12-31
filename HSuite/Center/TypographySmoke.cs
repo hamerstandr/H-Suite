@@ -44,6 +44,7 @@ internal static class TypographySmoke
                 tab.ApplyTemplate();if(tab.Template.FindName("Rim",tab) is not Border border||border.CornerRadius.TopLeft!=9)throw new InvalidOperationException("Missing shared pill tab");
                 tabs.SelectedIndex=1;window.UpdateLayout();
                 if(!((TabItem)tabs.Items[1]).IsSelected)throw new InvalidOperationException("Tab navigation");
+                ValidateTabChrome(tabs);
                 if(!input.FontFamily.Source.Contains("Vazirmatn")||input.GetRectFromCharacterIndex(0).IsEmpty||input.GetRectFromCharacterIndex(sample.Length-1).IsEmpty)
                     throw new InvalidOperationException("Persian text not laid out");
                 var formatted=new FormattedText(sample,CultureInfo.GetCultureInfo("fa-IR"),input.FlowDirection,new Typeface(input.FontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),input.FontSize,Brushes.Black,1);
@@ -61,6 +62,57 @@ internal static class TypographySmoke
             }
             finally{window.Close();}
         }
+        // Exercise the shared native template in both palettes, all four placements,
+        // narrow/desktop widths and a compact multi-tab bank. Selection is real WPF state.
+        foreach(var dark in new[]{false,true})
+        foreach(var rtl in new[]{false,true})
+        foreach(var dock in new[]{Dock.Top,Dock.Bottom,Dock.Left,Dock.Right})
+        foreach(var width in new[]{380d,900d})
+        {
+            H.UI.SuiteControls.ApplyPalette(app.Resources,dark);
+            var tabs=new TabControl{TabStripPlacement=dock};
+            for(int i=0;i<4;i++)tabs.Items.Add(new TabItem{Header=new[]{"دانلود","تنظیمات","رسانه","ابزارها"}[i],Content=new TextBlock{Text="محتوای آزمون "+i}});
+            var window=new Window{Width=width,Height=420,Content=tabs,FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight,FontFamily=H.UI.Typography.Default,ShowInTaskbar=false};
+            window.Show();window.UpdateLayout();
+            try{
+                foreach(var index in new[]{0,3,1})
+                {
+                    tabs.SelectedIndex=index;window.UpdateLayout();
+                    ValidateTabChrome(tabs);
+                    if(tabs.Template.FindName("TabRail",tabs) is not Border rail || DockPanel.GetDock(rail)!=dock ||
+                       tabs.Template.FindName("PART_SelectedContentHost",tabs) is not ContentPresenter host || host.ActualHeight<90 || host.ActualWidth<120)
+                        throw new InvalidOperationException("Tab rail placement or content bounds");
+                    foreach(TabItem tab in tabs.Items)
+                    {
+                        if(tab.ActualHeight<32 || tab.ActualWidth<40)
+                            throw new InvalidOperationException("Tab hit target"); 
+                    }
+                }
+                Console.WriteLine($"Native shared tab matrix: light={!dark}, rtl={rtl}, placement={dock}, width={width} PASS");
+            }
+            finally{window.Close();}
+        }
+    }
+    private static void ValidateTabChrome(TabControl tabs)
+    {
+        foreach(TabItem tab in tabs.Items)
+        {
+            tab.ApplyTemplate();
+            if(tab.Template.FindName("Rim",tab) is not Border rim ||
+               tab.Template.FindName("SelectedMarker",tab) is not Border marker ||
+               tab.Template.FindName("FocusRing",tab) is not Border ||
+               rim.Background is not SolidColorBrush bg || tab.Foreground is not SolidColorBrush fg ||
+               marker.Visibility!=(tab.IsSelected?Visibility.Visible:Visibility.Collapsed) ||
+               Contrast(bg.Color,fg.Color)<4.5)
+                throw new InvalidOperationException("Selected marker, palette contrast or focus treatment");
+            if(tab.Template.FindName("HeaderPresenter",tab) is not ContentPresenter header || header.ActualWidth<10 || header.ActualHeight<10)
+                throw new InvalidOperationException("Clipped tab header");
+        }
+    }
+    private static double Contrast(Color a,Color b)
+    {
+        static double L(Color c){static double V(byte n){var v=n/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}return .2126*V(c.R)+.7152*V(c.G)+.0722*V(c.B);}
+        var first=L(a);var second=L(b);return (Math.Max(first,second)+.05)/(Math.Min(first,second)+.05);
     }
     private static System.Collections.Generic.IEnumerable<T> Descendants<T>(DependencyObject root) where T:DependencyObject
     {

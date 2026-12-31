@@ -12,6 +12,29 @@ internal static class Program
 {
  static readonly HashSet<string> Events = new() {"Click","SelectionChanged","TextChanged","MouseDoubleClick","KeyDown","KeyUp","LoadingRow","ContextMenuOpening","Loaded","Checked","Unchecked","PreviewKeyDown","MouseDown","MouseUp","MouseLeftButtonDown","ValueChanged","Closing","Closed","Drop","DragOver","SelectedDateChanged","RequestNavigate","MouseEnter","MouseLeave"};
  private sealed class LinkFixture { public bool IsSelected {get;set;} public string Url {get;set;}=""; public string FileType {get;set;}=""; }
+ static void CheckTabChrome(TabControl tabs)
+ {
+  tabs.ApplyTemplate();
+  if(tabs.Template.FindName("TabRail",tabs) is not Border rail || rail.CornerRadius.TopLeft!=12 ||
+     tabs.Template.FindName("PART_SelectedContentHost",tabs) is not ContentPresenter host || host.ActualHeight<40)
+      throw new Exception("Shared tab rail or content geometry");
+  foreach(TabItem tab in tabs.Items)
+  {
+   tab.ApplyTemplate();
+   if(tab.Template.FindName("SelectedMarker",tab) is not Border marker ||
+      marker.Visibility!=(tab.IsSelected?Visibility.Visible:Visibility.Collapsed) ||
+      tab.Template.FindName("HeaderPresenter",tab) is not ContentPresenter header || header.ActualHeight<10 ||
+      tab.Foreground is not SolidColorBrush ink || tab.Template.FindName("Rim",tab) is not Border rim || rim.Background is not SolidColorBrush fill)
+       throw new Exception("Shared tab header or selection");
+   static double L(Color c)
+   {
+      static double F(byte n){var v=n/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}
+      return .2126*F(c.R)+.7152*F(c.G)+.0722*F(c.B);
+   }
+   var a=L(ink.Color);var b=L(fill.Color);
+   if((Math.Max(a,b)+.05)/(Math.Min(a,b)+.05)<4.5)throw new Exception("Tab foreground contrast");
+  }
+ }
  static readonly string LongName = "فایل-آموزشی-طولانی-برای-آزمون-نمایش-کامل-نام-در-پنجره-مدیر-دانلود-2026-example-large-file.zip";
  static readonly (string path,int width,int height)[] Views = {
   ("Windows/MainWindow.xaml",760,480),("Windows/SettingsWindow.xaml",530,460),("Windows/Dialog/InputDialog.xaml",490,460),("Windows/Dialog/BulkAddDialog.xaml",580,480),("Windows/Dialog/CompletDialog.xaml",550,400),
@@ -57,7 +80,7 @@ internal static class Program
      int tabCount=name=="MainWindow"?1:tabs?.Items.Count??1;
      for(int tab=0;tab<tabCount;tab++)
      {
-      if(tabs!=null){tabs.SelectedIndex=tab;Layout(root,width,height);}
+      if(tabs!=null){tabs.SelectedIndex=tab;Layout(root,width,height);if(tabs.ActualHeight>0 && !name.Equals("MainWindow"))CheckTabChrome(tabs);}
       var state=tabCount>1?"-tab"+(tab+1):"";
       if(name=="CompletDialog")
       {

@@ -9,5 +9,8 @@ One product, several applications. Keep the existing engines, data, pairing, and
 - Persian RTL is default; numbers, media times, URLs and IP addresses retain logical LTR. Preserve alternate language options. Desktop and mobile show the same core actions, but mobile uses vertically stacked cards and simple progressive disclosure.
 - Installer art: original geometric H monogram matching the teal/navy family, no external artwork; native wizard controls and dependency checks remain unchanged. Two BMP assets are used only by the installer.
 
+## Native tab controls
+Use the shared H.UI `SuiteTabControlStyle` and `SuiteTabItemStyle`, not a duplicate application-local template. The header rail and content surface are distinct; the selected tab has a glass sheen, a light indicator, and contrasting text. Pointer hover and keyboard focus are independent states. The native WPF TabPanel supports all four tab placements, wraps compact top/bottom headers, and preserves keyboard selection. Header icons and text should bind to the containing TabItem's Foreground rather than hardcoded colors. Application-specific palette and selected content remain local. Native high-contrast system brushes take precedence over the decorative sheen. Dark-only applications retain their existing window theme; both shared palettes must pass contrast QA.
+ 
 ## Acceptance
 For each application, verify minimum and normal sizes, readable text and buttons, visible focus, taskbar/window icons where applicable, no accidental changes to existing app state, and preserved functional paths. Record actual desktop/device results separately from unit tests and synthetic layouts. Public installer signatures and physical device checks must never be implied by local QA.
