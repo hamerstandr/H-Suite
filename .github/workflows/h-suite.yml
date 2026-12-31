@@ -24,6 +24,7 @@ jobs:
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release
+      - run: dotnet run --project apps/TrafficWatch/TrafficWatch -c Release -- --test-toast
       - run: ./HSuite/Build.ps1
       - name: Verify published TrafficWatch tray icon resource
         shell: pwsh

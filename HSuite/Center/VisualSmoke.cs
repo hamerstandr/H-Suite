@@ -68,6 +68,14 @@ internal static class VisualSmoke
             bitmap.Render(view);
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(view.FlowDirection==FlowDirection.RightToLeft ? new TransformedBitmap(bitmap,new ScaleTransform(-1,1)) : (BitmapSource)bitmap));
             using(var f=File.Create(Path.Combine(output,name+".png")))png.Save(f);
+            if(name.StartsWith("storage") || name.StartsWith("home-")){
+                foreach(var scale in new[]{1.25,1.5}){
+                    var hi=new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*scale),(int)Math.Ceiling(view.ActualHeight*scale),96*scale,96*scale,PixelFormats.Pbgra32);
+                    hi.Render(view);
+                    var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(view.FlowDirection==FlowDirection.RightToLeft?new TransformedBitmap(hi,new ScaleTransform(-1,1)):(BitmapSource)hi));
+                    using var f=File.Create(Path.Combine(output,$"{name}-{scale*100}.png"));enc.Save(f);
+                }
+            }
             lines.Add($"PASS {name} {w.ActualWidth}x{w.ActualHeight}: {buttons.Length} labeled icon actions");
             w.Hide();
         }
@@ -82,7 +90,10 @@ internal static class VisualSmoke
             var link=Program.BuildWindow(Application.Current,"remote",false);
             Test(link,"remote",430,540);link.Close();
             var storage=new Storage();
-            Test(storage,"storage",450,400);storage.Close();
+            Test(storage,"storage",450,470);
+            storage.Exercise(output);Test(storage,"storage-wide",980,700);
+            storage.FlowDirection=FlowDirection.RightToLeft;
+            Test(storage,"storage-rtl",460,670);storage.Close();
             File.WriteAllLines(Path.Combine(output,"layout-report.txt"),lines);
         }catch(Exception e){File.WriteAllText(Path.Combine(output,"layout-error.txt"),e.ToString());throw;}
     }

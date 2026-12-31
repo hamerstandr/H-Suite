@@ -23,6 +23,7 @@ namespace TrafficWatch.View
             InitializeTimer();
             UpdateWindowPosition();
             Loaded += Toster_Loaded;
+            Closed += (_, _) => { timer.Stop(); timer.Tick -= Timer_Tick; };
         }
 
         private void Toster_Loaded(object sender, RoutedEventArgs e)

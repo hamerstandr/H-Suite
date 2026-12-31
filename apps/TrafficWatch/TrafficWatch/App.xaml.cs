@@ -25,6 +25,7 @@ namespace TrafficWatch
         {
             H.UI.Glass.Install();
             InitializeComponent();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--test-toast") >= 0) return;
             _History = new History();
             udMap = new UDMap();
             portProcessMap = PortProcessMap.GetInstance();
@@ -56,7 +57,12 @@ namespace TrafficWatch
         
         private void Application_Startup(object sender, StartupEventArgs e)
         {
-            //MessageBox.Show("App");
+            if (Array.IndexOf(e.Args, "--test-toast") >= 0)
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                Dispatcher.InvokeAsync(new Action(RunToastCheck));
+                return;
+            }
             //SystemThemeColors= App.Current.Resources.MergedDictionaries[0];
             var assembly = Assembly.GetExecutingAssembly();
             var mutexName = string.Format(CultureInfo.InvariantCulture, "Local\\{{{0}}}{{{1}}}", assembly.GetType().GUID, assembly.GetName().Name);
@@ -145,11 +151,45 @@ namespace TrafficWatch
                 new Thread(captureManager.Stop) { IsBackground = true, Name = "TrafficWatch capture cleanup" }.Start();
         }
         private int captureStopRequested;
+        static bool pinUnavailable;
+        static Func<bool> desktopSupported = () => VirtualDesktop.IsSupported;
+
         public static void Pin(Window w)
         {
-            if (VersionHelper.IsWindows10OrGreater())
-                if (!w.IsPinned())
-                    w.Pin();
+            if (pinUnavailable) return;
+            try
+            {
+                if (desktopSupported() && !w.IsPinned()) w.Pin();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Explorer COM and virtual desktop support are optional for all windows.
+                pinUnavailable = true;
+                Trace.TraceWarning("Desktop pinning disabled: {0}", ex.GetType().Name);
+            }
+        }
+
+        private async void RunToastCheck()
+        {
+            try
+            {
+                int attempts = 0;
+                desktopSupported = () => { attempts++; throw new NotSupportedException(); };
+                var splash = new View.WelcomeWindow { ShowInTaskbar=false, Opacity=0 };
+                splash.Show();
+                splash.Fail(true);
+                for (int i=0;i<2;i++)
+                {
+                    var toast = new View.Toster("آزمون اعلان") { ShowInTaskbar=false, Opacity=0 };
+                    toast.Show();
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    if (!toast.IsLoaded) throw new InvalidOperationException();
+                    toast.Close();
+                }
+                splash.Close();
+                Shutdown(attempts==1 && pinUnavailable ? 0 : 2);
+            }
+            catch (Exception ex) { Trace.TraceError(ex.GetType().Name); Shutdown(1); }
         }
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();

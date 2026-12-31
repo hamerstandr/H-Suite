@@ -2,8 +2,8 @@
 param([string]$AndroidApk=$env:HSUITE_ANDROID_APK,[switch]$RequireAndroid,[switch]$SkipInstallTest,[string]$InnoCompiler=$env:HSUITE_INNO_COMPILER,[string]$BuildNumber=$env:GITHUB_RUN_NUMBER,[string]$BuildId=$env:GITHUB_RUN_ID,[switch]$UseLocalQaSigning)
 $ErrorActionPreference='Stop'
 if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -match '^v1\.2\.(\d+)$'){$BuildNumber=$Matches[1]}
-if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -notmatch '^v1\.2\.(\d+)$'){$BuildNumber='15'}
-if(!$BuildNumber){$BuildNumber='15'}
+if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -notmatch '^v1\.2\.(\d+)$'){$BuildNumber='16'}
+if(!$BuildNumber){$BuildNumber='16'}
 if(!$BuildId){$BuildId='0'}
 if($BuildNumber -notmatch '^\d+$' -or $BuildId -notmatch '^\d+$'){throw 'Invalid build identifiers'}
 if($RequireAndroid -and !$AndroidApk){throw 'Supply a locally signed companion via -AndroidApk for a complete release'}
