@@ -7,6 +7,7 @@ foreach(var dark in new[]{true,false})
  foreach(var violet in new[]{true,false})
   if(!H.UI.Glass.Surface(dark,violet).IsFrozen) throw new Exception("Brush not frozen");
 Console.WriteLine("512 command checks and four theme checks passed");
+await RemoteStatusSmoke.Run();
 if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted") {
     using var registry=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\HSuite");
     var previous=registry.GetValue("Connect");

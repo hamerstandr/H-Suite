@@ -27,6 +27,45 @@ public static class Bus
         return index<0?Task.FromResult(false):Exchange(1,(byte)index,value,stop);
     }
 
+    // Read-only, account-local status query. Null means disabled or unavailable;
+    // an empty string is a valid snapshot with no current app reports.
+    public static async Task<string?> ReadSummaryAsync(CancellationToken stop=default) { if(!Enabled)return null;var summary=await ReadSummaryFromAsync(Name,stop).ConfigureAwait(false);return Enabled?summary:null; }
+
+    internal static async Task<string?> ReadSummaryFromAsync(string pipeName,CancellationToken stop=default)
+    {
+        try{
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);
+            timeout.CancelAfter(3500);
+            using var pipe=new NamedPipeClientStream(".",pipeName,PipeDirection.InOut,
+                PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Identification);
+            await pipe.ConnectAsync(850,timeout.Token).ConfigureAwait(false);
+            await pipe.WriteAsync(new byte[]{4,0,0,0,0,0},timeout.Token).ConfigureAwait(false);
+            var header=new byte[2];
+            await pipe.ReadExactlyAsync(header.AsMemory(),timeout.Token).ConfigureAwait(false);
+            if(header[0]!=1||header[1]>Ids.Length)return null;
+            var payload=new byte[header[1]*5];
+            await pipe.ReadExactlyAsync(payload.AsMemory(),timeout.Token).ConfigureAwait(false);
+            return DecodeSummary(payload);
+        }catch(Exception e) when(e is IOException or OperationCanceledException or TimeoutException or UnauthorizedAccessException){return null;}
+    }
+    internal static bool ValidPresence(byte id,int value)=>id<Ids.Length&&value>=0&&value<=(id==2?100:1000000);
+    internal static string? DecodeSummary(byte[] payload)
+    {
+        if(payload.Length%5!=0||payload.Length/5>Ids.Length)return null;
+        var values=new List<(byte id,int value)>();
+        var seen=new HashSet<byte>();
+        for(int offset=0;offset<payload.Length;offset+=5){
+            byte id=payload[offset];
+            int value=BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(offset+1,4));
+            if(!ValidPresence(id,value)||(id is not (2 or 3 or 4)&&value!=0)||!seen.Add(id))return null;
+            values.Add((id,value));
+        }
+        return FormatSummary(values);
+    }
+    internal static string FormatSummary(IEnumerable<(byte id,int value)> values)=>string.Join(Environment.NewLine,
+        values.OrderBy(x=>x.id).Select(x=>Ids[x.id]+(x.id switch{
+            2=>"  ·  "+x.value+"%",3=>"  ·  "+x.value+" downloads",
+            4=>"  ·  "+x.value+" notebooks",_=>"  ·  online"})));
     // Fixed six-byte frames. No arbitrary paths, command strings or program names.
     static async Task<bool> Exchange(byte kind,byte id,int value,CancellationToken stop)
     {
