@@ -37,3 +37,8 @@ Physical Galaxy A53 / One UI acceptance: English, Arabic and Persian 12-hour clo
 
 ### Prayer widget frames (1.0.33)
 Choose plain, one shared border, or six individual prayer cells with the upcoming prayer emphasized. Clock/opacity and time/name order remain separate settings. The Today button refreshes just that widget locally, without launching the calendar or sending an adhan notification. All three styles and Today action verified on Galaxy A53 / One UI; 104 unit tests passed.
+
+### Efficient minute refresh (1.0.34)
+One shared non-wakeup RTC minute alarm refreshes clock/prayer widgets with existing exact-alarm access; otherwise Android uses an inexact fallback. Native clocks tick in the host, while only dynamic prayer content/next-refresh status is patched in place. Independent raster clocks rebuild only as required. The per-second countdown is replaced by the next refresh time (also tappable). Full prayer grids omit the redundant next-prayer summary; next-only mode retains it. No additional network activity or prayer notification is introduced.
+
+Physical 1.0.34 acceptance: clock 21:58→21:59 and next refresh 21:59→22:00; full-grid summary hidden, next-only summary retained, and tapping refresh stayed on the launcher. 105 unit tests, lint and release build passed.

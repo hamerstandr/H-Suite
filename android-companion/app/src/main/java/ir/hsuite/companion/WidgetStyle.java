@@ -33,6 +33,7 @@ final class WidgetStyle {
  boolean groupPrayerFrame(){return showPrayerGrid()&&prayerFrame==1;}
  boolean cellPrayerFrame(){return showPrayerGrid()&&prayerFrame==2;}
  boolean showPrayerGrid(){return prayerStyle!=2;}
+ boolean showNextPrayerSummary(boolean full){return !full||!showPrayerGrid();}
  boolean compactPrayer(int height){return dense||height>0&&height<185;}
  boolean showSecondary(boolean occasion,int height){return !dense&&(height<=0||height>=(occasion?105:145));}
  int fontSize(int base){int adjusted=Math.round(base*(size==0?.90f:size==2?1.13f:1f));return Math.max(10,adjusted-(font==3?1:0));}

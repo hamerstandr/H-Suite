@@ -3,7 +3,6 @@ import android.app.PendingIntent;
 import android.app.AlarmManager;
 import android.appwidget.*;
 import android.content.*;
-import android.os.SystemClock;
 import android.widget.RemoteViews;
 import java.time.*;
 import java.util.*;
@@ -13,30 +12,75 @@ public class CalendarWidget extends AppWidgetProvider {
  static final String REFRESH_ONE="ir.hsuite.companion.CALENDAR_WIDGET_REFRESH_ONE";
  static final String CLOCK_REFRESH="ir.hsuite.companion.CALENDAR_CLOCK_REFRESH";
  static final String REFRESH="ir.hsuite.companion.CALENDAR_WIDGET_REFRESH";
+ // Cache only process-local layout keys and immutable bundled occasion data.
+ private static final Map<Integer,String> NATIVE_LAYOUTS=new HashMap<>();
+ private static OccasionTable occasions;
+ private static OccasionTable occasions(Context c){if(occasions==null)occasions=new OccasionTable(c.getApplicationContext());return occasions;}
  static final Class<?>[] PROVIDERS={CalendarWidget.class,CalendarPrayerWidget.class,CalendarOccasionWidget.class};
  @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){for(int id:ids)update(c,manager,id);scheduleRefresh(c);scheduleClockRefresh(c);}
  @Override public void onDisabled(Context c){scheduleRefresh(c);scheduleClockRefresh(c);}
- @Override public void onDeleted(Context c,int[] ids){WidgetStylePrefs prefs=new WidgetStylePrefs(c);for(int id:ids)prefs.remove(id);scheduleRefresh(c);scheduleClockRefresh(c);}
+ @Override public void onDeleted(Context c,int[] ids){WidgetStylePrefs prefs=new WidgetStylePrefs(c);for(int id:ids){prefs.remove(id);NATIVE_LAYOUTS.remove(id);}scheduleRefresh(c);scheduleClockRefresh(c);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager manager,int id,android.os.Bundle options){update(c,manager,id);scheduleClockRefresh(c);}
  static void updateAll(Context c){
    AppWidgetManager m=AppWidgetManager.getInstance(c);
    for(Class<?> type:PROVIDERS)for(int id:m.getAppWidgetIds(new ComponentName(c,type)))update(c,m,id);scheduleRefresh(c);scheduleClockRefresh(c);
  }
- // A single non-wakeup minute alarm only for widgets requesting independent formatting.
- // Never wakes a sleeping device or uses a foreground service. If the existing exact-alarm
- // permission is absent, retain the native live clock rather than show stale bitmap time.
+ // One shared non-wakeup minute alarm for all clock/prayer widgets. No foreground
+ // service, no per-widget alarms, no exact-permission request. Android may defer
+ // the inexact fallback while idle; the native clock itself remains live.
  static void scheduleClockRefresh(Context c){
    AppWidgetManager m=AppWidgetManager.getInstance(c);AlarmManager alarm=c.getSystemService(AlarmManager.class);
    PendingIntent tick=PendingIntent.getBroadcast(c,641,new Intent(c,PrayerAlarm.class).setAction(CLOCK_REFRESH),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   alarm.cancel(tick);boolean needed=false;WidgetStylePrefs prefs=new WidgetStylePrefs(c);
-   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})for(int id:m.getAppWidgetIds(new ComponentName(c,type)))needed|=WidgetClockText.needsIndependentClock(prefs.get(id));
-   if(!needed||!PrayerAlarm.exactAllowed(c)){tick.cancel();return;}
-   try{alarm.setExact(AlarmManager.RTC,WidgetClockText.nextMinute(System.currentTimeMillis()),tick);}catch(SecurityException denied){tick.cancel();}
+   alarm.cancel(tick);boolean needed=false;
+   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})needed|=m.getAppWidgetIds(new ComponentName(c,type)).length>0;
+   if(!needed){tick.cancel();return;}
+   long when=WidgetClockText.nextMinute(System.currentTimeMillis());
+   try{if(PrayerAlarm.exactAllowed(c))alarm.setExact(AlarmManager.RTC,when,tick);else alarm.set(AlarmManager.RTC,when,tick);}
+   catch(SecurityException denied){alarm.set(AlarmManager.RTC,when,tick);}
  }
  static void refreshIndependentClocks(Context c){
-   AppWidgetManager m=AppWidgetManager.getInstance(c);WidgetStylePrefs prefs=new WidgetStylePrefs(c);
-   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})for(int id:m.getAppWidgetIds(new ComponentName(c,type)))if(WidgetClockText.needsIndependentClock(prefs.get(id)))update(c,m,id);
+   AppWidgetManager m=AppWidgetManager.getInstance(c);CalendarPrefs p=new CalendarPrefs(c);Instant now=Instant.now();
+   // One shared local snapshot per minute; only widgets with raster clocks or
+   // changed layouts require a full RemoteViews rebuild.
+   PrayerMinute snapshot=new PrayerMinute(c,p,now);
+   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})for(int id:m.getAppWidgetIds(new ComponentName(c,type)))updateMinute(c,m,id,snapshot);
    scheduleClockRefresh(c);
+ }
+ private static final class PrayerMinute{
+   final CalendarPrefs prefs;final Instant now;final PrayerTimes.City city;final LocalDate day;final Optional<PrayerTimes.Next> next;final Map<PrayerTimes.Prayer,Instant> times;final boolean exact;final String alertStatus;
+   PrayerMinute(Context c,CalendarPrefs p,Instant time){prefs=p;now=time;city=p.city();day=time.atZone(city.zone).toLocalDate();next=p.nextPrayerDisplay(time);times=p.prayerTimes(day);exact=PrayerAlarm.exactAllowed(c);alertStatus=p.enabled().isEmpty()?"یادآوری خاموش":!PrayerAlarm.notificationAllowed(c)?"مجوز اعلان داده نشده":exact?"یادآوری فعال • دقیق":"یادآوری فعال • تقریبی";}
+ }
+ private static String layoutKey(WidgetStyle s,boolean full,boolean compact,boolean light,int height,int width,LocalDate date,PrayerMinute data){
+   return full+":"+compact+":"+light+":"+height+":"+width+":"+date+":"+PrayerLocationPolicy.key(data.city)+":"+data.exact+":"+s.palette+":"+s.font+":"+s.dense+":"+s.size+":"+s.clock+":"+s.digits+":"+s.hourMode+":"+s.prayerStyle+":"+s.opacity+":"+s.prayerFrame;
+ }
+ private static void updateMinute(Context c,AppWidgetManager m,int id,PrayerMinute data){
+   AppWidgetProviderInfo info=m.getAppWidgetInfo(id);if(info==null)return;
+   boolean full=info.provider.getClassName().equals(CalendarPrayerWidget.class.getName());
+   android.os.Bundle options=m.getAppWidgetOptions(id);int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,206),width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,full?290:140);
+   WidgetStyle s=new WidgetStylePrefs(c).get(id).fit(full,height,width);boolean compact=full&&s.compactPrayer(height),light=c.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).getBoolean("light",false);
+   LocalDate date=full?data.day:data.now.atZone(LocalCalendar.IRAN).toLocalDate();
+   String key=layoutKey(s,full,compact,light,height,width,date,data);
+   if(WidgetClockText.needsIndependentClock(s)&&data.exact||!key.equals(NATIVE_LAYOUTS.get(id))){update(c,m,id);return;}
+   // The host's native TextClock advances itself. Only dynamic prayer labels,
+   // next-time highlighting and refresh status are patched in-place.
+   RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,false,s.font));
+   applyPrayerMinute(c,v,id,s,s.colors(light),full,compact,width,light,data);
+   m.partiallyUpdateAppWidget(id,v);
+ }
+ private static void applyPrayerMinute(Context c,RemoteViews v,int id,WidgetStyle style,WidgetStyle.Colors colors,boolean full,boolean compact,int width,boolean light,PrayerMinute data){
+   boolean summary=style.showNextPrayerSummary(full);
+   if(summary){String label=data.next.map(n->style.prayerText(n.prayer.label,PrayerTimes.time(n.instant,data.city.zone),"  ")+"  •  "+data.city.name+" • "+(data.prefs.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(data.city.name+" • اوقات شرعی");v.setTextViewText(R.id.widget_prayer,label);v.setTextColor(R.id.widget_prayer,colors.accent);}
+   if(!full)return;
+   v.setViewVisibility(R.id.widget_prayer,summary?android.view.View.VISIBLE:android.view.View.GONE);
+   if(style.showPrayerGrid()){
+     int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
+     PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
+     for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=data.next.map(n->n.prayer==k).orElse(false);v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(data.times.get(k),data.city.zone),"\n"));v.setInt(cells[i],"setBackgroundResource",WidgetPrayerFrame.cell(style,light,selected));v.setTextColor(cells[i],selected?colors.accent:colors.ink);}
+   }
+   v.setTextViewText(R.id.widget_countdown,WidgetMinuteLabel.next(data.now.toEpochMilli(),data.city.zone,data.exact,compact));
+   v.setContentDescription(R.id.widget_countdown,WidgetMinuteLabel.next(data.now.toEpochMilli(),data.city.zone,data.exact,false)+"؛ برای تازه‌سازی لمس کنید");
+   v.setOnClickPendingIntent(R.id.widget_countdown,refreshAction(c,id));v.setTextColor(R.id.widget_countdown,colors.muted);
+   v.setTextViewText(R.id.widget_status,data.alertStatus);v.setTextColor(R.id.widget_status,colors.muted);
  }
  // One non-wakeup refresh alarm, independent of prayer reminders and exact-alarm permission.
  private static void scheduleRefresh(Context c){
@@ -88,7 +132,7 @@ public class CalendarWidget extends AppWidgetProvider {
    v.setTextViewText(R.id.widget_date,d.label());v.setTextColor(R.id.widget_date,ink);
    v.setTextViewTextSize(R.id.widget_occasion,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
    v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
-   List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
+   List<OccasionTable.Item> events=occasions(c).forDate(d);
    String occasion=events.isEmpty()?"":events.get(0).title;
    v.setTextViewText(R.id.widget_occasion,full?(occasion.isEmpty()?"":occasion):"↻ امروز"+(occasion.isEmpty()?"":" · "+occasion));v.setTextColor(R.id.widget_occasion,muted);
    if(!full){v.setOnClickPendingIntent(R.id.widget_date,refreshAction(c,id));v.setContentDescription(R.id.widget_occasion,"تازه‌سازی ابزارک"+(occasion.isEmpty()?"":"؛ "+occasion));v.setOnClickPendingIntent(R.id.widget_occasion,refreshAction(c,id));}
@@ -97,10 +141,9 @@ public class CalendarWidget extends AppWidgetProvider {
      int count=0;try{count=p.entries(today).size();}catch(IllegalStateException ignored){}
      v.setTextViewText(R.id.widget_prayer,count==0?"بدون یادداشت شخصی":LocalCalendar.fa(count)+" رویداد شخصی");v.setTextColor(R.id.widget_prayer,accent);
    }else{
-     Instant now=Instant.now();
-     Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);final WidgetStyle styleForPrayer=style;
-     v.setTextViewText(R.id.widget_prayer,next.map(n->styleForPrayer.prayerText(n.prayer.label,PrayerTimes.time(n.instant,p.city().zone),"  ")+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
-     v.setTextColor(R.id.widget_prayer,accent);
+     PrayerMinute data=new PrayerMinute(c,p,Instant.now());
+     String key=layoutKey(style,full,compact,light,height,width,today,data);
+     if(WidgetClockText.needsIndependentClock(style)&&data.exact)NATIVE_LAYOUTS.remove(id);else{if(NATIVE_LAYOUTS.size()>=32)NATIVE_LAYOUTS.clear();NATIVE_LAYOUTS.put(id,key);}
      String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
      v.removeAllViews(R.id.widget_clock_slot);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
@@ -138,24 +181,16 @@ public class CalendarWidget extends AppWidgetProvider {
        v.setViewVisibility(R.id.widget_prayer_grid,style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);
        int pad=style.groupPrayerFrame()?Math.round(2*c.getResources().getDisplayMetrics().density):0;v.setViewPadding(R.id.widget_prayer_grid,pad,pad,pad,pad);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
-       PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
-       Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));
-       for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
-         v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(times.get(k),p.city().zone),"\n"));v.setViewVisibility(cells[i],style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);v.setInt(cells[i],"setBackgroundResource",WidgetPrayerFrame.cell(style,light,selected));v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
-       long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);
-       v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remaining,"تا وقت بعدی  %s",remaining>0L);
-       v.setChronometerCountDown(R.id.widget_countdown,true);
-       v.setTextColor(R.id.widget_countdown,muted);
+       for(int cell:cells){v.setViewVisibility(cell,style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(cell,android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
        v.setTextViewTextSize(R.id.widget_countdown,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewTextSize(R.id.widget_status,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewTextSize(R.id.widget_calendar,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewTextSize(R.id.widget_settings,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
-       v.setTextViewText(R.id.widget_status,p.enabled().isEmpty()?"یادآوری خاموش":!PrayerAlarm.notificationAllowed(c)?"مجوز اعلان لازم است":PrayerAlarm.exactAllowed(c)?"یادآوری فعال • دقیق":"یادآوری فعال • تقریبی");
-       v.setTextColor(R.id.widget_status,muted);
        v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);v.setTextColor(R.id.widget_today,ink);v.setTextViewTextSize(R.id.widget_today,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));v.setOnClickPendingIntent(R.id.widget_today,refreshAction(c,id));v.setContentDescription(R.id.widget_today,"امروز؛ تازه‌سازی ابزارک");
        v.setOnClickPendingIntent(R.id.widget_calendar,open(c,id,false));
        v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
      }
+     applyPrayerMinute(c,v,id,style,colors,full,compact,width,light,data);
    }
    v.setOnClickPendingIntent(R.id.widget_root,open(c,id,full));m.updateAppWidget(id,v);
  }
