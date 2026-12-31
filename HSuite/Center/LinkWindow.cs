@@ -340,7 +340,7 @@ public sealed class LinkWindow:Window
                     var current=server;
                     if(device==null||network==null||ct.IsCancellationRequested||current==null)return false;
                     string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه با تأیید گوشی؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است.");
-                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با این نشان تطبیق دهید: \u200e"+mark+"\u200e\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟\n"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی");
+                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با نشان زیر تطبیق دهید.\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟\n"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی",comparisonMark:mark);
                     if(!decision.Approved||ct.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server)||ReconnectGrant.NetworkAt(ip)!=network)return false;
                     try{var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));grant.Save();reconnectGrant=grant;return true;}
                     catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="ذخیرهٔ اعتماد ممکن نشد؛ مجدداً تلاش کنید.";return false;}
@@ -399,13 +399,13 @@ public sealed class LinkWindow:Window
         var usages=new OidCollection{new Oid("1.3.6.1.5.5.7.3.1")};req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(usages,true));
         return req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
     }
-    Task<InlineApprovalPane.Decision> AskInline(string title,string message,CancellationToken caller=default,bool canRemember=false,string? fullText=null,string acceptText="تأیید")
+    Task<InlineApprovalPane.Decision> AskInline(string title,string message,CancellationToken caller=default,bool canRemember=false,string? fullText=null,string acceptText="تأیید",string? comparisonMark=null)
     {
         async Task<InlineApprovalPane.Decision> ShowRequest(){
             if(life.IsCancellationRequested||caller.IsCancellationRequested||approval.Pending)return InlineApprovalPane.Denied;
             // New requests appear on this existing window, never as a modal message box.
             if(!layoutOnly&&WindowState==WindowState.Minimized){WindowState=WindowState.Normal;Show();}
-            var result=await approval.AskAsync(title,message,life.Token,caller,canRemember,fullText,acceptText);
+            var result=await approval.AskAsync(title,message,life.Token,caller,canRemember,fullText,acceptText,comparisonMark:comparisonMark);
             if(!result.Approved&&status.Text.Length==0)status.Text="درخواست رد شد یا زمان آن به پایان رسید.";
             return result;
         }
@@ -460,7 +460,7 @@ public sealed class LinkWindow:Window
             var current=server;
             if(current==null||life.IsCancellationRequested||disconnected.IsCancellationRequested)return false;
             if(deviceId!=null&&TrustedPhones.Contains(deviceId))return NotifyTrusted(deviceId);
-            var answer=await AskInline("درخواست اتصال اندروید","نشان اتصال گوشی:\n\u200e"+mark+"\u200e"+(deviceId==null?"":"\nشناسه: "+deviceId[..16])+"\nفقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",disconnected,canRemember:deviceId!=null,acceptText:"تأیید اتصال");
+            var answer=await AskInline("درخواست اتصال اندروید","نشان اتصال گوشی را با نشان زیر تطبیق دهید."+(deviceId==null?"":"\nشناسه: "+deviceId[..16])+"\nفقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",disconnected,canRemember:deviceId!=null,acceptText:"تأیید اتصال",comparisonMark:mark);
             if(!answer.Approved||disconnected.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server))return false;
             if(answer.Remember&&deviceId!=null){
                 try{TrustedPhones.Remember(deviceId);}
