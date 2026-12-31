@@ -28,9 +28,14 @@ final class CalendarPrefs {
  void setCity(int i){if(i<0||i>=PrayerTimes.CITIES.length)return;prefs.edit().putInt("city",i).remove("fixedName").remove("fixedLat").remove("fixedLon").remove("fixedZone").apply();setTravelMode(false);}
  void setMethod(boolean j){prefs.edit().putBoolean("jafari",j).apply();}
  String audioUri(){return prefs.getString("audioUri","");}
- boolean audioEnabled(){return !audioUri().isEmpty()&&prefs.getBoolean("audioEnabled",false);}
- void setAudioUri(String uri){prefs.edit().putString("audioUri",uri).putBoolean("audioEnabled",false).apply();}
- void setAudioEnabled(boolean value){prefs.edit().putBoolean("audioEnabled",value&&!audioUri().isEmpty()).apply();}
+ int audioChoice(){return PrayerSound.valid(prefs.getInt("audioChoice",audioUri().isEmpty()?PrayerSound.SYSTEM:PrayerSound.LOCAL));}
+ boolean hasAudio(){return PrayerSound.playable(audioChoice(),audioUri());}
+ String audioName(){return PrayerSound.LABELS[audioChoice()];}
+ String playbackUri(){int resource=switch(audioChoice()){case 1->R.raw.prayer_alert_soft;case 2->R.raw.prayer_alert_clear;case 3->R.raw.prayer_alert_resonance;default->0;};return resource!=0?"android.resource://"+context.getPackageName()+"/"+resource:audioChoice()==PrayerSound.LOCAL?audioUri():"";}
+ void setAudioChoice(int choice){prefs.edit().putInt("audioChoice",PrayerSound.valid(choice)).putBoolean("audioEnabled",false).apply();}
+ boolean audioEnabled(){return hasAudio()&&prefs.getBoolean("audioEnabled",false);}
+ void setAudioUri(String uri){SharedPreferences.Editor e=prefs.edit().putString("audioUri",uri);if(!uri.isEmpty())e.putInt("audioChoice",PrayerSound.LOCAL).putBoolean("audioEnabled",false);else if(audioChoice()==PrayerSound.LOCAL)e.putInt("audioChoice",PrayerSound.SYSTEM).putBoolean("audioEnabled",false);e.apply();}
+ void setAudioEnabled(boolean value){prefs.edit().putBoolean("audioEnabled",value&&hasAudio()).apply();}
  boolean enabled(PrayerTimes.Prayer p){return p.alarmable()&&prefs.getBoolean("reminder_"+p.name(),false);}
  Set<PrayerTimes.Prayer> enabled(){Set<PrayerTimes.Prayer> result=EnumSet.noneOf(PrayerTimes.Prayer.class);for(PrayerTimes.Prayer p:PrayerTimes.Prayer.values())if(enabled(p))result.add(p);return result;}
  void setEnabled(PrayerTimes.Prayer p,boolean v){if(p.alarmable())prefs.edit().putBoolean("reminder_"+p.name(),v).apply();}

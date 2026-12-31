@@ -5,7 +5,7 @@ import android.media.*;
 import android.net.Uri;
 import android.os.*;
 
-/** Plays only the user's explicitly chosen persisted local audio, at most 3 minutes.
+/** Plays a selected original alert or explicitly chosen persisted local audio, at most 3 minutes.
  * No focus request, volume changes, or playback over other music. */
 public final class PrayerAudioService extends Service {
  private static final String CHANNEL="calendar_adhan_playback_v1";private static final int ID=631;
@@ -19,16 +19,16 @@ public final class PrayerAudioService extends Service {
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
    if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-   NotificationManager nm=getSystemService(NotificationManager.class);NotificationChannel ch=new NotificationChannel(CHANNEL,"پخش اختیاری فایل اذان",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);nm.createNotificationChannel(ch);
+   CalendarPrefs p=new CalendarPrefs(this);String uri=p.playbackUri();boolean preview="preview".equals(intent.getAction());
+   NotificationManager nm=getSystemService(NotificationManager.class);NotificationChannel ch=new NotificationChannel(CHANNEL,"پخش اختیاری صدای اوقات شرعی",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);nm.createNotificationChannel(ch);
    PendingIntent stop=PendingIntent.getService(this,632,new Intent(this,PrayerAudioService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.hsuite_icon).setContentTitle("پخش فایل انتخابی اذان")
-      .setContentText("فایل محلی • توقف در هر لحظه").addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"توقف",stop).build()).setOngoing(true).build();
+   Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.hsuite_icon).setContentTitle("پخش "+p.audioName())
+      .setContentText("صدای محلی • توقف در هر لحظه").addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"توقف",stop).build()).setOngoing(true).build();
    startForeground(ID,n);
-   CalendarPrefs p=new CalendarPrefs(this);String uri=p.audioUri();boolean preview="preview".equals(intent.getAction());
    if((!preview&&!p.audioEnabled())||uri.isEmpty()||!allowed(this)||!PrayerAlarm.notificationAllowed(this)){stopSelf();return START_NOT_STICKY;}
    release();
    try{
-     player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+     player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(PrayerSound.builtIn(p.audioChoice())?AudioAttributes.CONTENT_TYPE_SONIFICATION:AudioAttributes.CONTENT_TYPE_SPEECH).build());
      player.setDataSource(this,Uri.parse(uri));player.setOnCompletionListener(x->stopSelf());player.setOnErrorListener((x,w,e)->{stopSelf();return true;});
      player.setOnPreparedListener(x->{if(allowed(this)&&(preview||new CalendarPrefs(this).audioEnabled())){x.start();handler.postDelayed(timeout,preview?30000:180000);}else stopSelf();});
      player.prepareAsync();handler.postDelayed(timeout,preview?35000:185000);

@@ -18,7 +18,7 @@ import java.util.*;
 
 public final class CalendarActivity extends Activity {
  private CalendarPrefs data;private OccasionTable occasions;private LocalDate selected;
- private boolean prayers,light;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
+ private boolean prayers,light,prayerSettings,calendarAgenda;private int bg,surface,raised,ink,muted,accent,onAccent,stroke;
  private LinearLayout content;
  private PrayerLocationChooser location;
  private final int NOTIFY_CODE=83,AUDIO_PICK=84;
@@ -29,10 +29,10 @@ public final class CalendarActivity extends Activity {
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    data=new CalendarPrefs(this);occasions=new OccasionTable(this);selected=LocalCalendar.today();
    prayers=getIntent().getBooleanExtra("prayers",false);
-   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");}
+   if(state!=null){try{selected=LocalDate.parse(state.getString("date",selected.toString()));}catch(Exception ignored){}prayers=state.getBoolean("prayers");prayerSettings=state.getBoolean("prayerSettings");calendarAgenda=state.getBoolean("calendarAgenda");}
    light=getSharedPreferences("MainActivity",MODE_PRIVATE).getBoolean("light",false);palette();location=new PrayerLocationChooser(this,data,light,()->{PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();});render();
  }
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);}
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("date",selected.toString());state.putBoolean("prayers",prayers);state.putBoolean("prayerSettings",prayerSettings);state.putBoolean("calendarAgenda",calendarAgenda);}
  @Override protected void onResume(){super.onResume();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);if(prayers)render();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  @Override protected void onPause(){if(location!=null)location.cancel();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);super.onPause();}
  private void palette(){bg=light?0xffeef4f7:0xff0c162b;surface=light?0xfff9fcff:0xff172b40;raised=light?0xffe2eef1:0xff21394b;ink=light?0xff14263a:0xfff5fcff;muted=light?0xff465d70:0xffbdd3e0;accent=light?0xff086d68:0xff72e0ce;onAccent=light?Color.WHITE:0xff10323c;stroke=light?0xffb4ced6:0xff4b6a7c;}
@@ -80,7 +80,7 @@ public final class CalendarActivity extends Activity {
    LinearLayout heading=vertical();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.setMarginStart(dp(9));bar.addView(heading,hp);text(heading,"تقویم و اوقات شرعی",18,ink,true);text(heading,prayers?"آفلاین • زمان محلی مکان انتخابی":"آفلاین • ساعت تهران",11,accent,true);
    Button back=button("بازگشت",false,this::finish);icon(back,R.drawable.ic_calendar_back,ink);bar.addView(back,new LinearLayout.LayoutParams(-2,dp(45)));
    LinearLayout tabs=row();hero.addView(tabs);addButton(tabs,"تقویم",!prayers,()->{prayers=false;render();});addButton(tabs,"اذان‌گو",prayers,()->{prayers=true;render();});
-   if(prayers)buildPrayers();else {headerDate();buildCalendar();}
+   if(prayers)buildPrayers();else {headerDate();LinearLayout subtabs=card();LinearLayout row=row();subtabs.addView(row);addButton(row,"ماه",!calendarAgenda,()->{calendarAgenda=false;render();});addButton(row,"برنامهٔ روز",calendarAgenda,()->{calendarAgenda=true;render();});if(calendarAgenda)buildDayAgenda();else buildCalendar();}
    if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());root.setPadding(a.left,a.top,a.right,Math.max(a.bottom,ime.bottom));return i;});else root.setFitsSystemWindows(true);
    setContentView(root);root.requestApplyInsets();
  }
@@ -121,6 +121,9 @@ public final class CalendarActivity extends Activity {
      }
    }
    text(month,"● نقطه: رویداد یا مناسبت    قرمز: تعطیل    حلقه: امروز",11,muted,false);
+   fullButton(month,"جزئیات و برنامهٔ "+LocalCalendar.fromGregorian(selected).label(),true,()->{calendarAgenda=true;render();});
+ }
+ private void buildDayAgenda(){LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);
    LinearLayout info=card();text(info,"جزئیات روز",18,ink,true);text(info,CalendarPresentation.weekday(selected)+" • "+d.label(),15,accent,true);
    List<OccasionTable.Item> todayItems=occasions.forDate(d);if(todayItems.isEmpty())text(info,"مناسبت ثبت‌شده‌ای ندارد.",13,muted,false);
    for(OccasionTable.Item item:todayItems)text(info,(item.holiday?"تعطیل رسمی • ":"مناسبت • ")+item.title,14,item.holiday?(light?0xff8b2136:0xffffb9c7):ink,false);
@@ -153,7 +156,7 @@ public final class CalendarActivity extends Activity {
        TextView time=text(tile,PrayerTimes.time(value,data.city().zone),17,upcoming?accent:ink,true);time.setGravity(Gravity.CENTER);
      }
    }
-   fullButton(times,"تنظیم اذان‌گو و یادآوری",false,()->{prayers=true;render();});
+   fullButton(times,"تنظیم اذان‌گو و یادآوری",false,()->{prayers=true;prayerSettings=true;render();});
  }
  private void edit(CalendarPrefs.Entry item){
    LinearLayout fields=vertical();fields.setPadding(dp(18),dp(8),dp(18),dp(8));fields.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -175,6 +178,8 @@ public final class CalendarActivity extends Activity {
    else toast("از صفحهٔ اصلی گوشی، ابزارک‌ها را باز کنید و تقویم H Suite را انتخاب کنید.");
  }
  private void buildPrayers(){
+   LinearLayout nav=card();LinearLayout tabs=row();nav.addView(tabs);addButton(tabs,"اوقات امروز",!prayerSettings,()->{prayerSettings=false;render();});addButton(tabs,"تنظیم اذان‌گو",prayerSettings,()->{prayerSettings=true;render();});
+   if(prayerSettings){buildPrayerSettings();return;}
    LinearLayout times=card();LocalDate today=LocalDate.now(data.city().zone);text(times,"اوقات شرعی "+data.city().name,20,ink,true);
    text(times,LocalCalendar.fromGregorian(today).label()+" • "+data.method().label,13,accent,true);
    Map<PrayerTimes.Prayer,Instant> values=PrayerTimes.calculate(today,data.city(),data.method());
@@ -189,7 +194,10 @@ public final class CalendarActivity extends Activity {
        PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);
      });}
    }
-   text(times,"زمان‌ها محاسبات نجومی تقریبی‌اند و جای اعلام رسمی شرعی را نمی‌گیرند. اعلان اختیاری است. طلوع، غروب و نیمه‌شب فقط اعلان دارند و فایل اذان پخش نمی‌شود. به‌طور پیش‌فرض صدای معمول اعلان اندروید است؛ می‌توانید فایل اذان موجود در گوشی خود را جداگانه انتخاب کنید.",12,muted,false);
+   text(times,"زمان‌ها محاسبات نجومی تقریبی‌اند و جای اعلام رسمی شرعی را نمی‌گیرند. اعلان اختیاری است. طلوع، غروب و نیمه‌شب فقط اعلان دارند و فایل اذان پخش نمی‌شود. صدای معمول اندروید پیش‌فرض است؛ هشدارهای کوتاه و فایل اذان شخصی در تنظیمات قابل انتخاب‌اند.",12,muted,false);
+   fullButton(times,"تنظیم شهر، روش محاسبه و صدا",true,()->{prayerSettings=true;render();});
+ }
+ private void buildPrayerSettings(){
    LinearLayout preferences=card();text(preferences,"تنظیم اذان‌گو",18,ink,true);
    text(preferences,"حالت مکان",15,ink,true);LinearLayout modes=row();preferences.addView(modes);addButton(modes,"ثابت",!data.travelMode(),location::fixed);addButton(modes,"مسافرت",data.travelMode(),location::travel);
    fullButton(preferences,"شهر ثابت: "+data.fixedCity().name,false,location::chooseCity);
@@ -199,24 +207,24 @@ public final class CalendarActivity extends Activity {
      fullButton(preferences,"به‌روزرسانی موقعیت فعلی",true,location::refresh);
    }
    fullButton(preferences,data.method().label,false,()->dialog().setTitle("روش محاسبه (تقریبی)").setSingleChoiceItems(new String[]{"تهران • صبح ۱۷٫۷°، مغرب ۴٫۵°","جعفری قم • صبح ۱۶°، مغرب ۴°"},data.method()==PrayerTimes.Method.JAFARI?1:0,(dlg,i)->{data.setMethod(i==1);dlg.dismiss();PrayerAlarm.schedule(this);CalendarWidget.updateAll(this);render();}).setNegativeButton("لغو",null).show());
-   fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل صوتی اذان (اختیاری)":"تغییر فایل صوتی اذان",false,()->{
-     Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-     try{startActivityForResult(pick,AUDIO_PICK);}catch(ActivityNotFoundException ex){toast("انتخاب فایل در دسترس نیست");}
-   });
-   if(!data.audioUri().isEmpty()){
-     Switch playback=new Switch(this);playback.setText("پخش فایل انتخاب‌شده هنگام یادآوری نماز");playback.setTextColor(ink);playback.setChecked(data.audioEnabled());preferences.addView(playback);
-     playback.setOnCheckedChangeListener((v,b)->{data.setAudioEnabled(b);if(!b)stopService(new Intent(this,PrayerAudioService.class));});
-     fullButton(preferences,"پیش‌شنوی فایل (حداکثر ۳۰ ثانیه)",false,()->{if(PrayerAudioService.allowed(this)&&PrayerAlarm.notificationAllowed(this)){try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("پخش در دسترس نیست");}}else toast("پخش در حالت ساکت، مزاحم نشوید یا هنگام موسیقی انجام نمی‌شود.");});
+   fullButton(preferences,"صدای یادآوری: "+data.audioName(),true,()->dialog().setTitle("انتخاب صدای یادآوری").setSingleChoiceItems(PrayerSound.LABELS,data.audioChoice(),(dlg,i)->{dlg.dismiss();if(i==PrayerSound.LOCAL&&data.audioUri().isEmpty())pickAudio();else {stopService(new Intent(this,PrayerAudioService.class));data.setAudioChoice(i);PrayerAlarm.schedule(this);render();}}).setNegativeButton("لغو",null).show());
+   text(preferences,"سه صدای پیش‌فرض، هشدارهای کوتاه اصیل هستند؛ ضبط اذان واقعی نیستند. برای اذان واقعی، فایل شخصی خود را انتخاب کنید.",12,muted,false);
+   fullButton(preferences,data.audioUri().isEmpty()?"انتخاب فایل اذان شخصی":"تغییر فایل اذان شخصی",false,this::pickAudio);
+   if(data.hasAudio()){
+     Switch playback=new Switch(this);playback.setText("پخش صدای انتخابی هنگام یادآوری نماز");playback.setTextColor(ink);playback.setChecked(data.audioEnabled());preferences.addView(playback);
+     playback.setOnCheckedChangeListener((v,b)->{data.setAudioEnabled(b);if(!b)stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);});
+     fullButton(preferences,"پیش‌شنوی صدا (حداکثر ۳۰ ثانیه)",false,()->{if(PrayerAudioService.allowed(this)&&PrayerAlarm.notificationAllowed(this)){try{startForegroundService(new Intent(this,PrayerAudioService.class).setAction("preview"));}catch(RuntimeException ex){toast("پخش در دسترس نیست");}}else toast("پخش در حالت ساکت، مزاحم نشوید یا هنگام موسیقی انجام نمی‌شود.");});
      fullButton(preferences,"توقف پخش",false,()->stopService(new Intent(this,PrayerAudioService.class)));
-     fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));render();});
    }
-   text(preferences,"فایل انتخابی حداکثر ۳ دقیقه، تنها در حالت عادی صدا، بدون قطع موسیقی دیگر و با دکمه توقف پخش می‌شود. در صورت عدم امکان، یادآوری عادی باقی می‌ماند.",12,muted,false);
+   if(!data.audioUri().isEmpty())fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);render();});
+   text(preferences,"صدای انتخابی حداکثر ۳ دقیقه، تنها در حالت عادی صدا، بدون قطع موسیقی دیگر و با دکمه توقف پخش می‌شود. در صورت عدم امکان، یادآوری عادی باقی می‌ماند.",12,muted,false);
    text(preferences,PrayerAlarm.notificationAllowed(this)?"اعلان اندروید: مجاز":"اعلان اندروید: غیرفعال / مجوز داده نشده",13,muted,true);
    fullButton(preferences,"تنظیم اعلان‌ها در اندروید",false,()->{Intent intent=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());startActivity(intent);});
    text(preferences,PrayerAlarm.exactAllowed(this)?"زمان‌بندی دقیق: مجاز":"زمان‌بندی تقریبی: در حالت کم‌مصرف ممکن است تأخیر داشته باشد",12,muted,false);
    if(Build.VERSION.SDK_INT>=31&&!PrayerAlarm.exactAllowed(this))fullButton(preferences,"اجازه زمان‌بندی دقیق (اختیاری)",false,()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ex){toast("این تنظیم در دسترس نیست");}});
    text(preferences,"حالت ثابت بدون مجوز مکان، اینترنت یا رایانه کار می‌کند. حالت مسافرت فقط با درخواست شما موقعیت گوشی را می‌خواند و روی خود گوشی به‌روزرسانی می‌کند؛ هیچ ردیابی پس‌زمینه‌ای ندارد. زمان‌های ناموجود در عرض‌های جغرافیایی بالا با خط تیره نمایش می‌یابند.",12,muted,false);
  }
+ private void pickAudio(){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(pick,AUDIO_PICK);}catch(ActivityNotFoundException ex){toast("انتخاب فایل در دسترس نیست");}}
  private void releaseAudioPermission(String value){if(value.isEmpty())return;try{getContentResolver().releasePersistableUriPermission(Uri.parse(value),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}}
  @Override protected void onActivityResult(int request,int result,Intent returned){
    super.onActivityResult(request,result,returned);
@@ -226,7 +234,7 @@ public final class CalendarActivity extends Activity {
      if(!"content".equals(uri.getScheme()))throw new SecurityException("invalid URI");
      getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
      if(!data.audioUri().equals(uri.toString()))releaseAudioPermission(data.audioUri());
-     data.setAudioUri(uri.toString());stopService(new Intent(this,PrayerAudioService.class));toast("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");render();
+     data.setAudioUri(uri.toString());stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);toast("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");render();
    }catch(SecurityException ex){toast("مجوز دسترسی پایدار به فایل داده نشد.");}
  }
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}

@@ -14,6 +14,7 @@ public class CalendarWidget extends AppWidgetProvider {
  static final Class<?>[] PROVIDERS={CalendarWidget.class,CalendarPrayerWidget.class,CalendarOccasionWidget.class};
  @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){for(int id:ids)update(c,manager,id);scheduleRefresh(c);}
  @Override public void onDisabled(Context c){scheduleRefresh(c);}
+ @Override public void onDeleted(Context c,int[] ids){WidgetStylePrefs prefs=new WidgetStylePrefs(c);for(int id:ids)prefs.remove(id);scheduleRefresh(c);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager manager,int id,android.os.Bundle options){update(c,manager,id);}
  static void updateAll(Context c){
    AppWidgetManager m=AppWidgetManager.getInstance(c);
@@ -39,7 +40,7 @@ public class CalendarWidget extends AppWidgetProvider {
    return PendingIntent.getActivity(c,100000+id*2+(prayers?1:0),new Intent(c,CalendarActivity.class)
       .putExtra("prayers",prayers),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
- private static void update(Context c,AppWidgetManager m,int id){
+ static void update(Context c,AppWidgetManager m,int id){
    AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
    if(info==null)return;
    boolean full=info.provider.getClassName().equals(CalendarPrayerWidget.class.getName());
@@ -47,11 +48,14 @@ public class CalendarWidget extends AppWidgetProvider {
    CalendarPrefs p=new CalendarPrefs(c);LocalDate today=full?LocalDate.now(p.city().zone):LocalCalendar.today();
    LocalCalendar.Date d=LocalCalendar.fromGregorian(today);
    boolean light=c.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).getBoolean("light",false);
-   int ink=light?0xff173d35:0xfff4fff9,muted=light?0xff385c54:0xffc7e8db,accent=light?0xff006b49:0xff91f5b9;
+   WidgetStyle style=new WidgetStylePrefs(c).get(id);WidgetStyle.Colors colors=style.colors(light);int ink=colors.ink,muted=colors.muted,accent=colors.accent;
    int height=m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,206);
-   boolean compact=full&&height>0&&height<185;
-   RemoteViews v=new RemoteViews(c.getPackageName(),full?(compact?R.layout.calendar_widget_prayer_compact:R.layout.calendar_widget_prayer):occasionOnly?R.layout.calendar_widget_occasion:R.layout.calendar_widget);
-   v.setInt(R.id.widget_root,"setBackgroundResource",light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass);
+   boolean compact=full&&style.compactPrayer(height);
+   RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,occasionOnly,style.font));
+   v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
+   v.setTextColor(R.id.widget_settings,ink);v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
+   if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?16:14));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
+
    v.setTextViewText(R.id.widget_date,d.label());v.setTextColor(R.id.widget_date,ink);
    List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
    v.setTextViewText(R.id.widget_occasion,events.isEmpty()?"امروز":events.get(0).title);v.setTextColor(R.id.widget_occasion,muted);
@@ -66,8 +70,8 @@ public class CalendarWidget extends AppWidgetProvider {
      v.setTextColor(R.id.widget_clock,ink);
      if(full){
        v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
-       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,compact?26:38);
-       v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,compact?12:16);
+       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?26:38));
+       v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?12:16));
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
@@ -83,9 +87,14 @@ public class CalendarWidget extends AppWidgetProvider {
        v.setTextColor(R.id.widget_status,muted);
        v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);
        v.setOnClickPendingIntent(R.id.widget_calendar,open(c,id,false));
-       v.setOnClickPendingIntent(R.id.widget_settings,open(c,id,true));
+       v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
      }
    }
    v.setOnClickPendingIntent(R.id.widget_root,open(c,id,full));m.updateAppWidget(id,v);
  }
+ private static PendingIntent configure(Context c,int id){Intent intent=new Intent(c,WidgetConfigActivity.class).setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);return PendingIntent.getActivity(c,700000+id,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+ private static int layout(boolean full,boolean compact,boolean occasion,int font){
+   int[] choices=full?(compact?new int[]{R.layout.calendar_widget_prayer_compact,R.layout.calendar_widget_prayer_compact_vazirmatn,R.layout.calendar_widget_prayer_compact_estedad,R.layout.calendar_widget_prayer_compact_notonaskharabic}:new int[]{R.layout.calendar_widget_prayer,R.layout.calendar_widget_prayer_vazirmatn,R.layout.calendar_widget_prayer_estedad,R.layout.calendar_widget_prayer_notonaskharabic}):occasion?new int[]{R.layout.calendar_widget_occasion,R.layout.calendar_widget_occasion_vazirmatn,R.layout.calendar_widget_occasion_estedad,R.layout.calendar_widget_occasion_notonaskharabic}:new int[]{R.layout.calendar_widget,R.layout.calendar_widget_vazirmatn,R.layout.calendar_widget_estedad,R.layout.calendar_widget_notonaskharabic};return choices[font];
+ }
+
 }
