@@ -320,13 +320,6 @@
         <!-- TabControl برای تنظیمات -->
         <TabControl x:Name="SettingsTabs" SelectedIndex="0" Margin="8" Background="Transparent" BorderThickness="0">
             <TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
-            <TabControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="118" Orientation="Horizontal"/></ItemsPanelTemplate></TabControl.ItemsPanel>
-            <TabControl.Template><ControlTemplate TargetType="TabControl">
-                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <ItemsPresenter Grid.Row="0" KeyboardNavigation.TabNavigation="Once"/>
-                    <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0,3,0,0"/>
-                </Grid>
-            </ControlTemplate></TabControl.Template>
             <TabItem Header="ترافیک زنده" AutomationProperties.Name="جدول ترافیک زنده">
                 <Border Style="{StaticResource TrafficCard}" Margin="4" Padding="8">
                     <Grid>

@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:H.UI">
     <!-- Shared semantic colors: opaque ink surfaces keep contrast stable over acrylic windows. -->
     <SolidColorBrush x:Key="SuiteTabFill" Color="#EEF2F8"/>
     <SolidColorBrush x:Key="SuiteTabInk" Color="#23314A"/>
@@ -21,7 +21,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource SuiteTabRim}"/>
         <Setter Property="Padding" Value="12,5,12,8"/>
         <Setter Property="Margin" Value="2,1"/>
-        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Width" Value="Auto"/><Setter Property="MinHeight" Value="34"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value>
@@ -59,12 +59,12 @@
         <Setter Property="Padding" Value="4"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-        <Setter Property="ItemContainerStyle" Value="{StaticResource SuiteTabItemStyle}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource SuiteTabItemStyle}"/><Setter Property="local:SuiteControls.KeepSelectedTabVisible" Value="True"/>
         <Setter Property="Template"><Setter.Value>
             <ControlTemplate TargetType="TabControl">
                 <DockPanel KeyboardNavigation.TabNavigation="Local" LastChildFill="True" SnapsToDevicePixels="True">
                     <Border x:Name="TabRail" DockPanel.Dock="Top" Background="{DynamicResource SuiteTabRail}" BorderBrush="{DynamicResource SuiteTabRim}" BorderThickness="1" CornerRadius="12" Padding="3,2" Margin="0,0,0,5">
-                        <TabPanel x:Name="HeaderPanel" IsItemsHost="True" KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Panel.ZIndex="1"/>
+                        <ScrollViewer x:Name="HeaderScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" CanContentScroll="False" Focusable="False" PanningMode="HorizontalOnly"><StackPanel x:Name="HeaderPanel" Orientation="Horizontal" IsItemsHost="True" KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Panel.ZIndex="1"/></ScrollViewer>
                     </Border>
                     <Border x:Name="ContentRim" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}" KeyboardNavigation.TabNavigation="Local">
                         <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" KeyboardNavigation.TabIndex="2" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -72,8 +72,8 @@
                 </DockPanel>
                 <ControlTemplate.Triggers>
                     <Trigger Property="TabStripPlacement" Value="Bottom"><Setter TargetName="TabRail" Property="DockPanel.Dock" Value="Bottom"/><Setter TargetName="TabRail" Property="Margin" Value="0,5,0,0"/></Trigger>
-                    <Trigger Property="TabStripPlacement" Value="Left"><Setter TargetName="TabRail" Property="DockPanel.Dock" Value="Left"/><Setter TargetName="TabRail" Property="Margin" Value="0,0,5,0"/></Trigger>
-                    <Trigger Property="TabStripPlacement" Value="Right"><Setter TargetName="TabRail" Property="DockPanel.Dock" Value="Right"/><Setter TargetName="TabRail" Property="Margin" Value="5,0,0,0"/></Trigger>
+                    <Trigger Property="TabStripPlacement" Value="Left"><Setter TargetName="TabRail" Property="DockPanel.Dock" Value="Left"/><Setter TargetName="TabRail" Property="Margin" Value="0,0,5,0"/><Setter TargetName="HeaderPanel" Property="Orientation" Value="Vertical"/><Setter TargetName="HeaderScroll" Property="HorizontalScrollBarVisibility" Value="Disabled"/><Setter TargetName="HeaderScroll" Property="VerticalScrollBarVisibility" Value="Auto"/><Setter TargetName="HeaderScroll" Property="PanningMode" Value="VerticalOnly"/></Trigger>
+                    <Trigger Property="TabStripPlacement" Value="Right"><Setter TargetName="TabRail" Property="DockPanel.Dock" Value="Right"/><Setter TargetName="TabRail" Property="Margin" Value="5,0,0,0"/><Setter TargetName="HeaderPanel" Property="Orientation" Value="Vertical"/><Setter TargetName="HeaderScroll" Property="HorizontalScrollBarVisibility" Value="Disabled"/><Setter TargetName="HeaderScroll" Property="VerticalScrollBarVisibility" Value="Auto"/><Setter TargetName="HeaderScroll" Property="PanningMode" Value="VerticalOnly"/></Trigger>
                     <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter TargetName="TabRail" Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"/><Setter TargetName="TabRail" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"/><Setter TargetName="ContentRim" Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/><Setter TargetName="ContentRim" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></DataTrigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>

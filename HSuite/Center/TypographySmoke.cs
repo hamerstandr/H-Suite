@@ -98,6 +98,43 @@ internal static class TypographySmoke
             }
             finally{window.Close();}
         }
+        // Long, mixed Persian/Latin captions must retain natural width instead
+        // of being compressed. Overflow remains reachable through the native rail.
+        foreach(var rtl in new[]{false,true})
+        foreach(var dark in new[]{false,true})
+        {
+            H.UI.SuiteControls.ApplyPalette(app.Resources,dark);
+            var tabs=new TabControl{FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight};
+            foreach(var label in new[]{"H Suite","تنظیمات پیشرفتهٔ ارتباط شبکه", "تنظیمات مرورگر و افزونه‌ها", "گزارش کامل ترافیک زنده", "دانلودهای تکمیل‌شده و فایل‌ها", "تنظیمات برنامه"})
+                tabs.Items.Add(new TabItem{Header=label,Content=new TextBlock{Text=label}});
+            var window=new Window{Width=360,Height=420,Content=tabs,ShowInTaskbar=false,Opacity=0,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
+            window.Show();window.UpdateLayout();
+            try
+            {
+                if(tabs.Template.FindName("HeaderScroll",tabs) is not ScrollViewer rail || rail.ScrollableWidth<=0)
+                    throw new InvalidOperationException("Expected horizontal overflow rail");
+                var widths=tabs.Items.Cast<TabItem>().Select(t=>t.ActualWidth).ToArray();
+                if(widths.Max()-widths.Min()<30)throw new InvalidOperationException("Tab widths are not content driven");
+                foreach(TabItem tab in tabs.Items)
+                {
+                    var header=(ContentPresenter)tab.Template.FindName("HeaderPresenter",tab);
+                    var text=new FormattedText((string)tab.Header,CultureInfo.GetCultureInfo("fa-IR"),tab.FlowDirection,
+                        new Typeface(tab.FontFamily,tab.FontStyle,tab.FontWeight,tab.FontStretch),tab.FontSize,Brushes.Black,VisualTreeHelper.GetDpi(tab).PixelsPerDip);
+                    if(header.ActualWidth+2<text.WidthIncludingTrailingWhitespace)
+                        throw new InvalidOperationException("Long caption clipped: "+tab.Header);
+                    tabs.SelectedItem=tab;
+                    window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    window.UpdateLayout();
+                    var viewport=rail.Template.FindName("PART_ScrollContentPresenter",rail) as ScrollContentPresenter;
+                    if(viewport==null)throw new InvalidOperationException("Missing tab viewport");
+                    var bounds=tab.TransformToAncestor(viewport).TransformBounds(new Rect(new Point(),tab.RenderSize));
+                    if(bounds.Left < -2 || bounds.Right > viewport.ActualWidth+2)
+                        throw new InvalidOperationException("Selected tab is outside the visible rail: "+tab.Header);
+                }
+                Console.WriteLine($"Natural caption width and selected tab scroll: dark={dark}, rtl={rtl} PASS");
+            }
+            finally{window.Close();}
+        }
         RemoteWizardSmoke.Run(app);
     }
     private static void ValidateTabChrome(TabControl tabs)

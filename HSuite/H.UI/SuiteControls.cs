@@ -2,11 +2,44 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Controls;
+using System.Windows.Threading;
 namespace H.UI;
 
 public static class SuiteControls
 {
     public const string DictionaryUri="pack://application:,,,/H.UI;component/SuiteControls.xaml";
+    // Do not compress tab captions to fit the rail. If the selected item is
+    // outside the viewport (including keyboard/programmatic navigation), reveal it.
+    public static readonly DependencyProperty KeepSelectedTabVisibleProperty =
+        DependencyProperty.RegisterAttached("KeepSelectedTabVisible", typeof(bool),
+            typeof(SuiteControls), new PropertyMetadata(false, OnKeepSelectedTabVisibleChanged));
+    public static bool GetKeepSelectedTabVisible(DependencyObject element) =>
+        (bool)element.GetValue(KeepSelectedTabVisibleProperty);
+    public static void SetKeepSelectedTabVisible(DependencyObject element, bool value) =>
+        element.SetValue(KeepSelectedTabVisibleProperty, value);
+    private static void OnKeepSelectedTabVisibleChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        if (element is not TabControl tabs) return;
+        if ((bool)e.NewValue) { tabs.Loaded += TabRailLoaded; tabs.SelectionChanged += TabRailSelectionChanged; }
+        else { tabs.Loaded -= TabRailLoaded; tabs.SelectionChanged -= TabRailSelectionChanged; }
+    }
+    private static void TabRailLoaded(object sender, RoutedEventArgs e) => RevealSelectedTab((TabControl)sender);
+    private static void TabRailSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(sender, e.OriginalSource)) RevealSelectedTab((TabControl)sender);
+    }
+    private static void RevealSelectedTab(TabControl tabs)
+    {
+        tabs.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (!tabs.IsLoaded || !GetKeepSelectedTabVisible(tabs) ||
+                tabs.Template?.FindName("HeaderScroll", tabs) is not ScrollViewer rail) return;
+            if (rail.ScrollableWidth <= 0 && rail.ScrollableHeight <= 0) return;
+            if (tabs.ItemContainerGenerator.ContainerFromItem(tabs.SelectedItem) is TabItem item)
+                item.BringIntoView();
+        }));
+    }
     internal static void Install(bool dark)
     {
         if(Application.Current is not {} app)return;
