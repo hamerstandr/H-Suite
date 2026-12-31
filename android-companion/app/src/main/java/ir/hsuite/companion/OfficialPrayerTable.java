@@ -132,7 +132,7 @@ final class OfficialPrayerTable {
         && hasWord(normalized,city)&&hasWord(normalized,name);
  }
  private static boolean hasWord(String text,String value){
-   for(String word:new String[]{value,new StringBuilder(value).reverse().toString()}){
+   for(String word:new String[]{value,value.replace(" ",""),new StringBuilder(value).reverse().toString(),new StringBuilder(value.replace(" ","")).reverse().toString()}){
      String pat="(?<!\\p{L})"+Pattern.quote(word)+"(?!\\p{L})";
      if(Pattern.compile(pat).matcher(text).find())return true;
    }return false;

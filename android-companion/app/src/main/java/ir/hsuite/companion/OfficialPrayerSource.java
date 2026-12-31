@@ -119,14 +119,14 @@ final class OfficialPrayerSource {
    if(OfficialPrayerTable.retryDelay(now,last,RETRY)>0)return false;
    long saved=s.getLong(k+"_saved",0);
    if(!OfficialPrayerTable.due(cache(c,prefs,year)!=null,now,saved,REFRESH))return false;
-   synchronized(IN_FLIGHT){if(!IN_FLIGHT.add(k))return false;}
+   synchronized(IN_FLIGHT){if(!IN_FLIGHT.isEmpty())return false;IN_FLIGHT.add(k);}
    s.edit().putLong(k+"_attempt",now).apply();
    WORK.execute(()->{
      boolean updated=false;
      try {
-       if(!enabled(new CalendarPrefs(c)))return;
+       if(!matches(c,official))return;
        URI pdf=resolve(official,year);if(pdf==null)throw new IOException("No published source for selected city and year");
-       if(!enabled(new CalendarPrefs(c)))return;
+       if(!matches(c,official))return;
        File f=File.createTempFile("official-prayers-",".pdf",c.getCacheDir());
        try{
          byte[] data=read(pdf,PDF_LIMIT);
@@ -148,10 +148,16 @@ final class OfficialPrayerSource {
        new Handler(Looper.getMainLooper()).post(()->{
          if(success){PrayerAlarm.schedule(c);CalendarWidget.updateAll(c);}
          if(callback!=null)callback.run();
+         CalendarPrefs current=new CalendarPrefs(c);if(enabled(current)&&!matches(c,official))ensureScheduled(c,current);
        });
      }
    });
    return true;
+ }
+ private static boolean matches(Context c,OfficialPrayerTable.CitySource expected){
+   CalendarPrefs current=new CalendarPrefs(c);
+   OfficialPrayerTable.CitySource effective=OfficialPrayerTable.city(current.city(),current.travelMode());
+   return enabled(current)&&effective!=null&&effective.id().equals(expected.id());
  }
  // Read at most two index pages. A pinned, verified 1405 URL avoids dependency on fragile Liferay HTML.
  private static URI resolve(OfficialPrayerTable.CitySource city,int year)throws IOException{
