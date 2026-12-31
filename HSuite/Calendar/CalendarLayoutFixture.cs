@@ -14,7 +14,11 @@ internal static class CalendarLayoutFixture
         H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(output,"fixture-events.json"));
         store.Save([new CalendarEntry(Guid.NewGuid(),DateTime.Today,"نمونه جلسه","یادداشت آزمایشی",false)]);
-        var window=new CalendarWindow(store,false){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
+        var existing=store.Load().Single();
+        var second=new CalendarEntry(Guid.NewGuid(),DateTime.Today,"رویداد دوم","متن دوم",false);
+        store.Save([existing,second]);
+        bool permitDiscard=false;int confirmations=0;
+        var window=new CalendarWindow(store,false,()=>{confirmations++;return permitDiscard;}){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-10000,Top=-10000,Opacity=0,ShowInTaskbar=false};
         window.Show();
         foreach(var width in new[]{420,760,940})
@@ -85,7 +89,37 @@ internal static class CalendarLayoutFixture
             bmp.Render(widgetDrawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,$"widget-{dpi}.png"));png.Save(file);
         }
         widget.Close();
-        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled; actual widget at 96, 144, 192 DPI, pin state, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
+        // Native selection and New button must never erase a draft implicitly.
+        System.Collections.Generic.IEnumerable<T> Find<T>(DependencyObject root) where T:DependencyObject
+        {
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++){
+                var child=VisualTreeHelper.GetChild(root,i);
+                if(child is T item)yield return item;
+                foreach(var descendant in Find<T>(child))yield return descendant;
+            }
+        }
+        var entries=Find<System.Windows.Controls.ListBox>(scroll).Single();
+        var input=Find<System.Windows.Controls.TextBox>(scroll).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="عنوان رویداد یا یادداشت");
+        var newButton=Find<System.Windows.Controls.Button>(scroll).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="جدید");
+        entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==existing.Id);
+        input.Text="پیش‌نویس ویرایش";
+        var before=confirmations;
+        entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==second.Id);
+        if((entries.SelectedItem as CalendarEntry)?.Id!=existing.Id || input.Text!="پیش‌نویس ویرایش" || confirmations!=before+1)throw new InvalidOperationException("Selection discarded a draft");
+        newButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        if(input.Text!="پیش‌نویس ویرایش"||confirmations!=before+2)throw new InvalidOperationException("New discarded a draft");
+        permitDiscard=true;
+        entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==second.Id);
+        if(input.Text!=second.Title||confirmations!=before+3)throw new InvalidOperationException("Confirmed selection failed");
+        newButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        input.Text="پیش‌نویس تازه";permitDiscard=false;
+        entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==existing.Id);
+        if(entries.SelectedItem!=null||input.Text!="پیش‌نویس تازه")throw new InvalidOperationException("New draft not preserved");
+        window.Close();
+        if(!window.IsLoaded||input.Text!="پیش‌نویس تازه")throw new InvalidOperationException("Window close discarded a draft");
+        if(store.Load().Count!=2||store.Load().Any(x=>x.Title.StartsWith("پیش‌نویس")))throw new InvalidOperationException("Fixture stored unsaved changes");
+        permitDiscard=true;
+        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled; unsaved row selection, new draft and close protected; actual widget at 96, 144, 192 DPI, pin state, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
         window.Close();app.Shutdown();
     }
 }

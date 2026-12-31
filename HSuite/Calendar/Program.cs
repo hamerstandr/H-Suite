@@ -68,6 +68,8 @@ public sealed class CalendarWindow : Window
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     readonly CheckBox national=new(){Content="ملی",IsChecked=true},religious=new(){Content="مذهبی",IsChecked=true};
     Guid? editing;
+    bool restoringSelection;
+    readonly Func<bool>? confirmDiscard;
     static TextBlock Label(string text,int size=14,bool secondary=false)
     {
         var label=new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,4)};
@@ -100,9 +102,10 @@ public sealed class CalendarWindow : Window
         if(!wide)workspace.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         if(editorCard!=null){Grid.SetColumn(editorCard,wide?1:0);Grid.SetRow(editorCard,wide?0:1);}
     }
-    public CalendarWindow(CalendarStore store,bool reportStatus=true)
+    public CalendarWindow(CalendarStore store,bool reportStatus=true) : this(store,reportStatus,null) {}
+    internal CalendarWindow(CalendarStore store,bool reportStatus,Func<bool>? confirmDiscard)
     {
-        this.store=store;live=reportStatus;remoteCache=new OccasionCache(store.OccasionsFolder);
+        this.store=store;this.confirmDiscard=confirmDiscard;live=reportStatus;remoteCache=new OccasionCache(store.OccasionsFolder);
         reminderStore=new CalendarReminderStore(Path.Combine(Path.GetDirectoryName(store.OccasionsFolder)!,"prayer-settings.json"));
         reminderSettings=reminderStore.Load();cityPicker.SelectedItem=CalendarPrayerTimes.Cities.First(c=>c.Name==reminderSettings.City);
         Title="H.Calendar • تقویم و برنامه‌ریزی";
@@ -133,9 +136,9 @@ public sealed class CalendarWindow : Window
         autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
         var editor=new StackPanel{FlowDirection=FlowDirection.RightToLeft};var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(PrayerPanel());
-        editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);list.SelectionChanged+=(_,_)=>{if(list.SelectedItem is CalendarEntry item){editing=item.Id;title.Text=item.Title;note.Text=item.Note;isNote.IsChecked=item.IsNote;}};
+        editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);AutomationProperties.SetName(list,"رویدادها و یادداشت‌های این روز");list.SelectionChanged+=(_,_)=>SelectEntry();
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
-        var actions=new WrapPanel();actions.Children.Add(Btn("جدید",Clear));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
+        var actions=new WrapPanel();actions.Children.Add(Btn("جدید",()=>{if(CanLeaveDraft())Clear();}));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
         editor.Children.Add(actions);editor.Children.Add(status);editorCard=Card(editor);workspace.Children.Add(editorCard);
         Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         SetResponsiveLayout(Width);SizeChanged+=(_,_)=>SetResponsiveLayout(ActualWidth);
@@ -151,6 +154,7 @@ public sealed class CalendarWindow : Window
                 var current=DateTimeOffset.UtcNow;var city=ReminderCity();widget?.Update(current,city);alerts?.Tick(current,city,reminderSettings);
             };
         }
+        Closing+=(_,e)=>{if(!CanLeaveDraft())e.Cancel=true;};
         Closed+=(_,_)=>{closed=true;clockTimer.Stop();refreshTimer.Stop();prayerTimer.Stop();fetchCancellation.Cancel();alerts?.Dispose();
             var old=widget;widget=null;old?.Close();};
     }
@@ -218,7 +222,19 @@ public sealed class CalendarWindow : Window
             return title.Text!=item.Title||note.Text!=item.Note||(isNote.IsChecked==true)!=item.IsNote;
         return !string.IsNullOrWhiteSpace(title.Text)||!string.IsNullOrWhiteSpace(note.Text)||isNote.IsChecked==true;
     }
-    bool CanLeaveDraft()=>!HasDraft()||MessageBox.Show(this,"تغییرات ذخیره نشده‌اند. بدون ذخیره ادامه می‌دهید؟","تغییر روز",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+    bool CanLeaveDraft()=>!HasDraft()||(confirmDiscard?.Invoke()??(MessageBox.Show(this,"تغییرات ذخیره نشده‌اند. بدون ذخیره ادامه می‌دهید؟","تغییرات ذخیره‌نشده",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes));
+    void SelectEntry()
+    {
+        if(restoringSelection || list.SelectedItem is not CalendarEntry item || item.Id==editing)return;
+        if(!CanLeaveDraft())
+        {
+            restoringSelection=true;
+            try{list.SelectedItem=list.Items.OfType<CalendarEntry>().FirstOrDefault(x=>x.Id==editing);}
+            finally{restoringSelection=false;}
+            return;
+        }
+        editing=item.Id;title.Text=item.Title;note.Text=item.Note;isNote.IsChecked=item.IsNote;
+    }
     void SelectDay(DateTime date)
     {
         if(date==selected)return;
@@ -353,6 +369,7 @@ public sealed class CalendarWindow : Window
     void Delete(){if(editing is not Guid id)return;if(MessageBox.Show("این مورد حذف شود؟","حذف",MessageBoxButton.YesNo)==MessageBoxResult.Yes)Write(entries.Where(x=>x.Id!=id).ToList());}
     void Export()
     {
+        if(HasDraft()){status.Text="ابتدا تغییرات را ذخیره کنید یا کنار بگذارید؛ فقط رویداد ذخیره‌شده قابل انتقال است.";return;}
         if(list.SelectedItem is not CalendarEntry item || item.IsNote){status.Text="ابتدا یک رویداد ذخیره‌شده را انتخاب کنید (یادداشت خصوصی منتقل نمی‌شود).";return;}
         var dialog=new SaveFileDialog{Title="فایل انتقال تودو (فقط عنوان و تاریخ)",Filter="بسته رویداد H Suite (*.hcalendar.json)|*.hcalendar.json",FileName="calendar-task.hcalendar.json",AddExtension=true,DefaultExt=".hcalendar.json"};
         if(dialog.ShowDialog(this)!=true)return;
