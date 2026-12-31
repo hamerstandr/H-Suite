@@ -27,6 +27,15 @@ final class CalendarPrefs {
  PrayerTimes.Method method(){return prefs.getBoolean("jafari",false)?PrayerTimes.Method.JAFARI:PrayerTimes.Method.TEHRAN;}
  void setCity(int i){if(i<0||i>=PrayerTimes.CITIES.length)return;prefs.edit().putInt("city",i).remove("fixedName").remove("fixedLat").remove("fixedLon").remove("fixedZone").apply();setTravelMode(false);}
  void setMethod(boolean j){prefs.edit().putBoolean("jafari",j).apply();}
+ boolean officialEnabled(){return OfficialPrayerSource.enabled(this);}
+ void setOfficialEnabled(boolean enabled){OfficialPrayerSource.setEnabled(this,enabled);}
+ EnumMap<PrayerTimes.Prayer,java.time.Instant> prayerTimes(LocalDate day){return OfficialPrayerSource.values(context,this,day);}
+ Optional<PrayerTimes.Next> nextPrayer(java.time.Instant now,Set<PrayerTimes.Prayer> enabled){return OfficialPrayerSource.next(context,this,now,enabled);}
+ Optional<PrayerTimes.Next> nextPrayerDisplay(java.time.Instant now){return nextPrayer(now,EnumSet.copyOf(Arrays.asList(PrayerTimes.DISPLAY)));}
+ String prayerSourceLabel(LocalDate day){return OfficialPrayerSource.label(context,this,day);}
+ boolean prayerIsOfficial(LocalDate day,PrayerTimes.Prayer prayer){return OfficialPrayerSource.isOfficial(context,this,day,prayer);}
+ boolean prayerIsOfficialAt(java.time.Instant instant,PrayerTimes.Prayer prayer){LocalDate day=instant.atZone(city().zone).toLocalDate();if(!instant.equals(prayerTimes(day).get(prayer)))day=day.minusDays(1);return instant.equals(prayerTimes(day).get(prayer))&&prayerIsOfficial(day,prayer);}
+ void refreshOfficial(Runnable callback){OfficialPrayerSource.refresh(context,this,callback);}
  String audioUri(){return prefs.getString("audioUri","");}
  int audioChoice(){return PrayerSound.valid(prefs.getInt("audioChoice",audioUri().isEmpty()?PrayerSound.SYSTEM:PrayerSound.LOCAL));}
  boolean hasAudio(){return PrayerSound.playable(audioChoice(),audioUri());}
