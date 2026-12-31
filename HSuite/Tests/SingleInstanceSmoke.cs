@@ -64,11 +64,11 @@ internal static class SingleInstanceSmoke
         using(var process=Child(crash,"crash"))Assert(Finish(process)==10,"synthetic abrupt exit");
         using(var reopened=Child(crash,"normal"))Assert(Finish(reopened)==10,"process exit permits recovery");
         var restart=Key();
-        using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,RaceName(restart,"restart-ready")))
+        using(var restartReady=new EventWaitHandle(false,EventResetMode.ManualReset,RaceName(restart,"restart-ready")))
         using(var existing=SingleInstance.TryEnter(restart)??throw new Exception("Restart primary not acquired"))
         using(var pending=Child(restart,"restart"))
         {
-            Assert(ready.WaitOne(10000),"restart child reached the ownership attempt");
+            Assert(restartReady.WaitOne(10000),"restart child reached the ownership attempt");
             Assert(!pending.WaitForExit(400),"restart child cannot enter while original owns lock");
             existing.Dispose();
             Assert(Finish(pending)==10,"restart child enters only after orderly release");
