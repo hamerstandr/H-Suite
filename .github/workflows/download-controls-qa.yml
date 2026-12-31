@@ -1,0 +1,23 @@
+name: Download Manager table and controls visual QA
+on:
+  push:
+    branches: ['qa/download-table-controls-20261231']
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Run real WPF render fixtures
+        shell: pwsh
+        run: dotnet run --project HSuite/Tests/DownloadVisualQA/DownloadVisualQA.csproj -c Release -- "apps/DownloadManagerH/DownloadManagerH/DownloadManager" "$PWD/download-controls-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: download-controls-qa
+          path: download-controls-qa/
+          if-no-files-found: warn
