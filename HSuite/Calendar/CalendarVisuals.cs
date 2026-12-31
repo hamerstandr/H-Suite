@@ -11,7 +11,7 @@ public static class CalendarVisuals
 {
     public const string Ink = "#F5FCFF", Muted = "#D6E8F2", DeepInk = "#0B2535", HolidayInk = "#FFD6DD";
     static SolidColorBrush ColorBrush(string value) => new((Color)ColorConverter.ConvertFromString(value));
-'    public static bool Dark { get; } = UseDark();
+    public static bool Dark { get; } = UseDark();
     static bool UseDark()
     {
         if(Environment.GetCommandLineArgs().Contains("--light"))return false;
@@ -28,7 +28,7 @@ public static class CalendarVisuals
         var icon=new System.Windows.Shapes.Path{Width=30,Height=30,Stretch=Stretch.Uniform,Stroke=Brushes.White,StrokeThickness=1.8,StrokeLineJoin=PenLineJoin.Round,Data=Geometry.Parse("M3 5 H21 V22 H3 Z M3 10 H21 M7 2 V8 M17 2 V8 M7 14 H9 M12 14 H14 M17 14 H19 M7 18 H9 M12 18 H14 M17 18 H19")};
         art.Children.Add(icon);return art;
     }
-    public static void Apply(Window window)'
+    public static void Apply(Window window)
     {
         var resources=window.Resources;
         resources["CalendarInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Ink:"#142F45");
