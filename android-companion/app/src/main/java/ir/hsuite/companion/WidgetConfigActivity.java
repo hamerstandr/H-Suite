@@ -73,9 +73,9 @@ public final class WidgetConfigActivity extends Activity {
    if(i%2==0){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);parent.addView(row,new LinearLayout.LayoutParams(-1,-2));}
    LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),dp(8),dp(5),dp(6));tile.setMinimumHeight(dp(112));tile.setClickable(true);tile.setFocusable(true);
    LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(0,-2,1f);box.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tile,box);
-   TextView sample=new TextView(this);sample.setGravity(Gravity.CENTER);sample.setTextDirection(View.TEXT_DIRECTION_LTR);sample.setIncludeFontPadding(false);sample.setMaxLines(2);sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+   TextView sample=new TextView(this);sample.setGravity(Gravity.CENTER);sample.setTextDirection(View.TEXT_DIRECTION_LTR);sample.setIncludeFontPadding(false);sample.setMaxLines(face==10?1:2);sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
    String display=face==1?"1:54 PM":face==2?"◷":(face==3||face==7||face==8)?"13\n54":"13:54";
-   sample.setText(display);sample.setTextSize(face==2?36:face==6?36:face==8?28:face==7?26:30);sample.setTextColor(ink);tile.addView(sample,new LinearLayout.LayoutParams(-1,dp(70)));
+   sample.setText(display);sample.setTextSize(face==10?16:face==2?36:face==6?36:face==8?28:face==7?26:30);sample.setTextColor(ink);tile.addView(sample,new LinearLayout.LayoutParams(-1,dp(70)));
    TextView label=text(tile,WidgetStyle.CLOCKS[face],13,muted,true);label.setGravity(Gravity.CENTER);label.setMaxLines(2);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
    tile.setOnClickListener(v->{selectedClock=face;refresh();});
    clockTiles.put(face,tile);clockSamples.put(face,sample);

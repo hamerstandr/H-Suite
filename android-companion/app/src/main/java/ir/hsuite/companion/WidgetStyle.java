@@ -40,7 +40,7 @@ final class WidgetStyle {
  boolean customClock(){return clock>=6;}
  boolean ringClock(boolean full,boolean compact,int height,int width){return clock==10&&!compact&&!dense&&height>=(full?350:235)&&width>=(full?290:150);}
  int enhancedClockSize(boolean full,boolean compact,int height,int width){
-   if(ringClock(full,compact,height,width))return Math.min(38,fontSize(32));
+   if(ringClock(full,compact,height,width))return Math.min(28,fontSize(26));
    if(stackedClock(full,compact,height,width)){
      int remaining=height-(full?205:105);return Math.max(26,Math.min(fontSize(clock==8?39:43),remaining/2));
    }

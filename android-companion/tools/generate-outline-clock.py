@@ -35,7 +35,13 @@ def add(name,advance,parts):
     glyphs[name]=pen.glyph();metrics[name]=(advance,0 if not parts else min(x for poly in parts for x,y in poly))
 add(".notdef",580,[]);add("space",220,[]);cmap[32]="space"
 for digit,pattern in enumerate(patterns):
-    name=f"digit{digit}";add(name,570,[segments[key] for key in pattern])
+    name=f"digit{digit}"
+    # Separate the narrow numeral 1 from the next glyph; its centered
+    # stem and characteristic foot avoid the visual illusion of "13" = "8".
+    if digit==1:
+        stem=[(240,115),(240,691),(160,620),(120,668),(260,790),(340,790),(340,115),(443,115),(443,13),(137,13),(137,115)]
+        add(name,570,[stem])
+    else:add(name,570,[segments[key] for key in pattern])
     for base in (0x30,0x660,0x6F0):cmap[base+digit]=name
 add("colon",196,[[(45,530),(142,530),(142,435),(45,435)],[(45,270),(142,270),(142,175),(45,175)]])
 cmap[58]="colon"
