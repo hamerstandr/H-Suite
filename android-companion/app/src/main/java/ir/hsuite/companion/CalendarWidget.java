@@ -56,11 +56,11 @@ public class CalendarWidget extends AppWidgetProvider {
    RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,occasionOnly,style.font));
    v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;case 4->R.drawable.calendar_widget_sky;case 5->R.drawable.calendar_widget_rose;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
    v.setTextColor(R.id.widget_settings,ink);v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
-   if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?16:14));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
+   if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(false,false,occasionOnly));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
 
    v.setTextViewText(R.id.widget_date,d.label());v.setTextColor(R.id.widget_date,ink);
-   v.setTextViewTextSize(R.id.widget_occasion,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?15:11));
-   v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(full?13:12));
+   v.setTextViewTextSize(R.id.widget_occasion,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
+   v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
    List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
    v.setTextViewText(R.id.widget_occasion,events.isEmpty()?"امروز":events.get(0).title);v.setTextColor(R.id.widget_occasion,muted);
    if(occasionOnly){
@@ -76,8 +76,15 @@ public class CalendarWidget extends AppWidgetProvider {
      v.setString(R.id.widget_clock,"setTimeZone",zone);
      String format=style.clockFormat(full,compact,height,width);v.setCharSequence(R.id.widget_clock,"setFormat12Hour",format);v.setCharSequence(R.id.widget_clock,"setFormat24Hour",format);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
-     v.setViewVisibility(R.id.widget_clock,analog?android.view.View.GONE:android.view.View.VISIBLE);
+     boolean lock=style.lockClock();
+     v.setViewVisibility(R.id.widget_clock,analog||lock?android.view.View.GONE:android.view.View.VISIBLE);
+     v.setViewVisibility(R.id.widget_lock_clock,lock?android.view.View.VISIBLE:android.view.View.GONE);
      v.setViewVisibility(R.id.widget_analog_clock,analog?android.view.View.VISIBLE:android.view.View.GONE);
+     if(lock){
+       v.setString(R.id.widget_lock_clock,"setTimeZone",zone);
+       v.setTextColor(R.id.widget_lock_clock,ink);
+       v.setTextViewTextSize(R.id.widget_lock_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
+     }
      if(android.os.Build.VERSION.SDK_INT>=31&&analog){
        int size=style.analogDp(full,compact,height);v.setString(R.id.widget_analog_clock,"setTimeZone",zone);
        v.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
@@ -86,18 +93,22 @@ public class CalendarWidget extends AppWidgetProvider {
      if(full){
        v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
        v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(true,compact,height,width));
-       v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?12:16));
+       v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(true,compact,false));
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
        Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));
        for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
-         v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k),p.city().zone));v.setTextColor(cells[i],selected?accent:ink);}
+         v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k),p.city().zone));v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
        long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);
        v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remaining,"تا وقت بعدی  %s",remaining>0L);
        v.setChronometerCountDown(R.id.widget_countdown,true);
        v.setTextColor(R.id.widget_countdown,muted);
+       v.setTextViewTextSize(R.id.widget_countdown,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
+       v.setTextViewTextSize(R.id.widget_status,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
+       v.setTextViewTextSize(R.id.widget_calendar,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
+       v.setTextViewTextSize(R.id.widget_settings,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewText(R.id.widget_status,p.enabled().isEmpty()?"یادآوری خاموش":!PrayerAlarm.notificationAllowed(c)?"مجوز اعلان لازم است":PrayerAlarm.exactAllowed(c)?"یادآوری فعال • دقیق":"یادآوری فعال • تقریبی");
        v.setTextColor(R.id.widget_status,muted);
        v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);
