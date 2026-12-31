@@ -271,6 +271,10 @@ namespace MusicPlayerH
                         report.WriteLine($"{fg}/{bg} {ratio:F2}");
                         if (ratio < 4.5) throw new InvalidOperationException("Low contrast " + fg);
                     }
+                    // The real desktop may clamp a requested 1200 DIP window on a smaller monitor.
+                    // Compare the measured pre-mini layout, not the nominal request.
+                    var beforeMini = new Size(window.ActualWidth,window.ActualHeight);
+                    var beforePlaylist = new Size(window.PlaylistList.ActualWidth,window.PlaylistList.ActualHeight);
                     window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Capture(window, e.Args[1], "mini");
                     if (window.PlaylistCard.IsVisible || window.PlayPause.ActualHeight < 32) throw new InvalidOperationException("Mini transport");
@@ -279,7 +283,13 @@ namespace MusicPlayerH
                     Capture(window, e.Args[1], "mini-wide");
                     window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     window.UpdateLayout();
-                    if (!window.PlaylistCard.IsVisible || window.Width != 1200) throw new InvalidOperationException("Restore");
+                    window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => {}));
+                    window.UpdateLayout();
+                    if (!window.PlaylistCard.IsVisible ||
+                        Math.Abs(window.ActualWidth-beforeMini.Width)>2 || Math.Abs(window.ActualHeight-beforeMini.Height)>2 ||
+                        Math.Abs(window.PlaylistList.ActualWidth-beforePlaylist.Width)>2 || Math.Abs(window.PlaylistList.ActualHeight-beforePlaylist.Height)>2)
+                        throw new InvalidOperationException($"Restore {beforeMini} -> {window.ActualWidth}x{window.ActualHeight}; playlist {beforePlaylist} -> {window.PlaylistList.ActualWidth}x{window.PlaylistList.ActualHeight}");
+                    report.WriteLine($"PASS mini/restore actual viewport and playlist {beforeMini}, {beforePlaylist}");
                     if(window.PlaylistEmptyHint.IsVisible)throw new InvalidOperationException("Empty hint shown with tracks");
                     window.DataContext=null;window.UpdateLayout();
                     window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
