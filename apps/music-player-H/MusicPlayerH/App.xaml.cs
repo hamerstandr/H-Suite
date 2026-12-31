@@ -324,8 +324,9 @@ namespace MusicPlayerH
                 if(!MediaHandoff.TryLocal(e.Args[1],out var local)){Shutdown(1);return;}
                 request=local;
             }
-            instance=H.Core.SingleInstance.TryEnter("player");
+            instance=H.Core.SingleInstance.TryEnter("player",out var registration);
             if(instance==null){
+                if(registration==H.Core.SingleInstance.Registration.Unavailable){H.UI.WindowActivation.ReportUnavailable();Shutdown(1);return;}
                 if(request!=null && !await MediaHandoff.SendAsync(request)){
                     MessageBox.Show("پخش‌کننده باز است. انتقال فایل کامل نشد؛ چند لحظه دیگر دوباره تلاش کنید.","پخش‌کننده H");
                     Shutdown(1);return;

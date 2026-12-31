@@ -28,8 +28,11 @@ namespace TrafficWatch
             TrafficWatch.Services.TrafficPalette.Apply(Resources);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--test-toast") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--test-visual") >= 0) return;
             // Acquire before any history, adapters or capture resources are opened.
-            var restart=Array.IndexOf(Environment.GetCommandLineArgs(),"--restart-after-exit")>=0;
-            instance=H.Core.SingleInstance.TryEnter("traffic",signalExisting:!restart,waitForExitMilliseconds:restart?30000:0);
+            var arguments=Environment.GetCommandLineArgs();
+            int restartIndex=Array.IndexOf(arguments,"--restart-after-exit");
+            restartAttempt=restartIndex>=0;
+            if(restartAttempt && (restartIndex+1>=arguments.Length || !TrafficRestartHandshake.PrepareChild(arguments[restartIndex+1])))return;
+            instance=H.Core.SingleInstance.TryEnter("traffic",out instanceRegistration,signalExisting:!restartAttempt,waitForExitMilliseconds:restartAttempt?30000:0);
             if(instance==null)return;
             _History = new History();
             udMap = new UDMap();
@@ -42,6 +45,8 @@ namespace TrafficWatch
             };
         }
         private H.Core.SingleInstance? instance;
+        private H.Core.SingleInstance.Registration instanceRegistration;
+        private bool restartAttempt;
         private readonly PortProcessMap portProcessMap ;
         public bool screenLengthMaxOne = false;
         //public System.Windows.Forms.MenuItem menuExit, menuEdgeHide, menuShowTrayIcon, menuStartOnBoot, menuTransparency, menuAutoUpdate, menuCheckUpdate, menuAbout, History;
@@ -74,7 +79,7 @@ namespace TrafficWatch
                 Dispatcher.InvokeAsync(new Action(RunToastCheck));
                 return;
             }
-            if(instance==null){Current.Shutdown();return;}
+            if(instance==null){if(!restartAttempt&&instanceRegistration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();Current.Shutdown();return;}
             instance.Listen(()=>Dispatcher.BeginInvoke(new Action(()=>{
                 if(exiting)return;
                 if(startupComplete && mainWindow!=null){
@@ -251,7 +256,8 @@ namespace TrafficWatch
         }
         protected override void OnExit(ExitEventArgs e)
         {
-            instance?.Dispose();
+            // The capture worker may still be returning from native cleanup. Retain the
+            // mutex through the end of the owning UI thread; Windows releases it at exit.
             base.OnExit(e);
         }
         public void NeedPortProcessMap(object sender, bool need)

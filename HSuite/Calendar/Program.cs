@@ -14,8 +14,8 @@ public static class Program
     [STAThread] public static void Main(string[] args)
     {
         if(args.Length>=2&&args[0]=="--test-layout"){CalendarLayoutFixture.Run(args[1],args.Contains("--ltr"));return;}
-        using var instance=H.Core.SingleInstance.TryEnter("calendar");
-        if(instance==null)return;
+        using var instance=H.Core.SingleInstance.TryEnter("calendar",out var registration);
+        if(instance==null){if(registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();return;}
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","Calendar","events.json"));

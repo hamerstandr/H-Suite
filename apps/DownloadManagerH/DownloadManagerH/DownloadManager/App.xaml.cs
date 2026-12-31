@@ -56,8 +56,8 @@ namespace DownloadManagerH
                 Shutdown(valid ? 0 : 1);
                 return;
             }
-            instance=H.Core.SingleInstance.TryEnter("downloads");
-            if(instance==null){Shutdown();return;}
+            instance=H.Core.SingleInstance.TryEnter("downloads",out var registration);
+            if(instance==null){if(registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();Shutdown();return;}
             StartupUri = new Uri("Windows/MainWindow.xaml", UriKind.Relative);
             Settings.Load(); H.UI.Glass.Install();
             base.OnStartup(e);

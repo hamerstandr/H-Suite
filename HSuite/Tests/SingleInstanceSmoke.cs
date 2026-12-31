@@ -2,6 +2,8 @@ using H.Core;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 internal static class SingleInstanceSmoke
 {
@@ -44,10 +46,23 @@ internal static class SingleInstanceSmoke
     }
     internal static void Run()
     {
+        var invalidKey=Key();
+        using(var identity=WindowsIdentity.GetCurrent())
+        {
+            var sid=identity.User!;
+            var insecure=new EventWaitHandleSecurity();
+            insecure.SetOwner(sid);insecure.SetAccessRuleProtection(true,false);
+            insecure.AddAccessRule(new EventWaitHandleAccessRule(sid,EventWaitHandleRights.FullControl,AccessControlType.Allow));
+            insecure.AddAccessRule(new EventWaitHandleAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid,null),EventWaitHandleRights.Modify,AccessControlType.Allow));
+            using var planted=EventWaitHandleAcl.Create(false,EventResetMode.AutoReset,@"Local\HSuite.Instance.v1."+sid.Value+"."+invalidKey+".wake",out _,insecure);
+            Assert(SingleInstance.TryEnter(invalidKey,out var refused)==null&&refused==SingleInstance.Registration.Unavailable&&!planted.WaitOne(0),"unexpected ACL rejected without signaling precreated object");
+        }
         var sameKey=Key();
         using(var owner=SingleInstance.TryEnter(sameKey)??throw new Exception("Primary not acquired"))
         using(var activated=new ManualResetEventSlim(false))
         {
+            Assert(SingleInstance.CanPrepareReplacement(sameKey),"replacement can validate same-account existing gate");
+            Assert(!SingleInstance.CanPrepareReplacement(Key()),"absent replacement gate rejected");
             // Reentrant acquisitions on the same UI thread must still be rejected.
             Assert(SingleInstance.TryEnter(sameKey)==null,"same process and UI thread cannot open a second window of one type");
             owner.Listen(()=>activated.Set());

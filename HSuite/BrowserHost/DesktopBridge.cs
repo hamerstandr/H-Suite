@@ -95,17 +95,26 @@ public sealed class DesktopBridge : IDisposable
 
     private static bool IsDesktopRunning()
     {
-        try {
-            using var current=Process.GetCurrentProcess();
-            using var processes=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH"));
-            return processes.Items.Any(p=>InSession(p,current.SessionId));
+        if(!OperatingSystem.IsWindows())return false;
+        try
+        {
+            using var id=System.Security.Principal.WindowsIdentity.GetCurrent();
+            var sid=id.User;if(sid==null)return true;
+            // Same protocol key as Downloads' instance gate, with no other-user
+            // process enumeration, no payload and no activation signal.
+            string name=@"Local\HSuite.Instance.v1."+sid.Value+".downloads.lock";
+            using var gate=MutexAcl.OpenExisting(name,System.Security.AccessControl.MutexRights.ReadPermissions|System.Security.AccessControl.MutexRights.Synchronize|System.Security.AccessControl.MutexRights.Modify);
+            var security=gate.GetAccessControl();
+            if(!security.AreAccessRulesProtected||!Equals(security.GetOwner(typeof(System.Security.Principal.SecurityIdentifier)),sid))return true;
+            foreach(System.Security.AccessControl.AccessRule rule in security.GetAccessRules(true,true,typeof(System.Security.Principal.SecurityIdentifier)))
+                if(!Equals(rule.IdentityReference,sid)||rule.AccessControlType!=System.Security.AccessControl.AccessControlType.Allow||rule.IsInherited)return true;
+            bool acquired;
+            try{acquired=gate.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+            if(acquired)gate.ReleaseMutex();
+            return !acquired;
         }
-        catch {return true;}
-    }
-    private static bool InSession(Process process,int session)
-    {
-        try{return process.SessionId==session;}
-        catch(InvalidOperationException){return false;}
+        catch(WaitHandleCannotBeOpenedException){return false;}
+        catch(UnauthorizedAccessException){return true;}
     }
     public static void LaunchDesktop()
     {
@@ -128,10 +137,5 @@ public sealed class DesktopBridge : IDisposable
                 Process.Start(new ProcessStartInfo(executable){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(executable)!})?.Dispose();
             }finally{if(entered)gate.ReleaseMutex();}
         }catch{}
-    }
-    private sealed class ProcessCollection(Process[] items):IDisposable
-    {
-        public Process[] Items=>items;
-        public void Dispose(){foreach(var p in items)p.Dispose();}
     }
 }

@@ -7,9 +7,9 @@ namespace TrafficWatch.Services.Detail;
 internal static class TrafficRestart
 {
     internal enum Result { Started, Cancelled, Failed }
-    internal static Result Request(Func<bool> launch,Action orderlyExit)
+    internal static async System.Threading.Tasks.Task<Result> RequestAsync(Func<bool> launch,Func<System.Threading.Tasks.Task<bool>> prepare,Action orderlyExit)
     {
-        try { if(!launch())return Result.Failed; }
+        try { if(!launch() || !await prepare())return Result.Failed; }
         catch(Win32Exception ex) when(ex.NativeErrorCode==1223){return Result.Cancelled;}
         catch(Exception ex) when(ex is Win32Exception or InvalidOperationException or System.IO.IOException or UnauthorizedAccessException){return Result.Failed;}
         orderlyExit();

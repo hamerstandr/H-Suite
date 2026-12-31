@@ -8,9 +8,10 @@ static void Assert(bool value, string name)
     Console.WriteLine("PASS " + name);
 }
 int orderlyExits=0;
-Assert(TrafficRestart.Request(()=>throw new System.ComponentModel.Win32Exception(1223),()=>orderlyExits++)==TrafficRestart.Result.Cancelled && orderlyExits==0,"UAC cancellation retains primary and never exits");
-Assert(TrafficRestart.Request(()=>false,()=>orderlyExits++)==TrafficRestart.Result.Failed && orderlyExits==0,"failed restart retains primary");
-Assert(TrafficRestart.Request(()=>true,()=>orderlyExits++)==TrafficRestart.Result.Started && orderlyExits==1,"accepted restart calls orderly exit once, no premature lock release");
+Assert(await TrafficRestart.RequestAsync(()=>throw new System.ComponentModel.Win32Exception(1223),()=>Task.FromResult(true),()=>orderlyExits++)==TrafficRestart.Result.Cancelled && orderlyExits==0,"UAC cancellation retains primary and never exits");
+Assert(await TrafficRestart.RequestAsync(()=>false,()=>Task.FromResult(true),()=>orderlyExits++)==TrafficRestart.Result.Failed && orderlyExits==0,"failed restart retains primary");
+Assert(await TrafficRestart.RequestAsync(()=>true,()=>Task.FromResult(false),()=>orderlyExits++)==TrafficRestart.Result.Failed && orderlyExits==0,"replacement not prepared retains primary");
+Assert(await TrafficRestart.RequestAsync(()=>true,()=>Task.FromResult(true),()=>orderlyExits++)==TrafficRestart.Result.Started && orderlyExits==1,"accepted restart calls orderly exit once, no premature lock release");
 using var success = new CancellationTokenSource();
 Assert(await StartupDeadline.RunAsync(() => { }, TimeSpan.FromSeconds(1), success) == Result.Ready, "successful initialization");
 using var failure = new CancellationTokenSource();

@@ -56,8 +56,8 @@ public static class Program
         bool background=args.Length==1 && args[0]=="--background";
         var mode=args.Length==0||firstRun||background?"home":args[0];
         if(mode is not ("home" or "focus" or "notes" or "storage" or "drop" or "clipboard" or "gallery" or "remote"))return;
-        using var instance=H.Core.SingleInstance.TryEnter("center-"+mode,signalExisting:!background);
-        if(instance==null)return;
+        using var instance=H.Core.SingleInstance.TryEnter("center-"+mode,out var registration,signalExisting:!background);
+        if(instance==null){if(!background&&registration==H.Core.SingleInstance.Registration.Unavailable)H.UI.WindowActivation.ReportUnavailable();return;}
         using var presence=new CompanionStatus.Publisher(mode=="home"?"center":mode,()=>1);
         var main=BuildWindow(app,mode,firstRun);
         instance.Listen(()=>main.Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(main))));
