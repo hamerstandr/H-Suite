@@ -47,19 +47,24 @@ public final class CalendarActivity extends Activity {
  private void headerDate(){
    LocalCalendar.Date d=LocalCalendar.fromGregorian(selected);
    LinearLayout hero=card();hero.setBackground(glass(0xff135c80,0xff075d58,0xff68b8c5,22));
+   boolean compact=CalendarPresentation.compactHeader(getResources().getConfiguration().screenWidthDp,getResources().getConfiguration().fontScale);
    LinearLayout line=row();hero.addView(line);
    TextView number=label(LocalCalendar.fa(d.day),30,0xfff3ffff,true);number.setGravity(Gravity.CENTER);number.setBackground(circle(0xff277d89,0xff9bded9));number.setContentDescription("روز "+LocalCalendar.fa(d.day));
-   line.addView(number,new LinearLayout.LayoutParams(dp(68),dp(68)));
+   int badge=compact?Math.max(68,Math.min(88,Math.round(68*getResources().getConfiguration().fontScale))):68;
+   line.addView(number,new LinearLayout.LayoutParams(dp(badge),dp(badge)));
    LinearLayout labels=vertical();LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,-2,1);nameParams.setMarginStart(dp(12));line.addView(labels,nameParams);
    text(labels,CalendarPresentation.weekday(selected),13,0xffd1f6ec,true);
    text(labels,LocalCalendar.MONTHS[d.month-1]+" "+LocalCalendar.fa(d.year),22,Color.WHITE,true);
    text(labels,selected.equals(LocalCalendar.today())?"امروز":"تاریخ انتخاب‌شده",12,0xffd1f6ec,false);
-   CalendarDial dial=new CalendarDial(this,0xff124b61,0xfff3ffff,0xff94e5d8);line.addView(dial,new LinearLayout.LayoutParams(dp(60),dp(60)));
+   CalendarDial dial=new CalendarDial(this,0xff124b61,0xfff3ffff,0xff94e5d8);
+   if(!compact)line.addView(dial,new LinearLayout.LayoutParams(dp(60),dp(60)));
    LinearLayout second=row();hero.addView(second);LinearLayout dates=vertical();LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(0,-2,1);dateParams.topMargin=dp(6);second.addView(dates,dateParams);
    text(dates,"میلادی  "+CalendarPresentation.gregorian(selected),12,Color.WHITE,false);
    text(dates,"قمری تخمینی  "+CalendarPresentation.hijri(selected),12,Color.WHITE,false);
-   LinearLayout clockGroup=vertical();second.addView(clockGroup,new LinearLayout.LayoutParams(dp(82),-2));
-   TextClock clock=new TextClock(this);clock.setFormat12Hour("HH:mm");clock.setFormat24Hour("HH:mm");clock.setTimeZone("Asia/Tehran");clock.setTextColor(Color.WHITE);clock.setTextSize(24);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clock.setGravity(Gravity.CENTER);clockGroup.addView(clock);
+   LinearLayout clockGroup=vertical();
+   if(compact){LinearLayout clockRow=row();hero.addView(clockRow);clockRow.addView(dial,new LinearLayout.LayoutParams(dp(52),dp(52)));clockRow.addView(clockGroup,new LinearLayout.LayoutParams(0,-2,1));}
+   else second.addView(clockGroup,new LinearLayout.LayoutParams(dp(82),-2));
+   TextClock clock=new TextClock(this);clock.setFormat12Hour("HH:mm");clock.setFormat24Hour("HH:mm");clock.setTimeZone("Asia/Tehran");clock.setTextColor(Color.WHITE);clock.setTextSize(24);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clock.setGravity(Gravity.CENTER);clockGroup.addView(clock,new LinearLayout.LayoutParams(-1,-2));
    TextView zone=text(clockGroup,"ساعت تهران",10,0xffd1f6ec,false);zone.setGravity(Gravity.CENTER);
    text(hero,"قمری محاسباتی است؛ رؤیت هلال ممکن است متفاوت باشد.",10,0xffd1f6ec,false);
  }
@@ -82,10 +87,13 @@ public final class CalendarActivity extends Activity {
    Button todayButton=button("امروز",false,()->{selected=LocalCalendar.today();render();});icon(todayButton,R.drawable.ic_calendar_date,ink);month.addView(todayButton,new LinearLayout.LayoutParams(-1,-2));
    LinearLayout weekdays=row();month.addView(weekdays);for(String s:new String[]{"ش","ی","د","س","چ","پ","ج"}){TextView t=label(s,12,muted,true);t.setGravity(Gravity.CENTER);weekdays.addView(t,new LinearLayout.LayoutParams(0,dp(27),1));}
    LocalDate first=LocalCalendar.toGregorian(d.year,d.month,1);int lead=(first.getDayOfWeek().getValue()+1)%7,days=LocalCalendar.days(d.year,d.month);
+   float fontScale=getResources().getConfiguration().fontScale;
+   int diameter=CalendarPresentation.cellDiameter(getResources().getConfiguration().screenWidthDp,fontScale);
+   int rowHeight=Math.max(47,diameter+16);
    for(int r=0;r<(lead+days+6)/7;r++){
      LinearLayout week=row();month.addView(week);
      for(int col=0;col<7;col++){
-       int number=r*7+col-lead+1;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(47),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));
+       int number=r*7+col-lead+1;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(rowHeight),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));
        if(number<1||number>days){week.addView(new View(this),lp);continue;}
        LocalDate date=LocalCalendar.toGregorian(d.year,d.month,number);LocalCalendar.Date day=LocalCalendar.fromGregorian(date);
        List<OccasionTable.Item> items=occasions.forDate(day);boolean holiday=date.getDayOfWeek()==DayOfWeek.FRIDAY||items.stream().anyMatch(x->x.holiday);
@@ -97,7 +105,7 @@ public final class CalendarActivity extends Activity {
        TextView numeral=label(LocalCalendar.fa(number),15,active?onAccent:holiday?holidayInk:ink,true);
        numeral.setGravity(Gravity.CENTER);numeral.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
        if(active||today)numeral.setBackground(circle(active?accent:raised,accent));
-       cell.addView(numeral,new LinearLayout.LayoutParams(dp(30),dp(30)));
+       cell.addView(numeral,new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));
        boolean marker=hasEntry||!items.isEmpty();View dot=new View(this);
        dot.setBackground(circle(hasEntry?accent:holiday?holidayInk:muted,Color.TRANSPARENT));
        LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(dp(5),dp(5));dotParams.topMargin=dp(2);cell.addView(dot,dotParams);

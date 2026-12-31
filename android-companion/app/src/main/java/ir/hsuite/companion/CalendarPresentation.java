@@ -11,6 +11,11 @@ final class CalendarPresentation {
  private static final String[] HIJRI={"محرم","صفر","ربیع‌الاول","ربیع‌الثانی","جمادی‌الاول","جمادی‌الثانی","رجب","شعبان","رمضان","شوال","ذی‌القعده","ذی‌الحجه"};
  private static final String[] GREG={"ژانویه","فوریه","مارس","آوریل","مه","ژوئن","ژوئیه","اوت","سپتامبر","اکتبر","نوامبر","دسامبر"};
  private CalendarPresentation(){}
+ static boolean compactHeader(int width,float fontScale){return width<=0||width<360||fontScale>=1.25f;}
+ static int cellDiameter(int screenWidth,float fontScale){
+   int width=screenWidth>0?screenWidth:320;
+   return Math.max(20,Math.min(Math.round(30*Math.max(1,fontScale)),(width-64)/7));
+ }
  static String weekday(LocalDate day){return WEEK[day.getDayOfWeek().getValue()-1];}
  static String gregorian(LocalDate day){return LocalCalendar.fa(day.getDayOfMonth())+" "+GREG[day.getMonthValue()-1]+" "+LocalCalendar.fa(day.getYear());}
  static String hijri(LocalDate day){
