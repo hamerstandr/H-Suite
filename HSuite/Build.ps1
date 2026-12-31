@@ -95,7 +95,9 @@ $productionFlags=@()
 if(!$UseLocalQaSigning -and $env:HSUITE_SIGNING_THUMBPRINT){
  $leaf=$cert.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)
  if($env:HSuitePublisherSHA256 -ne $leaf){throw 'Expected a reviewed HSuitePublisherSHA256 pin matching the signing certificate'}
- if($BuildNumber -ne '15'){throw 'Installer and Center versions must match'}
+ [xml]$centerProject=Get-Content -LiteralPath 'HSuite/Center/H.Center.csproj' -Raw
+ $centerVersion=[string]$centerProject.Project.PropertyGroup.Version
+ if($centerVersion -ne "1.2.$BuildNumber"){throw 'Installer and Center versions must match'}
  $productionFlags=@('/DHSuiteProduction')
 }
 if($androidFlag -eq '1'){& $compiler @productionFlags "/DBuild=$BuildNumber" "/DHSuiteAndroidIncluded" HSuite/Setup.iss}
