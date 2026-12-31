@@ -115,6 +115,30 @@ internal static class Program
        queue.ItemsSource=new[]{DownloadStatus.Downloading,DownloadStatus.Paused,DownloadStatus.Failed,DownloadStatus.Completed}.Select(status=>new DownloadItem{FileName="fixture.zip",Group="آزمایشی",Status=status,Progress=status==DownloadStatus.Completed?100:48,Speed=status==DownloadStatus.Downloading?"128 KB/s":"—",TotalBytes=2048000,DownloadedBytes=983040}).ToList();
        Layout(root,width,height);
        Render(root,Path.Combine(args[1],$"{theme}-{width}-failed.png"),width-16,height-42);
+       var fixture = new[]{
+        new DownloadItem{FileName="z.zip",Status=DownloadStatus.Pending,TotalBytes=100,Progress=10,AddedAt=new DateTimeOffset(2026,7,1,0,0,0,TimeSpan.Zero)},
+        new DownloadItem{FileName="a.zip",Status=DownloadStatus.Completed,TotalBytes=9,Progress=100,AddedAt=new DateTimeOffset(2026,2,1,0,0,0,TimeSpan.Zero)},
+        new DownloadItem{FileName="m.zip",Status=DownloadStatus.Paused,TotalBytes=20,Progress=2,AddedAt=new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero)},
+       };
+       foreach(var (key, order) in new[]{("FileName",new[]{1,2,0}),("TotalBytes",new[]{1,2,0}),("Progress",new[]{2,0,1}),("Status",new[]{0,2,1}),("AddedAt",new[]{1,0,2})})
+       {
+        queue.ItemsSource=fixture.ToList();
+        var column=queue.Columns.Single(c=>c.SortMemberPath==key);
+        foreach(var c in queue.Columns)c.SortDirection=null;
+        queue.ScrollIntoView(fixture[0],column);Layout(root,width,height);
+        var header=Descendants<System.Windows.Controls.Primitives.DataGridColumnHeader>(queue).Single(h=>ReferenceEquals(h.Column,column));
+        for(int i=0;i<2;i++)
+        {
+         var peer=new System.Windows.Automation.Peers.DataGridColumnHeaderAutomationPeer(header);
+         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+         Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);Layout(root,width,height);
+         var actual=queue.Items.Cast<DownloadItem>().ToArray();
+         if(!actual.SequenceEqual((i==0?order:order.Reverse()).Select(j=>fixture[j])))throw new Exception("Wrong actual header sort "+key+" "+i);
+        }
+       }
+       queue.ScrollIntoView(fixture[0],queue.Columns[2]);Layout(root,width,height);
+       var play = Descendants<System.Windows.Shapes.Rectangle>(queue).FirstOrDefault(r=>r.OpacityMask is ImageBrush b && ReferenceEquals(b.ImageSource,window.FindResource("DmPlayIcon")));
+       if(play==null || play.FlowDirection!=FlowDirection.LeftToRight)throw new Exception("Play glyph direction");
        queue.ItemsSource=null;
        Layout(root,width,height);
        if(((TextBlock)window.FindName("EmptyQueue")).Visibility!=Visibility.Visible)throw new Exception("Missing empty hint");

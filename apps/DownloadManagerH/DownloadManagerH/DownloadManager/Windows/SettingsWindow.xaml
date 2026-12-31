@@ -72,13 +72,6 @@
         <Button Style="{StaticResource DmSecondaryButton}" Click="BtnRegisterNativeBrowser_Click" Tag="firefox" AutomationProperties.Name="ثبت یا قطع اتصال استاندارد Firefox"><TextBlock Text="ثبت یا قطع اتصال" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
        </WrapPanel>
       </Border>
-      <Separator Margin="0,10"/>
-      <TextBlock Text="اتصال دستی قدیمی (اختیاری)" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource DmText}" Margin="0,0,0,5"/>
-      <TextBlock Text="فقط در صورت نیاز به روش قدیمی، کلید اتصال را در پنل همان افزونه وارد کنید." Foreground="{DynamicResource DmMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-      <WrapPanel>
-       <Button Style="{StaticResource DmActionButton}" Click="BtnCheckNativeMessaging_Click" AutomationProperties.Name="شروع یا توقف اتصال محلی"><StackPanel Orientation="Horizontal"><Rectangle Width="22" Height="22" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmLinkIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="شروع یا توقف اتصال محلی" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
-       <Button Style="{StaticResource DmSecondaryButton}" Click="BtnCopyBrowserToken_Click" AutomationProperties.Name="کپی کلید اتصال افزونه"><StackPanel Orientation="Horizontal"><Rectangle Width="22" Height="22" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"><Rectangle.OpacityMask><ImageBrush ImageSource="{StaticResource DmFileIcon}" Stretch="Uniform"/></Rectangle.OpacityMask></Rectangle><TextBlock Text="کپی کلید اتصال" Margin="6,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
-      </WrapPanel>
      </StackPanel>
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16">

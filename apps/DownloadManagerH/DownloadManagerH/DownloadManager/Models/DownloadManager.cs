@@ -182,6 +182,7 @@ namespace DownloadManagerH.Models
         {
             try
             {
+                item.AddedAt ??= DateTimeOffset.UtcNow;
                 Downloads.Add(item);
                 _logger.LogDownloadEvent(item, "دانلود اضافه شد", new { TotalDownloads = Downloads.Count });
                 DownloadAdded?.Invoke(this, item);

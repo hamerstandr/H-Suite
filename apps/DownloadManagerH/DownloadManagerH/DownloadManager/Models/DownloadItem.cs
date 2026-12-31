@@ -24,6 +24,12 @@ namespace DownloadManagerH.Models
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
 
+        // Existing queues have no recorded added date: display unknown rather than guessing.
+        private DateTimeOffset? _addedAt;
+        public DateTimeOffset? AddedAt { get => _addedAt; set { _addedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(AddedAtText)); } }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string AddedAtText => AddedAt?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—";
+
         private string _url="";
         public string Url { get => _url; set { _url = value; OnPropertyChanged(); } }
         private string _fileName="";
