@@ -13,7 +13,7 @@ internal sealed class InlineApprovalPane : Border
     readonly TextBlock heading=new(){FontSize=17,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap};
     readonly TextBlock details=new(){TextWrapping=TextWrapping.Wrap};
     readonly TextBox preview=new(){IsReadOnly=true,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,MinHeight=55,MaxHeight=120,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Visibility=Visibility.Collapsed};
-    readonly CheckBox remember=new(){Content=new TextBlock{Text="اعتماد به همین گوشی در اتصال‌های بعدی (اختیاری)",TextWrapping=TextWrapping.Wrap},IsChecked=false,Visibility=Visibility.Collapsed,Margin=new Thickness(0,5,0,5)};
+    readonly CheckBox remember=new(){Content=new TextBlock{Text="اعتماد به همین گوشی در اتصال‌های بعدی (اختیاری)",TextWrapping=TextWrapping.Wrap,Foreground=CenterChrome.Text},IsChecked=false,Visibility=Visibility.Collapsed,Foreground=CenterChrome.Text,Margin=new Thickness(0,5,0,5)};
     readonly WrapPanel actions=new();
     readonly TextBlock remaining=new(){Foreground=CenterChrome.Muted,Margin=new Thickness(0,5,0,0)};
     internal Button DenyButton {get;private set;}=new();

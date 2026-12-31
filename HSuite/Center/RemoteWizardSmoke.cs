@@ -35,7 +35,7 @@ internal static class RemoteWizardSmoke
             if(string.IsNullOrEmpty(output))return;
             Directory.CreateDirectory(output);
             var bmp=new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth),(int)Math.Ceiling(visual.ActualHeight),96,96,PixelFormats.Pbgra32);
-            bmp.Render(visual);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,name+".png"));png.Save(file);
+            var drawing=new DrawingVisual();using(var dc=drawing.RenderOpen()){var area=new Rect(0,0,visual.ActualWidth,visual.ActualHeight);dc.DrawRectangle(CenterChrome.Surface,null,area);dc.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},null,area);}bmp.Render(drawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,name+".png"));png.Save(file);
         }
         foreach(var width in new[]{440d,680d}){
             var window=new LinkWindow("remote",null,true){Width=width,Height=720,FlowDirection=FlowDirection.RightToLeft,Opacity=0,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
