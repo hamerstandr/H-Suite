@@ -93,6 +93,7 @@ namespace TrafficWatch.Services.Detail
                 Enabled = false
             };
             map = new Dictionary<Port, int>();
+            currentMap = new Dictionary<Port, int>();
             activeProcessId = new HashSet<int>();
             timer.Elapsed += Timer_Elapsed;
         }
@@ -115,20 +116,29 @@ namespace TrafficWatch.Services.Detail
         /// </summary>
         /// <param name="p">Socket Address</param>
         /// <returns>Process ID. return -1 when we can't find the process ID. Maybe because the process release the TCP or UDP connection immediately.</returns>
-        public int GetIPPortProcesId(Port p)
+        public int GetIPPortProcesId(Port p) => GetProcessObservation(p, out _, out _);
+
+        // Existing historical mapping is retained for the floating monitor, but only a
+        // fresh exact socket mapping can support an actionable identity in the settings table.
+        internal int GetProcessObservation(Port p, out bool current, out DateTime observedUtc)
         {
             lock (mapLock)
             {
+                current = false; observedUtc = DateTime.MinValue;
                 if (map.TryGetValue(p, out int id))
                 {
+                    current = currentMap.TryGetValue(p, out int recent) && recent == id;
+                    if (current) observedUtc = currentSnapshotUtc;
                     return id;
                 }
-                if (p.Clone() is Port p2)
+                if (p.Clone() is Port wildcard)
                 {
-                    p2.ip = 0;
-                    if (map.TryGetValue(p2, out int id2))
+                    wildcard.ip = 0;
+                    if (map.TryGetValue(wildcard, out id))
                     {
-                        return id2;
+                        current = currentMap.TryGetValue(wildcard, out int recent) && recent == id;
+                        if (current) observedUtc = currentSnapshotUtc;
+                        return id;
                     }
                 }
                 return -1;
@@ -141,21 +151,24 @@ namespace TrafficWatch.Services.Detail
             if (System.Threading.Interlocked.Exchange(ref pendingSnapshot, 1) != 0) return;
             try
             {
+                DateTime observedUtc = DateTime.UtcNow;
                 List<TcpProcessRecord> tcps = PortProcessMapWrapper.GetAllTcpConnections();
                 List<UdpProcessRecord> udps = PortProcessMapWrapper.GetAllUdpConnections();
                 lock (mapLock)
                 {
-                    activeProcessId.Clear();
+                    activeProcessId.Clear(); currentMap.Clear(); currentSnapshotUtc = observedUtc;
                     foreach (TcpProcessRecord i in tcps)
                     {
                         Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.TCP);
                         map[p] = i.ProcessId;
+                        currentMap[p] = i.ProcessId;
                         activeProcessId.Add(i.ProcessId);
                     }
                     foreach (UdpProcessRecord i in udps)
                     {
                         Port p = new Port(i.LocalAddress, i.LocalPort, TCPUDP.UDP);
                         map[p] = i.ProcessId;
+                        currentMap[p] = i.ProcessId;
                         activeProcessId.Add(i.ProcessId);
                     }
                 }
@@ -169,6 +182,8 @@ namespace TrafficWatch.Services.Detail
         private readonly object timerLock = new object();
         private Timer timer;
         private Dictionary<Port, int> map;
+        private readonly Dictionary<Port, int> currentMap;
+        private DateTime currentSnapshotUtc;
         private readonly object mapLock = new object();
         private HashSet<int> activeProcessId;
     }

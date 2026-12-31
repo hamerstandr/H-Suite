@@ -217,7 +217,7 @@ namespace TrafficWatch
             try
             {
             UDStatistic statistics = udMap.NextStatistic(10, portProcessMap);
-            Usage.Add(statistics.All);
+            Usage.Add(statistics.All, statistics.timeSpan);
             await Dispatcher.InvokeAsync(new Action(() =>
             {
                 mainWindow.NewData(statistics);

@@ -18,9 +18,9 @@ The unified Windows UI now displays disconnected, local network only, Iranian in
 
 Version 1.1 adds H.Drop, H.Gallery, H.Clipboard, H.Remote and H.Storage. See [pairing and signing](HSuite/README.md) for private HTTPS setup, transfer limits and the test certificate.
 
-H.Center launches the four desktop applications plus H.Focus and H.Notes. The H Suite settings tab controls music and resumable downloads, shows attributed session bytes and switches the shared glass palette. Enable Local companion status only if you trust other processes on your Windows account.
+H.Center launches the four desktop applications plus H.Focus and H.Notes. Settings open on the live IPv4 traffic table with searchable application/PID, per-direction rates and measured session bytes. Rows without fresh socket/creation-time identity are read-only. H Suite is the last tab and preserves music, resumable-download and glass-palette controls. Enable Local companion status only if you trust other processes on your Windows account.
 
-Windows network usage monitor with a WPF desktop interface.
+Windows network usage monitor with a WPF desktop interface. Closing a selected process is strictly local: graceful close first; forced end requires a separate confirmation showing name/PID and risk of unsaved data. The same validated handle is used for the single target; system, services, security/capture infrastructure, elevated, other-account, unknown and background-only processes are denied. No remote command or automatic escalation is added.
 
 [راهنمای فارسی](README.fa.md) · [Changelog](CHANGELOG.md)
 

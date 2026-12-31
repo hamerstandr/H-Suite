@@ -25,6 +25,7 @@ jobs:
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release
+      - run: dotnet run --project HSuite/Tests/TrafficProcessControl -c Release
       - run: dotnet run --project apps/TrafficWatch/TrafficWatch -c Release -- --test-toast
       - name: TrafficWatch visual layout regression matrix
         shell: pwsh

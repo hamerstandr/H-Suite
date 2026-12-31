@@ -107,11 +107,40 @@ namespace TrafficWatch
                 Snap(new MusicPlayerTab(addon),"music-addon",440,360);
                 Snap(new SystemMonitorTab(addon,true),"system-addon",440,360);
                 Snap(new GenericAddonTab(addon),"generic-addon",440,360);
-                var settings=new WindowSetting(true);if(settings.FindName("UsageTable") is DataGrid table)table.ItemsSource=new[]{new{Application="نمونه ۱",DownloadBytes=42000000,UploadBytes=8000000},new{Application="نمونه ۲",DownloadBytes=12000000,UploadBytes=2000000}};Snap(settings,"settings",440,550);
-                if(settings.FindName("UsageTable") is DataGrid tested&&tested.Columns.Any(c=>c.ActualWidth<100))throw new InvalidOperationException("Usage columns are too narrow");
+                var settings=new WindowSetting(true);
+                DateTime observed=DateTime.UtcNow;
+                var rows=new[]{
+                    new TrafficUsageRow(new TrafficProcessIdentity(1234,123456,@"C:\QA\OrdinaryDemo.exe"),1234,"نمونهٔ مرورگر",8000000,42000000,24500,2400000,observed),
+                    new TrafficUsageRow(null,4321,"پردازش تأییدنشده",2000000,12000000,0,0,observed),
+                    new TrafficUsageRow(null,null,"نامشخص / بدون شناسه",150,900,0,0,observed)};
+                settings.SetUsageFixture(rows);
+                var tabs=(TabControl)settings.FindName("SettingsTabs");
+                if(tabs.SelectedIndex!=0||((TabItem)tabs.Items[0]).Header.ToString()!="ترافیک زنده"||((TabItem)tabs.Items[tabs.Items.Count-1]).Header.ToString()!="H Suite")
+                    throw new InvalidOperationException("Wrong default or H Suite placement");
+                var table=(DataGrid)settings.FindName("UsageTable");
+                var search=(TextBox)settings.FindName("UsageSearch");
+                var normal=(Button)settings.FindName("CloseProcessButton"); var force=(Button)settings.FindName("ForceProcessButton");
+                if(table.Items.Count!=3||normal.IsEnabled||force.IsEnabled||string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(force)))
+                    throw new InvalidOperationException("Fixture data or safe controls");
+                Snap(settings,"settings",440,550);
+                if(table.Columns[0].ActualWidth<125||table.Columns[1].ActualWidth<80||table.Columns.Skip(2).Any(col=>col.ActualWidth<100))
+                    throw new InvalidOperationException("Usage columns are too narrow");
+                search.Text="۱۲۳۴";
+                if(table.Items.Count!=1||((TrafficUsageRow)table.Items[0]).ProcessId!=1234)
+                    throw new InvalidOperationException("Persian PID filter");
+                search.Text="یافت نشد";
+                if(table.Items.Count!=0||((TextBlock)settings.FindName("UsageEmpty")).Visibility!=Visibility.Visible)
+                    throw new InvalidOperationException("Empty search state");
+                Snap(settings,"settings-empty",440,550);
+                search.Text="";
+                if(table.Items.Count!=3)throw new InvalidOperationException("Search reset");
+                table.SelectedIndex=0;
+                // Only render the synthetic confirmed-control appearance. This layout-only window cannot execute any action.
+                normal.IsEnabled=true;force.IsEnabled=true;Value(settings,"UsageSelectionState","برنامهٔ نمونه تأیید شد؛ ابتدا بستن عادی را امتحان کنید.");
                 Snap(settings,"settings-wide",760,620);
-                if(Find<TabControl>((FrameworkElement)settings.Content) is TabControl tabs)
-                    for(int i=1;i<tabs.Items.Count;i++){tabs.SelectedIndex=i;Snap(settings,"settings-tab-"+i,440,610);}
+                normal.IsEnabled=false;force.IsEnabled=false;
+                report.WriteLine("PASS default live table, H Suite final, Persian PID search, selection and read-only fixture");
+                for(int i=1;i<tabs.Items.Count;i++){tabs.SelectedIndex=i;Snap(settings,"settings-tab-"+i,440,610);}
                 var detail=new DetailWindow(null!,true);if(detail.FindName("ContentGrid") is Grid rows)foreach(var cell in rows.Children.OfType<TextBlock>().Where(x=>Grid.GetRow(x)<4)){int r=Grid.GetRow(cell);cell.Text=Grid.GetColumn(cell) switch{1=>"برنامه آزمایشی "+(r+1),3=>"240 KB/s",4=>"2.4 MB/s",_=>""};}Snap(detail,"detail",340,360);
                 var history=new historyWindow(true){DataContext=new ModelHistory{MaxSpeed="4.6 MB/s",Daydownload="2.8 GB",Dayupload="320 MB",Monthdownload="12 GB",Monthupload="1.2 GB",Totaldownload="48 GB",Totalupload="6.5 GB"}};
                 Snap(history,"history",340,365);

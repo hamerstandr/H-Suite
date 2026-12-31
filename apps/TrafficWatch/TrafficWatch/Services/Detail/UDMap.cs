@@ -15,6 +15,7 @@ namespace TrafficWatch.Services.Detail
         {
             Init();
             lastTime = DateTime.Now;
+            lastSampleUtc = DateTime.UtcNow;
         }
 
         /// <summary>
@@ -34,6 +35,8 @@ namespace TrafficWatch.Services.Detail
                     download = downloadStatistic
                 };
                 DateTime now = DateTime.Now;
+                DateTime nowUtc = DateTime.UtcNow, sampleStartUtc = lastSampleUtc;
+                lastSampleUtc = nowUtc;
                 statistic.timeSpan = now.Subtract(lastTime).TotalMilliseconds;
                 lastTime = now;
                 Init();
@@ -44,7 +47,7 @@ namespace TrafficWatch.Services.Detail
                     long unKnownDown = 0;
                     foreach (var i in portMap.Values)
                     {
-                        int id = portProcessMap.GetIPPortProcesId(i.port);
+                        int id = portProcessMap.GetProcessObservation(i.port, out bool current, out DateTime observedUtc);
                         if (id == -1)
                         {
                             unKnownDown += i.downLen;
@@ -62,6 +65,10 @@ namespace TrafficWatch.Services.Detail
                             }
                             sta.downLen += i.downLen;
                             sta.upLen += i.upLen;
+                            // No action can rely on stale PID attribution or a clock discontinuity.
+                            if (!current || observedUtc < sampleStartUtc || observedUtc > nowUtc || nowUtc - observedUtc > TimeSpan.FromSeconds(2) || nowUtc - sampleStartUtc > TimeSpan.FromSeconds(4) || nowUtc < sampleStartUtc)
+                                sta.HasUnverifiedPort = true;
+                            else if (sta.ObservedUtc == null || observedUtc < sta.ObservedUtc.Value) sta.ObservedUtc = observedUtc;
                         }
                     }
                     var values = nowProMap.Values.ToList();
@@ -70,7 +77,10 @@ namespace TrafficWatch.Services.Detail
                         i.sum = i.downLen + i.upLen;
                     }
                     foreach (var entry in values)
-                        statistic.All.Add(new UDOneItem(entry.processId,entry.upLen,entry.downLen));
+                        statistic.All.Add(new UDOneItem(entry.processId,entry.upLen,entry.downLen,
+                            entry.HasUnverifiedPort ? null : sampleStartUtc, entry.HasUnverifiedPort ? null : entry.ObservedUtc));
+                    if (unKnownDown != 0 || unKnownUp != 0 || noPortStatistic.downLen != 0 || noPortStatistic.upLen != 0)
+                        statistic.All.Add(new UDOneItem(-1, unKnownUp + noPortStatistic.upLen, unKnownDown + noPortStatistic.downLen));
                     values.Sort();
                     HashSet<int> processes = new HashSet<int>();
                     int k = 0;
@@ -181,6 +191,8 @@ namespace TrafficWatch.Services.Detail
             public long upLen;
             public long downLen;
             public long sum;
+            public bool HasUnverifiedPort;
+            public DateTime? ObservedUtc;
 
             public int CompareTo(ProcessStatistic other)
             {
@@ -198,7 +210,7 @@ namespace TrafficWatch.Services.Detail
             public long downLen;
         }
 
-        private DateTime lastTime;
+        private DateTime lastTime, lastSampleUtc;
         private long uploadStatistic, downloadStatistic;
         private PortStatistic noPortStatistic = new PortStatistic();
         private Dictionary<Port, PortStatistic> portMap = new Dictionary<Port, PortStatistic>();
@@ -228,6 +240,11 @@ namespace TrafficWatch.Services.Detail
         private int processID;
         private long upload;
         private long download;
+        internal DateTime? VerifiedSampleStartUtc { get; }
+        internal DateTime? VerifiedSocketSnapshotUtc { get; }
+
+        internal UDOneItem(int processID, long upload, long download, DateTime? sampleStartUtc, DateTime? snapshotUtc) : this(processID, upload, download)
+        { VerifiedSampleStartUtc = sampleStartUtc; VerifiedSocketSnapshotUtc = snapshotUtc; }
 
         public UDOneItem(int processID, long upload, long download)
         {

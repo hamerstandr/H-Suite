@@ -6,10 +6,16 @@ using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Automation;
 using System.Windows.Media;
 using System.Net;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections;
+using System.ComponentModel;
+using System.Windows.Data;
+using System.Threading.Tasks;
+using TrafficWatch.Services.Detail;
 
 namespace TrafficWatch
 {
@@ -20,18 +26,24 @@ namespace TrafficWatch
     {
         private readonly DashboardAddonService _addonService;
         private Server _server;
+        private readonly bool trafficLayoutOnly;
+        private bool refreshingUsage, processActionBusy, trafficWindowClosed;
+        private string? checkedUsageKey;
+        private bool checkedUsageAllowed;
+        private int usageSelectionGeneration;
         
         public WindowSetting() : this(false) { }
         internal WindowSetting(bool layoutOnly)
         {
+            trafficLayoutOnly=layoutOnly;
             InitializeComponent();
             H.UI.Glass.Attach(this,TrafficPalette.Dark);
             if(layoutOnly)return;
             Violet.IsChecked=H.Core.Bus.Violet;
-            UsageTable.ItemsSource=(System.Collections.IEnumerable)Usage.Snapshot();
+            RefreshUsage();
             ShareCompanionStatus.IsChecked = H.Core.Bus.Enabled;
             var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            refresh.Tick += (_,_)=> { if (UsageTable.IsVisible) UsageTable.ItemsSource=(System.Collections.IEnumerable)Usage.Snapshot(); };
+            refresh.Tick += (_,_)=> { if (UsageTable.IsVisible) RefreshUsage(); };
             refresh.Tick += (_, _) => { ShareCompanionStatus.IsChecked=H.Core.Bus.Enabled; LiveCompanions.Text = ((App)Application.Current).CompanionSummary; };
             Loaded += (_, _) => refresh.Start();
             Unloaded += (_, _) => refresh.Stop();
@@ -39,7 +51,7 @@ namespace TrafficWatch
             
             // ثبت هندلر رویداد تغییر وضعیت افزونه
             _addonService.OnAddonStateChanged += OnAddonStateChanged_Handler;
-            Closed += (_, _) => { refresh.Stop(); _addonService.OnAddonStateChanged -= OnAddonStateChanged_Handler; };
+            Closed += (_, _) => { trafficWindowClosed=true; usageSelectionGeneration++; refresh.Stop(); _addonService.OnAddonStateChanged -= OnAddonStateChanged_Handler; };
             
             Init();
             Network();
@@ -52,6 +64,115 @@ namespace TrafficWatch
             //CmbInterface
         }
         
+        private static T? FindVisual<T>(DependencyObject root) where T:DependencyObject
+        {
+            if (root is T result) return result;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+                if(FindVisual<T>(VisualTreeHelper.GetChild(root,i)) is T child)return child;
+            return null;
+        }
+
+        private void RefreshUsage(TrafficUsageRow[]? fixture=null)
+        {
+            if(UsageTable==null||UsageSearch==null||UsageCount==null||UsageEmpty==null)return;
+            var previous=UsageTable.SelectedItem as TrafficUsageRow;
+            var oldView=UsageTable.ItemsSource as ICollectionView;
+            var sorts=oldView?.SortDescriptions.ToArray() ?? Array.Empty<SortDescription>();
+            var columnSorts=UsageTable.Columns.Select(column=>column.SortDirection).ToArray();
+            var viewer=FindVisual<ScrollViewer>(UsageTable);
+            double vertical=viewer?.VerticalOffset??0, horizontal=viewer?.HorizontalOffset??0;
+            var rows=fixture??Usage.Snapshot();
+            var view=new ListCollectionView(rows);
+            view.Filter=value=>value is TrafficUsageRow row&&Usage.Matches(row,UsageSearch.Text);
+            foreach(var sort in sorts)view.SortDescriptions.Add(sort);
+            refreshingUsage=true;
+            try
+            {
+                UsageTable.ItemsSource=view;
+                for(int i=0;i<UsageTable.Columns.Count&&i<columnSorts.Length;i++)UsageTable.Columns[i].SortDirection=columnSorts[i];
+                if(previous!=null)
+                    UsageTable.SelectedItem=view.Cast<TrafficUsageRow>().FirstOrDefault(row=>Usage.SameRow(row,previous));
+                if(viewer!=null){viewer.ScrollToVerticalOffset(vertical);viewer.ScrollToHorizontalOffset(horizontal);}
+            }
+            finally{refreshingUsage=false;}
+            UpdateUsageCount(view);
+            if(!trafficLayoutOnly)BeginUsageAssessment(false);
+        }
+        private void UpdateUsageCount(ICollectionView view)
+        {
+            int visible=view.Cast<object>().Count();
+            int total=view.SourceCollection.Cast<object>().Count();
+            UsageCount.Text=$"{visible:N0} از {total:N0} ردیف همین نشست • حداکثر ۱۰۲۴ ردیف";
+            UsageEmpty.Visibility=visible==0?Visibility.Visible:Visibility.Collapsed;
+            UsageEmpty.Text=total==0?"هنوز دادهٔ قابل نمایش وجود ندارد.":"ردیفی با این جستجو پیدا نشد.";
+        }
+        private void UsageSearch_Changed(object sender,TextChangedEventArgs e)
+        {
+            if(UsageTable?.ItemsSource is not ICollectionView view)return;
+            view.Refresh();UpdateUsageCount(view);
+            if(!trafficLayoutOnly)BeginUsageAssessment(true);
+        }
+        private void RefreshUsage_Click(object sender,RoutedEventArgs e){if(!trafficLayoutOnly){checkedUsageKey=null;RefreshUsage();}}
+        private void UsageSelection_Changed(object sender,SelectionChangedEventArgs e)
+        {if(!trafficLayoutOnly&&!refreshingUsage)BeginUsageAssessment(true);}
+        private void SetUsageControls(bool enabled,string text)
+        {
+            if(CloseProcessButton==null||ForceProcessButton==null||UsageSelectionState==null)return;
+            CloseProcessButton.IsEnabled=enabled;ForceProcessButton.IsEnabled=enabled;
+            UsageSelectionState.Text=text;AutomationProperties.SetHelpText(CloseProcessButton,text);AutomationProperties.SetHelpText(ForceProcessButton,enabled?text+" پایان اجباری ممکن است دادهٔ ذخیره‌نشده را از بین ببرد.":text);
+        }
+        private async void BeginUsageAssessment(bool force)
+        {
+            if(trafficLayoutOnly||trafficWindowClosed||processActionBusy||UsageTable==null)return;
+            var row=UsageTable.SelectedItem as TrafficUsageRow;
+            if(row?.Identity==null||!row.Recent)
+            {
+                usageSelectionGeneration++;checkedUsageKey=null;checkedUsageAllowed=false;
+                SetUsageControls(false,row==null?"یک ردیف زنده را انتخاب کنید.":"این ردیف تاریخی یا تأییدنشده است؛ فقط قابل مشاهده است.");return;
+            }
+            var identity=row.Identity;
+            string key=Usage.Key(identity,row.ProcessId);
+            if(!force&&checkedUsageKey==key)return;
+            checkedUsageKey=key;checkedUsageAllowed=false;
+            int generation=++usageSelectionGeneration;
+            SetUsageControls(false,"در حال بررسی هویت، نشست و ایمنی پردازش…");
+            ProcessActionResult result=await Task.Run(()=>LocalProcessControl.Assess(identity));
+            if(trafficWindowClosed||generation!=usageSelectionGeneration||processActionBusy)return;
+            if(UsageTable.SelectedItem is not TrafficUsageRow selected||!selected.Recent||selected.Identity==null||!identity.Matches(selected.Identity))
+            {checkedUsageKey=null;SetUsageControls(false,"پردازش یا انتخاب تغییر کرده است؛ دوباره انتخاب کنید.");return;}
+            checkedUsageAllowed=result.Allowed;SetUsageControls(result.Allowed,result.Message);
+        }
+        private void CloseProcess_Click(object sender,RoutedEventArgs e)=>RequestProcessClose(LocalCloseMode.Graceful);
+        private void ForceProcess_Click(object sender,RoutedEventArgs e)=>RequestProcessClose(LocalCloseMode.Force);
+        private async void RequestProcessClose(LocalCloseMode mode)
+        {
+            if(trafficLayoutOnly||trafficWindowClosed||processActionBusy||!checkedUsageAllowed||
+                UsageTable.SelectedItem is not TrafficUsageRow row||!row.Recent||row.Identity is not {} id)return;
+            string title=mode==LocalCloseMode.Force?"تأیید پایان اجباری":"تأیید بستن عادی";
+            string explanation=mode==LocalCloseMode.Force?
+                "فقط همان پردازش پایان می‌یابد. داده‌های ذخیره‌نشده ممکن است از دست بروند. پردازش‌های فرزند یا هم‌نام بسته نمی‌شوند.":
+                "درخواست بستن عادی به پنجره برنامه ارسال می‌شود. ممکن است برنامه درباره ذخیره‌سازی سؤال کند؛ پایان اجباری خودکار نیست.";
+            string text=$"برنامه: {id.Name}\nPID: {id.Pid}\n\n{explanation}\n\nادامه می‌دهید؟";
+            if(MessageBox.Show(this,text,title,MessageBoxButton.YesNo,mode==LocalCloseMode.Force?MessageBoxImage.Warning:MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)
+            {UsageActionResult.Text="لغو شد؛ هیچ اقدامی انجام نشد.";return;}
+            if(UsageTable.SelectedItem is not TrafficUsageRow latest||!latest.Recent||latest.Identity==null||!id.Matches(latest.Identity))
+            {UsageActionResult.Text="انتخاب یا دادهٔ تازه تغییر کرده است؛ هیچ اقدامی انجام نشد.";return;}
+            processActionBusy=true;checkedUsageAllowed=false;usageSelectionGeneration++;
+            SetUsageControls(false,"در حال بررسی دوبارهٔ هویت و ارسال درخواست محلی…");
+            try
+            {
+                var result=await Task.Run(()=>LocalProcessControl.Execute(id,mode,true));
+                if(!trafficWindowClosed)UsageActionResult.Text=result.Message;
+            }
+            finally
+            {
+                processActionBusy=false;checkedUsageKey=null;
+                if(!trafficWindowClosed)RefreshUsage();
+            }
+        }
+        internal void SetUsageFixture(TrafficUsageRow[] rows)
+        { if(trafficLayoutOnly)RefreshUsage(rows); }
+
         /// <summary>
         /// بارگذاری تنظیمات داشبورد از Settings
         /// </summary>

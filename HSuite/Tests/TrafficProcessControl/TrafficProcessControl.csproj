@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>LocalProcessControlFixture</AssemblyName><Product>Local Process Control Fixture</Product><Description>Disposable ordinary GUI application for process-control QA only.</Description></PropertyGroup>
+ <ItemGroup><Compile Include="../../../apps/TrafficWatch/TrafficWatch/Services/Detail/LocalProcessControl.cs" Link="LocalProcessControl.cs"/></ItemGroup>
+</Project>

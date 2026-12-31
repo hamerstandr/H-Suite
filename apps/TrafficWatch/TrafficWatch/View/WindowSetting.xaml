@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Foreground="{DynamicResource WindowForeground}"
         Background="{DynamicResource WindowBackground}"
-        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="380" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" FlowDirection="RightToLeft" SnapsToDevicePixels="True" UseLayoutRounding="True">
+        Title="تنظیمات پایش شبکه" Height="620" Width="760" MinWidth="440" MinHeight="420" AllowsTransparency="False" WindowStyle="SingleBorderWindow" ResizeMode="CanResizeWithGrip" FontFamily="/H.UI;component/Fonts/#Vazirmatn, Segoe UI, Tahoma" FlowDirection="RightToLeft" SnapsToDevicePixels="True" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="SliderButtonStyle"
                TargetType="{x:Type RepeatButton}">
@@ -318,26 +318,55 @@
         </StackPanel>
         
         <!-- TabControl برای تنظیمات -->
-        <TabControl Margin="12" Background="Transparent" BorderThickness="0"><TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
-            <TabItem Header="H Suite">
- <Border Style="{StaticResource TrafficCard}" Margin="6">
- <DockPanel>
- <StackPanel DockPanel.Dock="Top">
- <TextBlock Text="H Suite | &#1605;&#1585;&#1705;&#1586; &#1705;&#1606;&#1578;&#1585;&#1604;" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource WindowForeground}"/>
- <WrapPanel Margin="0,10">
- <Button Content="آهنگ قبلی" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="3"/>
-<Button Content="&#9654; &#1662;&#1582;&#1588; / &#1605;&#1705;&#1579;" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="1"/>
-<Button Content="آهنگ بعدی" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="2"/>
-<Button Content="توقف پخش" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="4"/>
-<Button Content="توقف دانلودها" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="5"/>
-<Button Content="ادامه دانلودها" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="6"/>
- </WrapPanel>
- <CheckBox x:Name="Violet" Content="&#1588;&#1740;&#1588;&#1607; &#1576;&#1606;&#1601;&#1588; &#1583;&#1585; &#1607;&#1605;&#1607; &#1576;&#1585;&#1606;&#1575;&#1605;&#1607;&#8204;&#1607;&#1575;" Click="PickGlass" Foreground="{DynamicResource WindowForeground}"/>
- <TextBlock x:Name="ResultLabel" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}" Text="&#1576;&#1585;&#1575;&#1740; &#1575;&#1585;&#1587;&#1575;&#1604; &#1601;&#1585;&#1605;&#1575;&#1606;&#1548; &#1587;&#1585;&#1608;&#1585; &#1605;&#1585;&#1705;&#1586;&#1740; H Suite &#1585;&#1575; &#1585;&#1608;&#1588;&#1606; &#1705;&#1606;&#1740;&#1583;."/>
- <TextBlock Margin="0,6" Foreground="{DynamicResource WindowForeground}" Text="مصرف IPv4 همین نشست (بایت)"/>
- </StackPanel>
- <DataGrid x:Name="UsageTable" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"><DataGrid.Columns><DataGridTextColumn Header="برنامه" Binding="{Binding Application}" Width="120" MinWidth="100"/><DataGridTextColumn Header="ارسال (بایت)" Binding="{Binding UploadBytes}" Width="111" MinWidth="100"/><DataGridTextColumn Header="دریافت (بایت)" Binding="{Binding DownloadBytes}" Width="111" MinWidth="100"/></DataGrid.Columns></DataGrid>
- </DockPanel></Border></TabItem>
+        <TabControl x:Name="SettingsTabs" SelectedIndex="0" Margin="8" Background="Transparent" BorderThickness="0"><TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
+            <TabItem Header="ترافیک زنده" AutomationProperties.Name="جدول ترافیک زنده">
+                <Border Style="{StaticResource TrafficCard}" Margin="4" Padding="8">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="مصرف برنامه‌ها" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource WindowForeground}"/>
+                            <TextBlock Text="IPv4 همین نشست؛ سرعت بر حسب بایت/ثانیه و حجم بر حسب بایت. فقط برنامهٔ زنده و تأییدشده قابل کنترل است." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TrafficMuted}" Margin="0,2,0,4"/>
+                        </StackPanel>
+                        <Grid Grid.Row="1" Margin="0,1,0,6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="جستجو" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource WindowForeground}"/>
+                            <TextBox x:Name="UsageSearch" Grid.Column="1" Style="{StaticResource TrafficInput}" MinWidth="90" MinHeight="32" Margin="0,0,6,0" TextChanged="UsageSearch_Changed" AutomationProperties.Name="جستجوی برنامه یا PID" ToolTip="نام برنامه یا شناسهٔ پردازش"/>
+                            <Button x:Name="RefreshUsageButton" Grid.Column="2" Style="{StaticResource TrafficButton}" Padding="8,5" Click="RefreshUsage_Click" AutomationProperties.Name="تازه‌سازی جدول ترافیک" ToolTip="تازه‌سازی داده‌ها">
+                                <StackPanel Orientation="Horizontal"><Path Width="15" Height="15" Margin="0,0,5,0" Data="M 14,4 A 6,6 0 1 0 14,12 M 14,4 L 14,0 M 14,4 L 10,4" Stretch="Uniform" StrokeThickness="2" Stroke="{DynamicResource WindowForeground}"/><TextBlock Text="تازه‌سازی" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <DataGrid x:Name="UsageTable" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True" EnableRowVirtualization="True" EnableColumnVirtualization="True" AlternationCount="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="UsageSelection_Changed" RowHeight="NaN" MinRowHeight="36" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="جدول مصرف شبکه هر پردازش">
+                                <DataGrid.Resources>
+                                    <Style x:Key="TrafficCellText" TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="7,3"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/></Style>
+                                    <Style x:Key="TrafficNumericText" TargetType="TextBlock" BasedOn="{StaticResource TrafficCellText}"><Setter Property="FlowDirection" Value="LeftToRight"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
+                                </DataGrid.Resources>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="برنامه" Binding="{Binding Application}" ElementStyle="{StaticResource TrafficCellText}" Width="*" MinWidth="125"/>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding PidText}" SortMemberPath="ProcessId" ElementStyle="{StaticResource TrafficNumericText}" Width="88" MinWidth="80"/>
+                                    <DataGridTextColumn Header="دریافت" Binding="{Binding DownloadBytes,StringFormat={}{0:N0}}" SortMemberPath="DownloadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="120" MinWidth="100"/>
+                                    <DataGridTextColumn Header="ارسال" Binding="{Binding UploadBytes,StringFormat={}{0:N0}}" SortMemberPath="UploadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="120" MinWidth="100"/>
+                                    <DataGridTextColumn Header="دریافت/ثانیه" Binding="{Binding DownloadRate,StringFormat={}{0:N0}}" SortMemberPath="DownloadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="115" MinWidth="105"/>
+                                    <DataGridTextColumn Header="ارسال/ثانیه" Binding="{Binding UploadRate,StringFormat={}{0:N0}}" SortMemberPath="UploadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="115" MinWidth="105"/>
+                                    <DataGridTextColumn Header="وضعیت" Binding="{Binding StateText}" ElementStyle="{StaticResource TrafficCellText}" Width="168" MinWidth="150"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="UsageEmpty" Text="هنوز دادهٔ قابل نمایش وجود ندارد." Foreground="{DynamicResource TrafficMuted}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12"/>
+                        </Grid>
+                        <StackPanel Grid.Row="3" Margin="0,6,0,0">
+                            <TextBlock x:Name="UsageCount" Text="۰ ردیف" FontSize="11" Foreground="{DynamicResource TrafficMuted}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="UsageSelectionState" Text="یک ردیف زنده را انتخاب کنید." Foreground="{DynamicResource WindowForeground}" TextWrapping="Wrap" FontSize="12" AutomationProperties.LiveSetting="Polite" Margin="0,3"/>
+                            <WrapPanel>
+                                <Button x:Name="CloseProcessButton" Style="{StaticResource TrafficButton}" MinHeight="32" Margin="0,0,5,3" Click="CloseProcess_Click" IsEnabled="False" AutomationProperties.Name="بستن عادی پردازش انتخابی" AutomationProperties.HelpText="ابتدا بستن عادی را امتحان کنید؛ برنامه ممکن است درباره ذخیره‌سازی پرسش کند." ToolTip="درخواست بستن عادی؛ برنامه ممکن است درباره ذخیره‌سازی پرسش کند."><StackPanel Orientation="Horizontal"><Path Width="15" Height="15" Margin="0,0,5,0" Data="M 3,2 H 10 V 14 H 3 Z M 7,8 H 15 M 12,5 L 15,8 L 12,11" Stretch="Uniform" StrokeThickness="1.7" Stroke="{DynamicResource WindowForeground}"/><TextBlock Text="بستن عادی" VerticalAlignment="Center"/></StackPanel></Button>
+                                <Button x:Name="ForceProcessButton" Style="{StaticResource TrafficButton}" MinHeight="32" Margin="0,0,0,3" Click="ForceProcess_Click" IsEnabled="False" AutomationProperties.Name="پایان اجباری پردازش انتخابی" AutomationProperties.HelpText="فقط همین پردازش پس از تأیید؛ دادهٔ ذخیره‌نشده ممکن است از دست برود." ToolTip="پایان اجباری فقط پس از تأیید؛ خطر از دست رفتن داده">
+                                    <StackPanel Orientation="Horizontal"><Path Width="15" Height="15" Margin="0,0,5,0" Data="M 3,3 L 13,13 M 13,3 L 3,13" Stretch="Uniform" StrokeThickness="2" Stroke="{DynamicResource WindowForeground}"/><TextBlock Text="پایان اجباری" VerticalAlignment="Center"/></StackPanel>
+                                </Button>
+                            </WrapPanel>
+                            <TextBlock x:Name="UsageActionResult" Foreground="{DynamicResource TrafficMuted}" TextWrapping="Wrap" FontSize="11" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </TabItem>
  <TabItem Header="شبکه">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <Border Style="{StaticResource TrafficCard}" Margin="12" FlowDirection="RightToLeft">
@@ -537,6 +566,21 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+<TabItem Header="H Suite">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><Border Style="{StaticResource TrafficCard}" Margin="6"><StackPanel>
+ <TextBlock Text="H Suite | &#1605;&#1585;&#1705;&#1586; &#1705;&#1606;&#1578;&#1585;&#1604;" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource WindowForeground}"/>
+ <WrapPanel Margin="0,10">
+ <Button Content="آهنگ قبلی" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="3"/>
+<Button Content="&#9654; &#1662;&#1582;&#1588; / &#1605;&#1705;&#1579;" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="1"/>
+<Button Content="آهنگ بعدی" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="2"/>
+<Button Content="توقف پخش" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="4"/>
+<Button Content="توقف دانلودها" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="5"/>
+<Button Content="ادامه دانلودها" Margin="3" Padding="9,5" Click="SuiteCommand" Tag="6"/>
+ </WrapPanel>
+ <CheckBox x:Name="Violet" Content="&#1588;&#1740;&#1588;&#1607; &#1576;&#1606;&#1601;&#1588; &#1583;&#1585; &#1607;&#1605;&#1607; &#1576;&#1585;&#1606;&#1575;&#1605;&#1607;&#8204;&#1607;&#1575;" Click="PickGlass" Foreground="{DynamicResource WindowForeground}"/>
+ <TextBlock x:Name="ResultLabel" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource WindowForeground}" Text="&#1576;&#1585;&#1575;&#1740; &#1575;&#1585;&#1587;&#1575;&#1604; &#1601;&#1585;&#1605;&#1575;&#1606;&#1548; &#1587;&#1585;&#1608;&#1585; &#1605;&#1585;&#1705;&#1586;&#1740; H Suite &#1585;&#1575; &#1585;&#1608;&#1588;&#1606; &#1705;&#1606;&#1740;&#1583;."/>
+ </StackPanel></Border></ScrollViewer></TabItem>
+
         </TabControl>
     </Grid>
 </Window>
