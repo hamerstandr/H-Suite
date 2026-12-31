@@ -571,7 +571,7 @@ public sealed class LinkWindow:Window
         try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){status.Text="کلیپ‌بورد در دسترس نیست؛ دوباره تلاش کنید.";return null;}
         if(text.Length>8192)return null;
         string prompt=read?"این متن را به گوشی جفت‌شده ارسال می‌کنید؟":"متن کلیپ‌بورد رایانه جایگزین شود؟";
-        var answer=await AskInline("تأیید اشتراک متن",prompt+" ("+text.Length.ToString("N0")+" نویسه)",caller,fullText:text,caller,acceptText:read?"ارسال همین متن":"جایگزینی متن");
+        var answer=await AskInline("تأیید اشتراک متن",prompt+" ("+text.Length.ToString("N0")+" نویسه)",caller,fullText:text,acceptText:read?"ارسال همین متن":"جایگزینی متن");
         if(!answer.Approved||!Valid()||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){status.Text="عملیات کلیپ‌بورد انجام نشد.";return null;}
         return read?text:"OK";
