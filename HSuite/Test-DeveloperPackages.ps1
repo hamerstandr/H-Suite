@@ -16,7 +16,7 @@ try {
     if(@(Get-ChildItem -LiteralPath $output -File).Count -ne 2){throw 'Unexpected output files'}
     foreach($id in $ids){
         $short=$id.Split('.')[-1]
-        $path=Join-Path $output "$id.1.2.20.nupkg"
+        $path=Join-Path $output "$id.1.2.21.nupkg"
         $archive=[IO.Compression.ZipFile]::OpenRead($path)
         try{
             $allowed=@('_rels/.rels',"$id.nuspec",'PACKAGE.md',"lib/net10.0-windows7.0/H.$short.dll",'[Content_Types].xml','package/services/metadata/core-properties/nuget.psmdcp')
@@ -32,10 +32,10 @@ try {
             $reader=[IO.StreamReader]::new($archive.GetEntry("$id.nuspec").Open())
             try{[xml]$spec=$reader.ReadToEnd()}finally{$reader.Dispose()}
             $m=$spec.package.metadata
-            if($m.id -cne $id -or $m.version -ne '1.2.20' -or $m.repository.url -ne 'https://github.com/hamerstandr/H-Suite'){throw 'Unexpected package identity'}
+            if($m.id -cne $id -or $m.version -ne '1.2.21' -or $m.repository.url -ne 'https://github.com/hamerstandr/H-Suite'){throw 'Unexpected package identity'}
             $deps=@($m.dependencies.group.dependency | Where-Object { $_ })
             if($short -eq 'UI'){
-                if($deps.Count -ne 1 -or $deps[0].id -ne $ids[0] -or $deps[0].version -ne '1.2.20'){throw 'Unexpected UI dependency'}
+                if($deps.Count -ne 1 -or $deps[0].id -ne $ids[0] -or $deps[0].version -ne '1.2.21'){throw 'Unexpected UI dependency'}
             }elseif($deps.Count -ne 0){throw 'Unexpected Core dependency'}
         }finally{$archive.Dispose()}
     }
@@ -47,7 +47,7 @@ try {
     @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType><UseWPF>true</UseWPF></PropertyGroup>
-  <ItemGroup><PackageReference Include="hamerstandr.HSuite.UI" Version="[1.2.20]"/></ItemGroup>
+  <ItemGroup><PackageReference Include="hamerstandr.HSuite.UI" Version="[1.2.21]"/></ItemGroup>
 </Project>
 "@ | Set-Content -LiteralPath $project -Encoding utf8
     @"
@@ -100,7 +100,7 @@ internal static class Program
     if($LASTEXITCODE){throw 'Package-only restore failed'}
     $assets=Get-Content -LiteralPath (Join-Path $consumer 'obj/project.assets.json') -Raw | ConvertFrom-Json
     $resolved=@($assets.libraries.PSObject.Properties.Name)
-    if(Compare-Object $resolved @('hamerstandr.HSuite.Core/1.2.20','hamerstandr.HSuite.UI/1.2.20')){throw 'Wrong dependency resolution'}
+    if(Compare-Object $resolved @('hamerstandr.HSuite.Core/1.2.21','hamerstandr.HSuite.UI/1.2.21')){throw 'Wrong dependency resolution'}
     dotnet run --project $project -c Release --no-restore
     if($LASTEXITCODE){throw 'Consumer build/run failed'}
     Write-Output 'Both exact archive allowlists, metadata checks, and package-only consumer passed.'

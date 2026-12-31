@@ -5,7 +5,7 @@ These are Windows-only .NET 10 developer libraries, not installers or standalone
 - `hamerstandr.HSuite.Core`: local current-user command bus and completed-download manifest contracts.
 - `hamerstandr.HSuite.UI`: WPF appearance and companion status publishing; depends on Core.
 
-Use the matching 1.2.20 package versions for the suite components. For a WPF project targeting net10.0-windows, add `dotnet add package hamerstandr.HSuite.UI --version 1.2.20` after the tagged packages are published to the authorized GitHub registry. H.Core is a transitive dependency in the same version. H.UI consumers must enable WPF. Integration with an installed H Suite remains subject to its same-account connection opt-in; importing the package does not start a service, install an application or change settings.
+Use the matching 1.2.21 package versions for the suite components. For a WPF project targeting net10.0-windows, add `dotnet add package hamerstandr.HSuite.UI --version 1.2.21` after the tagged packages are published to the authorized GitHub registry. H.Core is a transitive dependency in the same version. H.UI consumers must enable WPF. Integration with an installed H Suite remains subject to its same-account connection opt-in; importing the package does not start a service, install an application or change settings.
 
 Source: https://github.com/hamerstandr/H-Suite
 

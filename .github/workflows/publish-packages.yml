@@ -1,7 +1,7 @@
 name: H Suite developer packages and source prerelease
 on:
   push:
-    tags: ['v1.2.20']
+    tags: ['v1.2.21']
 permissions: {}
 concurrency:
   group: hsuite-publication-${{ github.ref_name }}
@@ -32,7 +32,7 @@ jobs:
           if-no-files-found: error
 
   packages:
-    if: github.repository == 'hamerstandr/H-Suite' && github.ref == 'refs/tags/v1.2.20'
+    if: github.repository == 'hamerstandr/H-Suite' && github.ref == 'refs/tags/v1.2.21'
     needs: verify
     runs-on: windows-latest
     permissions:
@@ -54,12 +54,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $source = 'https://nuget.pkg.github.com/hamerstandr/index.json'
           foreach($package in @('hamerstandr.HSuite.Core','hamerstandr.HSuite.UI')){
-            dotnet nuget push "packages/$package.1.2.20.nupkg" --source $source --api-key $env:NUGET_AUTH_TOKEN
+            dotnet nuget push "packages/$package.1.2.21.nupkg" --source $source --api-key $env:NUGET_AUTH_TOKEN
             if($LASTEXITCODE){throw "Package publication failed: $package"}
           }
 
   source-prerelease:
-    if: github.repository == 'hamerstandr/H-Suite' && github.ref == 'refs/tags/v1.2.20'
+    if: github.repository == 'hamerstandr/H-Suite' && github.ref == 'refs/tags/v1.2.21'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          case "$GITHUB_REF_NAME" in v1.2.20) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF_NAME" in v1.2.21) ;; *) exit 1 ;; esac
           test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
           test -s "docs/releases/$GITHUB_REF_NAME.md"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
