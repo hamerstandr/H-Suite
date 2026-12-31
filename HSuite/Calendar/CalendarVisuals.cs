@@ -31,6 +31,7 @@ public static class CalendarVisuals
     public static void Apply(Window window)
     {
         var resources=window.Resources;
+        resources["CalendarEventDot"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?"#82F0DC":"#00695F");
         resources["CalendarInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Ink:"#142F45");
         resources["CalendarMuted"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Muted:"#36546A");
         resources["CalendarDeepInk"]=SystemParameters.HighContrast?SystemColors.HighlightTextBrush:ColorBrush(DeepInk);
@@ -67,6 +68,23 @@ public static class CalendarVisuals
             <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Background" Value="{DynamicResource CalendarPressed}"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/><Setter TargetName="frame" Property="BorderThickness" Value="2"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="frame" Property="Opacity" Value=".62"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="CalendarDay" TargetType="Button" BasedOn="{StaticResource CalendarButton}">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="dayFrame" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="12">
+            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="dayFrame" Property="Background" Value="{DynamicResource CalendarHover}"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="dayFrame" Property="Background" Value="{DynamicResource CalendarPressed}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="dayFrame" Property="BorderBrush" Value="{DynamicResource CalendarInk}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="dayFrame" Property="Opacity" Value=".62"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>

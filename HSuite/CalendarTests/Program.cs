@@ -10,6 +10,15 @@ Check(true,"five years all solar days round trip");
 Check(CalendarData.Occasions(1405,4,4).Any(x=>x.Holiday&&x.Religious)&&CalendarData.Occasions(1406,3,25).Any(x=>x.Holiday&&x.Religious),"Ashura mapping");
 Check(CalendarData.Occasions(1405,3,14).Count()==2,"concurrent national/religious");
 Check(!CalendarData.HasOfficialYear(1407)&&!CalendarData.Occasions(1407,5,1).Any(x=>x.Religious),"unknown year no invented lunar dates");
+var qom=CalendarPrayerTimes.Calculate(new DateTime(2026,12,31),CalendarPrayerTimes.Cities[0]);
+Check(qom.Select(CalendarPrayerTimes.Display).SequenceEqual(new[]{"۰۵:۴۴","۰۷:۱۳","۱۲:۰۹","۱۷:۰۵","۱۷:۲۵","۲۳:۲۵"}),"Qom offline Tehran method fixed-day fixture (Android reference)");
+foreach(var city in CalendarPrayerTimes.Cities)foreach(var date in new[]{new DateTime(2026,1,1),new DateTime(2026,6,21),new DateTime(2026,12,31)})
+{
+    var times=CalendarPrayerTimes.Calculate(date,city);
+    if(times.Any(x=>!x.HasValue)||times.Zip(times.Skip(1)).Any(pair=>pair.First>=pair.Second))throw new Exception("Invalid prayer times "+city.Name);
+}
+Check(true,"18 cities and seasonal ordering, no invalid or missing solar times");
+Check(CalendarPrayerTimes.Display(null)=="—","missing prayer time never invented");
 var root=Path.Combine(Path.GetTempPath(),"HCalendar-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 try{
 var path=Path.Combine(root,"events.json");var store=new CalendarStore(path);var e=new CalendarEntry(Guid.NewGuid(),CalendarData.Date(1405,10,1),"جلسه","خصوصی",false);
