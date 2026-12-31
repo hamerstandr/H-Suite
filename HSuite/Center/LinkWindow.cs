@@ -25,6 +25,8 @@ public sealed class LinkWindow:Window
     readonly Image qr=new(){Height=240,Width=240,Stretch=System.Windows.Media.Stretch.Uniform};
     readonly Button start=new(){Content="شروع نشست خصوصی",Padding=new Thickness(12)};
     readonly CancellationTokenSource life=new();
+    static readonly AsyncLocal<CancellationToken> requestCancellation=new();
+    internal static CancellationToken CurrentRequestCancellation=>requestCancellation.Value;
     X509Certificate2? nativeCertificate;
     SharedAudio[] sharedPlaylist=Array.Empty<SharedAudio>();
     ReconnectGrant? reconnectGrant;
@@ -468,11 +470,11 @@ public sealed class LinkWindow:Window
         }).Task.Unwrap();
     }
     async Task<bool> ConfirmNativePair(){
+        CancellationToken caller=requestCancellation.Value;
         await StopDiscovery();
         return await Dispatcher.InvokeAsync(async ()=>{
-            var current=server;if(current==null||life.IsCancellationRequested)return false;
-            var answer=await AskInline("درخواست اتصال","به گوشی دارای این کد اجازهٔ اتصال به همین نشست را می‌دهید؟",acceptText:"تأیید اتصال");
-            return answer.Approved&&!life.IsCancellationRequested&&ReferenceEquals(current,server);
+            var current=server;if(current==null||life.IsCancellationRequested||caller.IsCancellationRequested)return false; var answer=await AskInline("درخواست اتصال","به گوشی دارای این کد اجازهٔ اتصال به همین نشست را می‌دهید؟",caller,acceptText:"تأیید اتصال");
+            return answer.Approved&&!caller.IsCancellationRequested&&!life.IsCancellationRequested&&ReferenceEquals(current,server);
         }).Task.Unwrap();
     }
     async Task StopDiscovery(){
@@ -519,34 +521,38 @@ public sealed class LinkWindow:Window
             transferLabel.Text=(update.Direction=="send"?"ارسال":"دریافت")+" • "+update.Name+"\n"+phase+" • "+update.Bytes.ToString("N0")+" / "+update.Total.ToString("N0")+" بایت";
         });
     }
-    Task<string?> ApproveUpload(IncomingFile file)=>Dispatcher.InvokeAsync(async ()=>{
-        var current=server;if(current==null||life.IsCancellationRequested)return null;
+    Task<string?> ApproveUpload(IncomingFile file){
+        CancellationToken caller=requestCancellation.Value;
+        return Dispatcher.InvokeAsync(async ()=>{
+        var current=server;if(current==null||life.IsCancellationRequested||caller.IsCancellationRequested)return null;
         var prefs=receivePreferences;
         if(!ReceiveFiles.SafeDirectory(prefs.Folder,false)){status.Text="پوشهٔ پیش‌فرض دریافت معتبر نیست؛ تنظیمات را بررسی کنید.";return null;}
         string name=ReceiveFiles.SafeName(file.Name);
         if(prefs.AskName){
-            if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) دریافت شود؟ پس از تأیید، محل ذخیره را انتخاب کنید.",acceptText:"انتخاب محل ذخیره")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
+            if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) دریافت شود؟ پس از تأیید، محل ذخیره را انتخاب کنید.",caller,acceptText:"انتخاب محل ذخیره")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested||caller.IsCancellationRequested)return null;
             try{Directory.CreateDirectory(prefs.Folder);}catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text="پوشهٔ دریافت در دسترس نیست.";return null;}
             if(!ReceiveFiles.SafeDirectory(prefs.Folder,true))return null;
             var dlg=new Microsoft.Win32.SaveFileDialog{FileName=name,Title="ذخیرهٔ فایل دریافتی • "+file.Size.ToString("N0")+" بایت",OverwritePrompt=false,AddExtension=false};
             if(Directory.Exists(prefs.Folder))dlg.InitialDirectory=prefs.Folder;
             else {var parent=Path.GetDirectoryName(prefs.Folder);if(parent!=null&&Directory.Exists(parent))dlg.InitialDirectory=parent;}
-            if(dlg.ShowDialog(this)!=true||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
+            if(dlg.ShowDialog(this)!=true||!ReferenceEquals(current,server)||life.IsCancellationRequested||caller.IsCancellationRequested)return null;
             return ReceiveFiles.SafeTarget(dlg.FileName)?dlg.FileName:null;
         }
-        if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) در پوشهٔ پیش‌فرض ذخیره شود؟",acceptText:"دریافت فایل")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
+        if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) در پوشهٔ پیش‌فرض ذخیره شود؟",caller,acceptText:"دریافت فایل")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested||caller.IsCancellationRequested)return null;
         try{return ReceiveFiles.NextPath(prefs.Folder,name);}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){status.Text="محل ذخیرهٔ فایل معتبر نیست.";return null;}
-    }).Task.Unwrap();
-    Task<string?> Approve(string action,string value)=>Dispatcher.InvokeAsync(async ()=>{
-        var current=server;if(current==null||life.IsCancellationRequested)return null;
-        bool Valid()=>ReferenceEquals(current,server)&&!life.IsCancellationRequested;
+    }).Task.Unwrap();}
+    Task<string?> Approve(string action,string value){
+        CancellationToken caller=requestCancellation.Value;
+        return Dispatcher.InvokeAsync(async ()=>{
+        var current=server;if(current==null||life.IsCancellationRequested||caller.IsCancellationRequested)return null;
+        bool Valid()=>ReferenceEquals(current,server)&&!life.IsCancellationRequested&&!caller.IsCancellationRequested;
         if(action=="file"){
-            if(!(await AskInline("دریافت فایل","درخواست دریافت فایل "+value+" بایت؛ محل ذخیره را انتخاب کنید.",acceptText:"انتخاب محل ذخیره")).Approved||!Valid())return null;
+            if(!(await AskInline("دریافت فایل","درخواست دریافت فایل "+value+" بایت؛ محل ذخیره را انتخاب کنید.",caller,acceptText:"انتخاب محل ذخیره")).Approved||!Valid())return null;
             var save=new Microsoft.Win32.SaveFileDialog{FileName="received.bin",Title="ذخیرهٔ فایل دریافتی • "+value+" بایت",OverwritePrompt=true};
             return save.ShowDialog(this)==true&&Valid()&&!File.Exists(save.FileName)?save.FileName:null;
         }
         if(action=="download")
-            return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:\n"+value,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
+            return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:\n"+value,caller,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
         if(action.StartsWith("dc_",StringComparison.Ordinal)){
             if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g&&g.Active()&&action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
             string? message=action switch{
@@ -557,7 +563,7 @@ public sealed class LinkWindow:Window
                 "dc_stream"=>"پخش ویدیو/صوت این فایل در همین نشست گوشی مجاز شود؟",
                 _=>null};
             if(message==null)return null;
-            return (await AskInline("درخواست مرکز دانلود",message+"\n\n"+value,acceptText:action=="dc_delete"?"انتقال به سطل بازیافت":"تأیید عملیات")).Approved&&Valid()?"OK":null;
+            return (await AskInline("درخواست مرکز دانلود",message+"\n\n"+value,caller,acceptText:action=="dc_delete"?"انتقال به سطل بازیافت":"تأیید عملیات")).Approved&&Valid()?"OK":null;
         }
         if(action is not ("read" or "write")||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         bool read=action=="read";
@@ -565,11 +571,11 @@ public sealed class LinkWindow:Window
         try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){status.Text="کلیپ‌بورد در دسترس نیست؛ دوباره تلاش کنید.";return null;}
         if(text.Length>8192)return null;
         string prompt=read?"این متن را به گوشی جفت‌شده ارسال می‌کنید؟":"متن کلیپ‌بورد رایانه جایگزین شود؟";
-        var answer=await AskInline("تأیید اشتراک متن",prompt+" ("+text.Length.ToString("N0")+" نویسه)",fullText:text,acceptText:read?"ارسال همین متن":"جایگزینی متن");
+        var answer=await AskInline("تأیید اشتراک متن",prompt+" ("+text.Length.ToString("N0")+" نویسه)",caller,fullText:text,caller,acceptText:read?"ارسال همین متن":"جایگزینی متن");
         if(!answer.Approved||!Valid()||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){status.Text="عملیات کلیپ‌بورد انجام نشد.";return null;}
         return read?text:"OK";
-    }).Task.Unwrap();
+    }).Task.Unwrap();}
     internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteDownloadCenterEnabled=false,Func<DownloadCenterRequest,CancellationToken,Task<DownloadCenterReply?>>? downloadCenterExchange=null,bool remoteClipboardEnabled=false,
         Func<ReconnectGrant?>? reconnect=null,Func<string,Task<bool>>? trustedNotice=null,
         Func<string,string?,CancellationToken,Task<bool>>? enroll=null)
@@ -599,7 +605,7 @@ public sealed class LinkWindow:Window
               (req.Path!="/pair" && req.Path!="/trusted-challenge" && (paired!=1 || req.Cookies["h_"+mode]!=session || (reconnect!=null&&!TrustedValid()))))){
                 ctx.Response.StatusCode=403;return;
             }
-            await next();
+            var previousCancellation=requestCancellation.Value;requestCancellation.Value=ctx.RequestAborted;try{await next();}finally{requestCancellation.Value=previousCancellation;}
         });
         app.MapGet("/",()=>Results.Content(page,"text/html; charset=utf-8"));
         var tracks=playlist ?? (audio==null ? Array.Empty<SharedAudio>() : new[]{audio});

@@ -21,6 +21,7 @@ internal static class RemoteClipboardSmoke
             int calls=0;
             Task<string?> Approve(string action,string value)
             {
+                if(!LinkWindow.CurrentRequestCancellation.CanBeCanceled||LinkWindow.CurrentRequestCancellation.IsCancellationRequested)throw new InvalidOperationException("Missing request-scoped cancellation in clipboard callback");
                 calls++;
                 return Task.FromResult<string?>(action=="read"?"نمونهٔ آزمون":value=="نمونهٔ دوم"?"OK":null);
             }
