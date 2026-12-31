@@ -11,20 +11,37 @@ public static class CalendarVisuals
 {
     public const string Ink = "#F5FCFF", Muted = "#D6E8F2", DeepInk = "#0B2535", HolidayInk = "#FFD6DD";
     static SolidColorBrush ColorBrush(string value) => new((Color)ColorConverter.ConvertFromString(value));
-    public static void Apply(Window window)
+'    public static bool Dark { get; } = UseDark();
+    static bool UseDark()
+    {
+        if(Environment.GetCommandLineArgs().Contains("--light"))return false;
+        if(Environment.GetCommandLineArgs().Contains("--dark"))return true;
+        try{return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",0) is not 1;}
+        catch(Exception ex) when(ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException){return true;}
+    }
+    // Resolution-independent calendar tile, rendered directly at monitor DPI.
+    public static FrameworkElement Brand()
+    {
+        var art=new Grid{Width=48,Height=48,Margin=new Thickness(0,0,10,0),FlowDirection=FlowDirection.LeftToRight};
+        var frame=new Border{CornerRadius=new CornerRadius(13),BorderThickness=new Thickness(1),Background=new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#247F89"),(Color)ColorConverter.ConvertFromString("#243E69"),45)};
+        frame.SetResourceReference(Border.BorderBrushProperty,"SuiteRim");art.Children.Add(frame);
+        var icon=new System.Windows.Shapes.Path{Width=30,Height=30,Stretch=Stretch.Uniform,Stroke=Brushes.White,StrokeThickness=1.8,StrokeLineJoin=PenLineJoin.Round,Data=Geometry.Parse("M3 5 H21 V22 H3 Z M3 10 H21 M7 2 V8 M17 2 V8 M7 14 H9 M12 14 H14 M17 14 H19 M7 18 H9 M12 18 H14 M17 18 H19")};
+        art.Children.Add(icon);return art;
+    }
+    public static void Apply(Window window)'
     {
         var resources=window.Resources;
-        resources["CalendarInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Ink);
-        resources["CalendarMuted"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Muted);
+        resources["CalendarInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Ink:"#142F45");
+        resources["CalendarMuted"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Muted:"#36546A");
         resources["CalendarDeepInk"]=SystemParameters.HighContrast?SystemColors.HighlightTextBrush:ColorBrush(DeepInk);
-        resources["CalendarHolidayInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(HolidayInk);
-        resources["CalendarControl"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush("#A3132637");
-        resources["CalendarHover"]=SystemParameters.HighContrast?SystemColors.HighlightBrush:ColorBrush("#25FFFFFF");
+        resources["CalendarHolidayInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?HolidayInk:"#922447");
+        resources["CalendarControl"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush(Dark?"#A3132637":"#E5F6FDFF");
+        resources["CalendarHover"]=SystemParameters.HighContrast?SystemColors.HighlightBrush:ColorBrush(Dark?"#25FFFFFF":"#2500695F");
         resources["CalendarPressed"]=SystemParameters.HighContrast?SystemColors.HighlightBrush:ColorBrush("#25000000");
-        resources["CalendarHoliday"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush("#663F1424");
-        resources["CalendarToday"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush("#6D103C48");
+        resources["CalendarHoliday"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush(Dark?"#663F1424":"#FCE7EC");
+        resources["CalendarToday"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush(Dark?"#6D103C48":"#CBEDEA");
         resources["CalendarSurface"]=SystemParameters.HighContrast?SystemColors.WindowBrush:new LinearGradientBrush(
-            new GradientStopCollection{new((Color)ColorConverter.ConvertFromString("#8217293D"),0),new((Color)ColorConverter.ConvertFromString("#6A15233A"),.72),new((Color)ColorConverter.ConvertFromString("#501C3147"),1)},90);
+            new GradientStopCollection{new((Color)ColorConverter.ConvertFromString(Dark?"#8217293D":"#F7FAFDFF"),0),new((Color)ColorConverter.ConvertFromString(Dark?"#6A15233A":"#ECF4FB"),.72),new((Color)ColorConverter.ConvertFromString(Dark?"#501C3147":"#DDE8F3"),1)},90);
         var dict=(ResourceDictionary)XamlReader.Parse("""
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Style x:Key="CalendarText" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource CalendarInk}"/></Style>

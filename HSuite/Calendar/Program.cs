@@ -12,10 +12,11 @@ public static class Program
 {
     [STAThread] public static void Main(string[] args)
     {
+        if(args.Length>=2&&args[0]=="--test-layout"){CalendarLayoutFixture.Run(args[1],args.Contains("--ltr"));return;}
         using var mutex=new System.Threading.Mutex(true, "Local\\HSuite.Calendar."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value,out var first);
         if(!first)return;
         var app=new Application();
-        H.UI.Glass.Install(true);
+        H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","Calendar","events.json"));
         app.Run(new CalendarWindow(store));
     }
@@ -83,10 +84,11 @@ public sealed class CalendarWindow : Window
     public CalendarWindow(CalendarStore store,bool reportStatus=true)
     {
         this.store=store;remoteCache=new OccasionCache(store.OccasionsFolder);Title="H.Calendar • تقویم و برنامه‌ریزی";
-        Width=940;Height=760;MinWidth=440;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        FlowDirection=FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=new FontFamily("Segoe UI, Tahoma");
-        Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;
-        H.UI.Glass.Attach(this,true);CalendarVisuals.Apply(this);
+        Width=940;Height=760;MinWidth=420;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        FlowDirection=reportStatus&&!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","studio-rtl.optin"))?FlowDirection.LeftToRight:FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=new FontFamily("Segoe UI, Tahoma");
+        Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;SnapsToDevicePixels=true;
+        H.UI.Glass.Attach(this,CalendarVisuals.Dark);CalendarVisuals.Apply(this);
+        TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};
         StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);
         title.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");note.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");
         list.SetResourceReference(FrameworkElement.StyleProperty,"CalendarList");StyleCheck(isNote);StyleCheck(national);StyleCheck(religious);StyleCheck(autoRefresh);
@@ -94,25 +96,25 @@ public sealed class CalendarWindow : Window
         (year,month,_)=CalendarData.Parts(now);
         try{entries=store.Load();}catch(Exception){writable=false;status.Text="فایل تقویم قابل خواندن نیست؛ برای حفظ داده‌ها امکان تغییر موقتاً غیرفعال شد.";}
         var panel=new StackPanel{Margin=new Thickness(10)};
-        var banner=new DockPanel{LastChildFill=true};
-        var logo=new Image{Source=Icon,Width=52,Height=52,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
-        DockPanel.SetDock(logo,Dock.Right);banner.Children.Add(logo);
+        var banner=new DockPanel{LastChildFill=true,FlowDirection=FlowDirection.RightToLeft};
+        var logo=CalendarVisuals.Brand();
+        DockPanel.SetDock(logo,Dock.Left);banner.Children.Add(logo);
         var headline=new StackPanel();var brand=Label("تقویم شمسی",24);brand.FontWeight=FontWeights.Bold;headline.Children.Add(brand);
         headline.Children.Add(Label("H.Calendar  •  برنامه‌ریزی، مناسبت‌ها و یادداشت‌ها",13,true));
         banner.Children.Add(headline);panel.Children.Add(Card(banner));panel.Children.Add(workspace);
-        var nav=new DockPanel{Margin=new Thickness(0,0,0,5)};header.FontSize=21;header.VerticalAlignment=VerticalAlignment.Center;
+        var nav=new DockPanel{FlowDirection=FlowDirection.RightToLeft,Margin=new Thickness(0,0,0,5)};header.FontSize=21;header.VerticalAlignment=VerticalAlignment.Center;
         var prev=Btn("ماه قبل",()=>Move(-1));var next=Btn("ماه بعد",()=>Move(1));
         DockPanel.SetDock(prev,Dock.Right);DockPanel.SetDock(next,Dock.Left);nav.Children.Add(prev);nav.Children.Add(next);nav.Children.Add(header);
         var filters=new WrapPanel();filters.Children.Add(Btn("امروز",()=>{if(selected!=DateTime.Today&&!CanLeaveDraft())return;bool same=selected==DateTime.Today;selected=now=DateTime.Today;(year,month,_)=CalendarData.Parts(now);Render(same);}));
         filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render(true);religious.Click+=(_,_)=>Render(true);
-        var calendar=new StackPanel();calendar.Children.Add(nav);calendar.Children.Add(filters);
+        var calendar=new StackPanel{FlowDirection=FlowDirection.RightToLeft};calendar.Children.Add(nav);calendar.Children.Add(filters);
         var weekdays=new UniformGrid{Columns=7};
         foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"}){var weekday=Label(day,13,true);weekday.FontWeight=FontWeights.SemiBold;weekday.TextAlignment=TextAlignment.Center;weekdays.Children.Add(weekday);}
         calendar.Children.Add(weekdays);calendar.Children.Add(cards);
         calendar.Children.Add(Label("● رویداد شخصی     ◆ مناسبت     کادر روشن: امروز",11,true));calendar.Children.Add(provenance);
         var syncRow=new WrapPanel();refreshButton=Btn("به‌روزرسانی مناسبت‌ها",()=>_ = RefreshOccasions(true));syncRow.Children.Add(refreshButton);autoRefresh.IsChecked=remoteCache.AutoEnabled;syncRow.Children.Add(autoRefresh);calendar.Children.Add(syncRow);calendar.Children.Add(syncStatus);calendarCard=Card(calendar);workspace.Children.Add(calendarCard);
         autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
-        var editor=new StackPanel();var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
+        var editor=new StackPanel{FlowDirection=FlowDirection.RightToLeft};var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);list.SelectionChanged+=(_,_)=>{if(list.SelectedItem is CalendarEntry item){editing=item.Id;title.Text=item.Title;note.Text=item.Note;isNote.IsChecked=item.IsNote;}};
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
         var actions=new WrapPanel();actions.Children.Add(Btn("جدید",Clear));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));

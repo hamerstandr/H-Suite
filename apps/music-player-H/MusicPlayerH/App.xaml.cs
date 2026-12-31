@@ -219,7 +219,7 @@ namespace MusicPlayerH
                     var window = new MainWindow(true);
                     window.DataContext = new
                     {
-                        UiFlowDirection = FlowDirection.RightToLeft, NowPlayingText = "آهنگ نمونه برای بررسی چیدمان",
+                        UiFlowDirection = e.Args.Contains("--ltr") ? FlowDirection.LeftToRight : FlowDirection.RightToLeft, NowPlayingText = "آهنگ نمونه برای بررسی چیدمان",
                         ConnectionStatus = "مرکز متصل", CurrentLanguageDisplay = "فارسی", IsTrafficWatchConnected = true,
                         RepeatModeText = "تکرار خاموش", IsVideoTrack = false, CurrentTrack = new { Album = "آلبوم آزمایشی" }, Playlist = new [] { new { Title = "نمونه اول", Artist="هنرمند", Duration="03:10" }, new { Title = "نمونه دوم", Artist="هنرمند", Duration="02:17" } }
                     };
@@ -241,7 +241,7 @@ namespace MusicPlayerH
                     window.Left = -10000;
                     window.Top = -10000;
                     window.Show();
-                    foreach (var size in new[] { new Size(480,480), new Size(520,480), new Size(640,500), new Size(780,540), new Size(1200,720) })
+                    foreach (var size in new[] { new Size(420,480), new Size(480,480), new Size(520,480), new Size(640,500), new Size(760,540), new Size(780,540), new Size(1200,720) })
                     {
                         window.Width = size.Width;
                         window.Height = size.Height;

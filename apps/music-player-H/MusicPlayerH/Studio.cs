@@ -21,13 +21,15 @@ public sealed class Studio : Window
         model=vm;
         Title="استودیوی صدا";
         Width=520; Height=420; MinWidth=390; MinHeight=330; ResizeMode=ResizeMode.CanResizeWithGrip; FlowDirection=model.UiFlowDirection; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        FontFamily=new FontFamily("Segoe UI, Tahoma");
+        FontFamily=new FontFamily("Segoe UI, Tahoma"); UseLayoutRounding=true; SnapsToDevicePixels=true;
+        TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};
         H.UI.Glass.Attach(this,PlayerPalette.Dark);
         var panel=new StackPanel{Margin=new Thickness(16)};
         panel.SetResourceReference(TextBlock.ForegroundProperty, "UiText");
         Content=new ScrollViewer{Content=new Border{Child=panel,Background=(Brush)FindResource("UiPanel"),CornerRadius=new CornerRadius(14),Margin=new Thickness(8)}, VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var heading = new DockPanel { LastChildFill=true, Margin=new Thickness(0,0,0,8) };
-        var icon = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/player.png")), Width=38, Height=38, Margin=new Thickness(0,0,10,0) };
+        var icon = new System.Windows.Shapes.Path { Data=Geometry.Parse("M4 2 H7 V22 H4 Z M10 2 H13 V22 H10 Z M16 2 H19 V22 H16 Z M2 7 H9 V11 H2 Z M8 14 H15 V18 H8 Z M14 4 H21 V8 H14 Z"), Stretch=Stretch.Uniform, Width=30, Height=30, Margin=new Thickness(0,0,10,0), FlowDirection=FlowDirection.LeftToRight };
+        icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"UiAccent");
         DockPanel.SetDock(icon,Dock.Left); heading.Children.Add(icon);
         heading.Children.Add(new TextBlock{Text=Title,FontSize=21,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
         panel.Children.Add(heading);

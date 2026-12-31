@@ -141,6 +141,8 @@ namespace MusicPlayerH
         {
             var narrow = fullSize.HasValue || width < 690;
             var compact = width < 560;
+            // Preserve the connection indicator and tooltip without displacing the title or action buttons.
+            ConnectionCaption.MaxWidth = width < 470 ? 64 : 110;
             // Keep action labels readable at minimum width; WrapPanel handles wrapping.
             StudioCaption.Visibility = AddFilesCaption.Visibility = AddFolderCaption.Visibility = ClearCaption.Visibility = Visibility.Visible;
             NowPlayingCard.Padding = compact ? new Thickness(7) : new Thickness(12);

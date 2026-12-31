@@ -1,0 +1,44 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+namespace H.Calendar;
+
+// A layout-only fixture; never loads real events or refreshes remote sources.
+internal static class CalendarLayoutFixture
+{
+    public static void Run(string output,bool ltr)
+    {
+        Directory.CreateDirectory(output);
+        var app=new Application();
+        H.UI.Glass.Install(CalendarVisuals.Dark);
+        var store=new CalendarStore(Path.Combine(output,"fixture-events.json"));
+        var window=new CalendarWindow(store,false){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
+            WindowStartupLocation=WindowStartupLocation.Manual,Left=-10000,Top=-10000,Opacity=0,ShowInTaskbar=false};
+        window.Show();
+        foreach(var width in new[]{420,760,940})
+        {
+            window.Width=width;window.Height=650;window.SetResponsiveLayout(width);window.UpdateLayout();
+            window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));window.UpdateLayout();
+            var content=(FrameworkElement)window.Content;
+            var size=content.RenderSize;
+            if(size.Width<=0||size.Height<=0||size.Width>width)throw new InvalidOperationException("Calendar render overflow.");
+            var drawing=new DrawingVisual();
+            using(var dc=drawing.RenderOpen()){
+                var bounds=new Rect(0,0,size.Width,size.Height);
+                if(!ltr)dc.PushTransform(new ScaleTransform(-1,1,size.Width/2,0));
+                dc.DrawRectangle(window.Background,null,bounds);
+                dc.DrawRectangle(new VisualBrush(content){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);
+                if(!ltr)dc.Pop();
+            }
+            foreach(var dpi in new[]{96,144,192})
+            {
+                var bmp=new RenderTargetBitmap((int)Math.Ceiling(size.Width*dpi/96),(int)Math.Ceiling(size.Height*dpi/96),dpi,dpi,PixelFormats.Pbgra32);
+                bmp.Render(drawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+                using var file=File.Create(Path.Combine(output,$"calendar-{width}-{dpi}.png"));png.Save(file);
+            }
+        }
+        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
+        window.Close();app.Shutdown();
+    }
+}
