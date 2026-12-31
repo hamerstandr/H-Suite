@@ -37,13 +37,14 @@ public final class PrayerAlarm extends BroadcastReceiver {
  }
  static boolean timely(long scheduled,long now){return scheduled>0&&now>=scheduled-30000&&now<=scheduled+15*60*1000L;}
  @Override public void onReceive(Context c,Intent intent){
+   if(CalendarWidget.REFRESH.equals(intent.getAction())){CalendarWidget.updateAll(c);return;}
    if(ACTION.equals(intent.getAction())){
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
      if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())){
        NotificationManager manager=c.getSystemService(NotificationManager.class);
        boolean customStarted=false;
-       if(p.audioEnabled()&&PrayerAudioService.allowed(c)){
+       if(prayer.audioPrayer()&&p.audioEnabled()&&PrayerAudioService.allowed(c)){
          try{c.startForegroundService(new Intent(c,PrayerAudioService.class).setAction("play"));customStarted=true;}catch(RuntimeException ignored){}
        }
        String channelId=customStarted?CHANNEL+"_local":CHANNEL;
@@ -56,6 +57,6 @@ public final class PrayerAlarm extends BroadcastReceiver {
        try{manager.notify(615+prayer.ordinal(),n);}catch(SecurityException ignored){}
      }
    }
-   schedule(c);CalendarWidget.updateAll(c);
+   if(!Intent.ACTION_DATE_CHANGED.equals(intent.getAction()))schedule(c);CalendarWidget.updateAll(c);
  }
 }

@@ -24,14 +24,14 @@ public final class PrayerAudioService extends Service {
    Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.hsuite_icon).setContentTitle("پخش فایل انتخابی اذان")
       .setContentText("فایل محلی • توقف در هر لحظه").addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"توقف",stop).build()).setOngoing(true).build();
    startForeground(ID,n);
-   CalendarPrefs p=new CalendarPrefs(this);String uri=p.audioUri();
-   if(!p.audioEnabled()||uri.isEmpty()||!allowed(this)||!PrayerAlarm.notificationAllowed(this)){stopSelf();return START_NOT_STICKY;}
+   CalendarPrefs p=new CalendarPrefs(this);String uri=p.audioUri();boolean preview="preview".equals(intent.getAction());
+   if((!preview&&!p.audioEnabled())||uri.isEmpty()||!allowed(this)||!PrayerAlarm.notificationAllowed(this)){stopSelf();return START_NOT_STICKY;}
    release();
    try{
      player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
      player.setDataSource(this,Uri.parse(uri));player.setOnCompletionListener(x->stopSelf());player.setOnErrorListener((x,w,e)->{stopSelf();return true;});
-     player.setOnPreparedListener(x->{if(allowed(this)&&new CalendarPrefs(this).audioEnabled()){x.start();handler.postDelayed(timeout,180000);}else stopSelf();});
-     player.prepareAsync();handler.postDelayed(timeout,185000);
+     player.setOnPreparedListener(x->{if(allowed(this)&&(preview||new CalendarPrefs(this).audioEnabled())){x.start();handler.postDelayed(timeout,preview?30000:180000);}else stopSelf();});
+     player.prepareAsync();handler.postDelayed(timeout,preview?35000:185000);
    }catch(Exception e){stopSelf();}
    return START_NOT_STICKY;
  }
