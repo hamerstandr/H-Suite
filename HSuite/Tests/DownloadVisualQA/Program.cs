@@ -129,8 +129,8 @@ internal static class Program
         var header=Descendants<System.Windows.Controls.Primitives.DataGridColumnHeader>(queue).Single(h=>ReferenceEquals(h.Column,column));
         for(int i=0;i<2;i++)
         {
-         var peer=new System.Windows.Automation.Peers.DataGridColumnHeaderAutomationPeer(header);
-         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+         // Invoke the WPF header click path (not just a synthetic collection sort).
+         typeof(System.Windows.Controls.Primitives.DataGridColumnHeader).GetMethod("OnClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(header,null);
          Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);Layout(root,width,height);
          var actual=queue.Items.Cast<DownloadItem>().ToArray();
          if(!actual.SequenceEqual((i==0?order:order.Reverse()).Select(j=>fixture[j])))throw new Exception("Wrong actual header sort "+key+" "+i);
