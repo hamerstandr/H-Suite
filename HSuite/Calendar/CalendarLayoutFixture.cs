@@ -76,7 +76,9 @@ internal static class CalendarLayoutFixture
         var widgetDrawing=new DrawingVisual();using(var dc=widgetDrawing.RenderOpen())
         {
             var bounds=new Rect(0,0,ws.Width,ws.Height);
+            if(widget.FlowDirection==FlowDirection.RightToLeft)dc.PushTransform(new MatrixTransform(-1,0,0,1,ws.Width,0));
             dc.DrawRectangle(new VisualBrush(wc){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);
+            if(widget.FlowDirection==FlowDirection.RightToLeft)dc.Pop();
         }
         foreach(var dpi in new[]{96,144,192}){
             var bmp=new RenderTargetBitmap((int)Math.Ceiling(ws.Width*dpi/96),(int)Math.Ceiling(ws.Height*dpi/96),dpi,dpi,PixelFormats.Pbgra32);
