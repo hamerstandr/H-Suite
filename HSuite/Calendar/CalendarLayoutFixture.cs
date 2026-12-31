@@ -72,11 +72,11 @@ internal static class CalendarLayoutFixture
         widget.Opacity=0;widget.Update(new DateTimeOffset(2026,12,31,9,0,0,TimeSpan.Zero),CalendarPrayerTimes.Cities[1]);widget.Show();widget.UpdateLayout();
         var wc=(FrameworkElement)widget.Content;var ws=wc.RenderSize;
         if(ws.Width<=0||ws.Width>324||ws.Height<=0||ws.Height>700||!widget.Topmost)throw new InvalidOperationException("Widget layout invalid.");
+        // Capture the actual WPF arranged visual; DPI here changes raster density, not monitor DPI.
         var widgetDrawing=new DrawingVisual();using(var dc=widgetDrawing.RenderOpen())
         {
             var bounds=new Rect(0,0,ws.Width,ws.Height);
-            dc.PushTransform(new ScaleTransform(-1,1,ws.Width/2,0));
-            dc.DrawRectangle(new VisualBrush(wc){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);dc.Pop();
+            dc.DrawRectangle(new VisualBrush(wc){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);
         }
         foreach(var dpi in new[]{96,144,192}){
             var bmp=new RenderTargetBitmap((int)Math.Ceiling(ws.Width*dpi/96),(int)Math.Ceiling(ws.Height*dpi/96),dpi,dpi,PixelFormats.Pbgra32);

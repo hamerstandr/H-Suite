@@ -23,6 +23,10 @@ public sealed record CalendarReminderSettings
             Volume=double.IsFinite(Volume)?Math.Clamp(Volume,0,1):.65,
             WidgetX=Coordinate(WidgetX),WidgetY=Coordinate(WidgetY)};
     }
+    public CalendarReminderSettings ApplyUnsavedOptOut(CalendarReminderSettings requested) => this with {
+        AlertsEnabled=AlertsEnabled&&requested.AlertsEnabled,AudioEnabled=AudioEnabled&&requested.AudioEnabled,
+        WidgetEnabled=WidgetEnabled&&requested.WidgetEnabled,PrayerMask=PrayerMask&requested.PrayerMask,
+        Volume=Math.Min(Volume,requested.Volume),AudioFile=requested.AudioFile.Length==0?"":AudioFile};
     static double? Coordinate(double? value)=>value is double v&&double.IsFinite(v)&&Math.Abs(v)<=50000?v:null;
 }
 public sealed class CalendarReminderStore(string path)
@@ -50,7 +54,7 @@ public static class PrayerAudioPath
     {
         if(string.IsNullOrWhiteSpace(path)||path.Length>4096||path.StartsWith(@"\\")||path.Contains('\0'))return false;
         try{
-            if(!Path.IsPathFullyQualified(path)||!Path.IsPathRooted(path)||path.Length<3||!char.IsAsciiLetter(path[0])||path[1]!=':')return false;
+            if(!Path.IsPathFullyQualified(path)||!Path.IsPathRooted(path)||path.Length<3||!char.IsAsciiLetter(path[0])||path[1]!=':'||path.IndexOf(':',2)>=0)return false;
             string ext=Path.GetExtension(path).ToLowerInvariant();
             return ext is ".wav" or ".mp3" or ".m4a" or ".wma" or ".aac";
         }catch(ArgumentException){return false;}
@@ -58,8 +62,17 @@ public static class PrayerAudioPath
     public static bool IsPlayable(string? path)
     {
         if(!IsLocal(path))return false;
-        try{var f=new FileInfo(path!);return f.Exists&&f.Length>0&&f.Length<=100L*1024*1024&&
-            (f.Attributes&FileAttributes.ReparsePoint)==0&&new DriveInfo(Path.GetPathRoot(f.FullName)!).DriveType is DriveType.Fixed or DriveType.Removable;}
+        try{
+            string full=Path.GetFullPath(path!);string root=Path.GetPathRoot(full)!;
+            // Check mapped-drive type before touching the selected path, then reject all
+            // junctions and links along the chain (including directory components).
+            if(new DriveInfo(root).DriveType is not (DriveType.Fixed or DriveType.Removable))return false;
+            string segment=root;
+            foreach(string part in full[root.Length..].Split(Path.DirectorySeparatorChar,StringSplitOptions.RemoveEmptyEntries)){
+                segment=Path.Combine(segment,part);if((File.GetAttributes(segment)&FileAttributes.ReparsePoint)!=0)return false;
+            }
+            var f=new FileInfo(full);return f.Exists&&f.Length>0&&f.Length<=100L*1024*1024;
+        }
         catch{ return false; }
     }
 }
@@ -78,6 +91,7 @@ public sealed class PrayerReminderEngine
     int previousMask;
     // On startup, changed setting, backwards clock or wake after a long gap, establish a new
     // baseline. Never play stale alarms repeatedly after sleep or clock corrections.
+    public void Reset(DateTimeOffset now,CalendarPrayerTimes.City selected,bool enabled,int mask){last=now;city=selected.Name;previousMask=enabled?mask&7:0;}
     public IReadOnlyList<PrayerOccurrence> Advance(DateTimeOffset now,CalendarPrayerTimes.City selected,bool enabled,int mask)
     {
         mask=enabled?mask&7:0;

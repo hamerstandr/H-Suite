@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -110,7 +111,7 @@ public sealed class CalendarWindow : Window
         Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;SnapsToDevicePixels=true;
         H.UI.Glass.Attach(this,CalendarVisuals.Dark);CalendarVisuals.Apply(this);
         TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};
-        StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);StyleText(reminderStatus,true);StyleText(audioLabel,true);StyleText(volumeLabel,true);
+        StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);StyleText(reminderStatus,true);StyleText(audioLabel,true);StyleText(volumeLabel,true);AutomationProperties.SetLiveSetting(reminderStatus,AutomationLiveSetting.Polite);
         title.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");note.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");
         list.SetResourceReference(FrameworkElement.StyleProperty,"CalendarList");StyleCheck(isNote);StyleCheck(national);StyleCheck(religious);StyleCheck(autoRefresh);
         AutomationProperties.SetName(title,"عنوان رویداد یا یادداشت");AutomationProperties.SetName(note,"توضیحات رویداد یا یادداشت");
@@ -145,7 +146,7 @@ public sealed class CalendarWindow : Window
         if(reportStatus){Loaded+=(_,_)=>{refreshTimer.Start();_=RefreshOccasions(false);};refreshTimer.Tick+=(_,_)=>_ = RefreshOccasions(false);}
         if(reportStatus)
         {
-            Loaded+=(_,_)=>{alerts=new CalendarPrayerAlerts(this,text=>reminderStatus.Text=text);ApplyReminderRuntime();prayerTimer.Start();};
+            Loaded+=(_,_)=>{alerts=new CalendarPrayerAlerts(this,SetReminderStatus);ApplyReminderRuntime();prayerTimer.Start();};
             prayerTimer.Tick+=(_,_)=>{
                 var current=DateTimeOffset.UtcNow;var city=ReminderCity();widget?.Update(current,city);alerts?.Tick(current,city,reminderSettings);
             };
@@ -301,16 +302,28 @@ public sealed class CalendarWindow : Window
         audioLabel.Text=reminderSettings.AudioFile.Length==0?"هنوز فایل صوتی انتخاب نشده است.":"فایل انتخابی: "+Path.GetFileName(reminderSettings.AudioFile);
         syncingReminderControls=false;
     }
-    void SaveReminder(CalendarReminderSettings updated)
+    void SetReminderStatus(string text)
+    {
+        if(reminderStatus.Text==text)return;
+        reminderStatus.Text=text;
+        (UIElementAutomationPeer.FromElement(reminderStatus)??UIElementAutomationPeer.CreatePeerForElement(reminderStatus))?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+    bool SaveReminder(CalendarReminderSettings updated)
     {
         var safe=updated.Validated();
-        try{if(live)reminderStore.Save(safe);reminderSettings=safe;RefreshReminderControls();ApplyReminderRuntime();}
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException){RefreshReminderControls();reminderStatus.Text="تنظیم اذان ذخیره نشد؛ تنظیم قبلی و رویدادها محفوظ‌اند.";}
+        try{if(live)reminderStore.Save(safe);reminderSettings=safe;RefreshReminderControls();ApplyReminderRuntime();return true;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+            // If persistence fails, immediately honour opt-out for this run. Never leave live
+            // playback/notifications enabled simply because the settings file isn't writable.
+            reminderSettings=reminderSettings.ApplyUnsavedOptOut(safe);
+            RefreshReminderControls();ApplyReminderRuntime();
+            SetReminderStatus("تنظیم روی دیسک ذخیره نشد؛ غیرفعال‌سازی برای این اجرا اعمال شد، بعد از بازگشایی تنظیم ذخیره‌شده را بررسی کنید.");return false;
+        }
     }
     void ApplyReminderRuntime()
     {
         if(!live||closed)return;
-        alerts?.Update(reminderSettings);
+        alerts?.Update(reminderSettings,ReminderCity());
         if(reminderSettings.WidgetEnabled&&IsLoaded)
         {
             if(widget==null){
@@ -321,9 +334,9 @@ public sealed class CalendarWindow : Window
                     (x,y)=>SaveReminder(reminderSettings with {WidgetX=x,WidgetY=y}));
                 widget=w;
                 w.Closed+=(_,_)=>{if(widget==w){widget=null;if(!closed&&reminderSettings.WidgetEnabled)SaveReminder(reminderSettings with {WidgetEnabled=false});}};
-                w.Show();
+                try{w.Show();}catch(InvalidOperationException){if(widget==w)widget=null;SetReminderStatus("نمایش ابزارک ممکن نیست؛ دوباره امتحان کنید.");}
             }
-            widget.Update(DateTimeOffset.UtcNow,ReminderCity());
+            widget?.Update(DateTimeOffset.UtcNow,ReminderCity());
         }
         else if(widget!=null){var old=widget;widget=null;old.Close();}
     }
@@ -331,8 +344,8 @@ public sealed class CalendarWindow : Window
     {
         var dialog=new OpenFileDialog{Title="انتخاب فایل مجاز اذان یا هشدار",Filter="فایل صوتی (*.wav;*.mp3;*.m4a;*.wma;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.aac",CheckFileExists=true,Multiselect=false};
         if(dialog.ShowDialog(this)!=true)return;
-        if(!PrayerAudioPath.IsPlayable(dialog.FileName)){reminderStatus.Text="فقط فایل محلی صوتیِ حداکثر ۱۰۰ مگابایت قابل انتخاب است.";return;}
-        alerts?.Stop();SaveReminder(reminderSettings with {AudioFile=dialog.FileName,AudioEnabled=false});reminderStatus.Text="فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.";
+        if(!PrayerAudioPath.IsPlayable(dialog.FileName)){SetReminderStatus("فقط فایل محلی صوتیِ حداکثر ۱۰۰ مگابایت قابل انتخاب است.");return;}
+        alerts?.Stop();if(SaveReminder(reminderSettings with {AudioFile=dialog.FileName,AudioEnabled=false}))SetReminderStatus("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
     void Write(List<CalendarEntry> updated){if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}try{store.Save(updated);entries=updated;status.Text="تغییر ذخیره شد.";Render();}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");}}
