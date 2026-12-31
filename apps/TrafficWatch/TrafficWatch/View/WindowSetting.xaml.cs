@@ -170,7 +170,7 @@ namespace TrafficWatch
         {
             if(CloseProcessButton==null||ForceProcessButton==null||UsageSelectionState==null)return;
             CloseProcessButton.IsEnabled=enabled;ForceProcessButton.IsEnabled=enabled;
-            if(contextNormal!=null)contextNormal.IsEnabled=enabled;if(contextForce!=null){contextForce.IsEnabled=enabled;if(enabled)contextForce.Foreground=(Brush)FindResource("TrafficSend");else contextForce.ClearValue(Control.ForegroundProperty);}
+            if(contextNormal!=null)contextNormal.IsEnabled=enabled;if(contextForce!=null){contextForce.IsEnabled=enabled;if(enabled)contextForce.Foreground=(Brush)FindResource("TrafficSend");else contextForce.ClearValue(System.Windows.Controls.Control.ForegroundProperty);}
             UsageSelectionState.Text=text;AutomationProperties.SetHelpText(CloseProcessButton,text);AutomationProperties.SetHelpText(ForceProcessButton,enabled?text+" پایان اجباری ممکن است دادهٔ ذخیره‌نشده را از بین ببرد.":text);
         }
         private async void BeginUsageAssessment(bool force)
