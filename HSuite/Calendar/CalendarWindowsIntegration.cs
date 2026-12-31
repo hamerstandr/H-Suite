@@ -21,7 +21,10 @@ public sealed class CalendarWindowsIntegration : IDisposable
     readonly EventReminderRuntime runtime=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(10)};
     WindowsCalendarPreferences prefs;
-    CalendarNativeTray? tray;
+    ICalendarTrayAdapter? tray;
+    readonly Func<Action,Action,Action,Action,ICalendarTrayAdapter> trayFactory;
+    readonly bool subscribeSystemEvents;
+    DateTimeOffset lastTrayAttempt=DateTimeOffset.MinValue;
     bool disposed,timeSubscribed,powerSubscribed,updating;
     readonly Expander section=new(){Header="ویندوز و یادآوری رویدادها",IsExpanded=false,Margin=new Thickness(0,5,0,5)};
     readonly CheckBox trayCheck=new(){Content="نمایش تقویم کنار ساعت ویندوز"};
@@ -39,9 +42,11 @@ public sealed class CalendarWindowsIntegration : IDisposable
     {
         public string Label=>CalendarData.Persian(Entry.Day)+" • "+Entry.Title;
     }
-    public CalendarWindowsIntegration(Window owner,CalendarStore store,Func<IReadOnlyList<CalendarEntry>> entries,bool reportStatus,Action clockChanged)
+    public CalendarWindowsIntegration(Window owner,CalendarStore store,Func<IReadOnlyList<CalendarEntry>> entries,bool reportStatus,Action clockChanged,
+        Func<Action,Action,Action,Action,ICalendarTrayAdapter>? trayFactory=null,bool subscribeSystemEvents=true)
     {
         this.owner=owner;getEntries=entries;live=reportStatus;this.clockChanged=clockChanged;
+        this.trayFactory=trayFactory??((restore,reminders,hide,exit)=>new CalendarNativeTray(restore,reminders,hide,exit));this.subscribeSystemEvents=subscribeSystemEvents;
         preferences=new(Path.Combine(Path.GetDirectoryName(store.OccasionsFolder)!,"windows-integration.json"));
         prefs=reportStatus?preferences.Load():new();
         section.SetResourceReference(Control.ForegroundProperty,"CalendarInk");AutomationProperties.SetName(section,"یکپارچگی ویندوز و یادآوری رویدادها");
@@ -76,9 +81,9 @@ public sealed class CalendarWindowsIntegration : IDisposable
     {
         if(disposed||runtime.Active)return;
         runtime.Start(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
-        try{SystemEvents.TimeChanged+=OnTimeChanged;timeSubscribed=true;SystemEvents.PowerModeChanged+=OnPowerChanged;powerSubscribed=true;}
+        if(subscribeSystemEvents)try{SystemEvents.TimeChanged+=OnTimeChanged;timeSubscribed=true;SystemEvents.PowerModeChanged+=OnPowerChanged;powerSubscribed=true;}
         catch{if(timeSubscribed)SystemEvents.TimeChanged-=OnTimeChanged;if(powerSubscribed)SystemEvents.PowerModeChanged-=OnPowerChanged;timeSubscribed=powerSubscribed=false;}
-        ApplyTray();timer.Start();SetStatus("یکپارچگی محلی آماده است؛ هیچ حساب یا سرویس راه‌اندازی خودکار تغییر نکرد.");
+        bool trayReady=ApplyTray();timer.Start();if(trayReady)SetStatus("یکپارچگی محلی آماده است؛ هیچ حساب یا سرویس راه‌اندازی خودکار تغییر نکرد.");
     }
     void OnClosed(object? sender,EventArgs e)=>Dispose();
     void OnTimeChanged(object? sender,EventArgs e)=>QueueClockReset();
@@ -88,7 +93,7 @@ public sealed class CalendarWindowsIntegration : IDisposable
         if(disposed||owner.Dispatcher.HasShutdownStarted)return;
         try{owner.Dispatcher.BeginInvoke(new Action(()=>{
             if(disposed)return;
-            TimeZoneInfo.ClearCachedData();runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
+            TimeZoneInfo.ClearCachedData();lastTrayAttempt=DateTimeOffset.MinValue;runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
             clockChanged();UpdateClock();RefreshEntries();SetStatus("ساعت و منطقه زمانی ویندوز بازخوانی شد؛ اعلان گذشته تکرار نمی‌شود.");
         }));}catch(InvalidOperationException){}
     }
@@ -102,42 +107,44 @@ public sealed class CalendarWindowsIntegration : IDisposable
     {
         if(disposed||!runtime.Active)return;
         UpdateClock();
+        if((prefs.TrayEnabled||prefs.RemindersEnabled)&&tray==null&&DateTimeOffset.UtcNow-lastTrayAttempt>=TimeSpan.FromSeconds(30))ApplyTray();
+        if(prefs.RemindersEnabled&&tray==null)return; // wait only the bounded due window; no false delivery ledger
         foreach(var occurrence in runtime.Tick(utc,TimeZoneInfo.Local,getEntries(),prefs)){
-            var (result,updated)=EventReminderRuntime.Deliver(occurrence,prefs,TrySave,occ=>tray?.Notify(occ,prefs.ShowTitles)==true);
-            prefs=updated;
+            var (result,updated)=EventReminderRuntime.DeliverAtomic(occurrence,prefs,preferences.RecordDelivery,(occ,recorded)=>tray?.Notify(occ,recorded.ShowTitles)==true);
+            var previous=prefs;prefs=updated;
+            if(previous.TrayEnabled!=prefs.TrayEnabled||previous.RemindersEnabled!=prefs.RemindersEnabled||previous.ShowTitles!=prefs.ShowTitles||!previous.Reminders.SequenceEqual(prefs.Reminders)){
+                string draft=time.Text;RefreshToggles();RefreshSelection();time.Text=draft;ApplyTray();}
             SetStatus(result switch {
-                EventDeliveryStatus.Submitted=>"یادآوری رویداد «"+occurrence.Entry.Title+"» به ویندوز ارسال شد.",
+                EventDeliveryStatus.Submitted=>prefs.ShowTitles?"یادآوری رویداد «"+occurrence.Entry.Title+"» به ویندوز ارسال شد.":"یادآوری رویداد به ویندوز ارسال شد.",
                 EventDeliveryStatus.Suppressed=>"یادآوری رویداد ثبت شد؛ وضعیت اعلان ویندوز اجازهٔ نمایش نداد.",
                 EventDeliveryStatus.SaveFailed=>"ثبت وضعیت یادآوری ممکن نیست؛ برای پیشگیری از تکرار، اعلان ارسال نشد.",
                 _=>"یادآوری قبلاً ثبت شده است."});
         }
     }
-    bool TrySave(WindowsCalendarPreferences next)
+    void Change(WindowsCalendarPreferences next,bool preserveDraft=true)
     {
-        try{if(live)preferences.Save(next);return true;}
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
-    }
-    void Change(WindowsCalendarPreferences next)
-    {
-        var validated=next.Validated();
-        if(TrySave(validated)){prefs=validated;SetStatus("تنظیم یادآوری ذخیره شد.");}
-        else{prefs=prefs.ApplyUnsavedOptOut(validated);SetStatus("تنظیم ذخیره نشد؛ غیرفعال‌سازی در این اجرا اعمال شد.");}
-        runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
-        RefreshToggles();RefreshSelection();ApplyTray();
+        var old=prefs;var validated=next.Validated();string draft=time.Text;
+        try{prefs=live?preferences.Save(validated):validated;SetStatus("تنظیم یادآوری ذخیره شد.");}
+        catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException){prefs=prefs.ApplyUnsavedOptOut(validated);SetStatus("تنظیم ذخیره نشد؛ غیرفعال‌سازی در این اجرا اعمال شد.");}
+        if(old.RemindersEnabled!=prefs.RemindersEnabled||!old.Reminders.SequenceEqual(prefs.Reminders))runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
+        RefreshToggles();RefreshSelection();if(preserveDraft)time.Text=draft;ApplyTray();
     }
     void RefreshToggles(){trayCheck.IsChecked=prefs.TrayEnabled;remindersCheck.IsChecked=prefs.RemindersEnabled;titlesCheck.IsChecked=prefs.ShowTitles;}
-    void ApplyTray()
+    bool ApplyTray()
     {
-        if(!live||disposed||!runtime.Active)return;
+        if(!live||disposed||!runtime.Active)return true;
         if(!prefs.TrayEnabled&&!prefs.RemindersEnabled)
         {
             if(tray!=null&&!owner.IsVisible)Restore();
-            tray?.Dispose();tray=null;return;
+            tray?.Dispose();tray=null;return true;
         }
         if(tray==null)
-            try{tray=new CalendarNativeTray(Restore,OpenSection,()=>{if(!disposed)owner.Hide();},()=>{if(!disposed)owner.Close();});}
-            catch(Exception){SetStatus("نماد یا اعلان ویندوز در دسترس نیست.");return;}
-        tray.SetDate(DateTime.Today);
+        {
+            lastTrayAttempt=DateTimeOffset.UtcNow;
+            try{tray=trayFactory(Restore,OpenSection,()=>{if(!disposed)owner.Hide();},()=>{if(!disposed)owner.Close();});}
+            catch(Exception){SetStatus("نماد یا اعلان ویندوز در دسترس نیست؛ هیچ یادآوری به‌عنوان ارسال‌شده ثبت نمی‌شود.");return false;}
+        }
+        tray.SetDate(DateTime.Today);return true;
     }
     void Restore()
     {
@@ -149,11 +156,25 @@ public sealed class CalendarWindowsIntegration : IDisposable
     void OpenSection(){Restore();section.IsExpanded=true;section.BringIntoView();}
     public void RefreshEntries()
     {
-        var selected=(picker.SelectedItem as PickerRow)?.Entry.Id;
+        var selected=(picker.SelectedItem as PickerRow)?.Entry.Id;string draft=time.Text;
         var items=getEntries().Where(x=>!x.IsNote).OrderBy(x=>x.Day<DateTime.Today).ThenBy(x=>x.Day).ThenBy(x=>x.Title).Select(x=>new PickerRow(x)).ToList();
         if(picker.ItemsSource is List<PickerRow> old&&old.SequenceEqual(items))return;
+        var prior=(picker.ItemsSource as List<PickerRow>)??[];
+        var scheduled=prefs.Reminders.Select(x=>x.EventId).ToHashSet();
+        var oldDates=prior.Where(r=>scheduled.Contains(r.Entry.Id)).Select(r=>(r.Entry.Id,r.Entry.Day)).OrderBy(x=>x.Id).ToArray();
+        var newDates=items.Where(r=>scheduled.Contains(r.Entry.Id)).Select(r=>(r.Entry.Id,r.Entry.Day)).OrderBy(x=>x.Id).ToArray();
         updating=true;picker.ItemsSource=items;picker.SelectedItem=items.FirstOrDefault(x=>x.Entry.Id==selected)??items.FirstOrDefault();updating=false;
-        runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);RefreshSelection();
+        if(!oldDates.SequenceEqual(newDates))runtime.ResetClock(DateTimeOffset.UtcNow,TimeZoneInfo.Local,prefs);
+        RefreshSelection();if(selected!=null&&Chosen?.Id==selected)time.Text=draft;
+    }
+    // Called only after the application's event store confirms a successful edit/delete.
+    // Never prune because an unreadable event file returned an empty list on startup.
+    public void ReconcileEntries()
+    {
+        var ids=getEntries().Where(x=>!x.IsNote).Select(x=>x.Id).ToHashSet();
+        var retained=prefs.Reminders.Where(x=>ids.Contains(x.EventId)).ToList();
+        if(retained.Count!=prefs.Reminders.Count)Change(prefs with {Reminders=retained});
+        RefreshEntries();
     }
     CalendarEntry? Chosen=>(picker.SelectedItem as PickerRow)?.Entry;
     void RefreshSelection()
@@ -171,16 +192,16 @@ public sealed class CalendarWindowsIntegration : IDisposable
         if(resolved==null){SetStatus("این ساعت در تغییر ساعت فصلی معتبر نیست؛ ساعت دیگری انتخاب کنید.");return;}
         if(live&&resolved.Value<=DateTimeOffset.UtcNow){SetStatus("زمان انتخاب‌شده گذشته است؛ ساعت آینده را انتخاب کنید.");return;}
         if(!prefs.Reminders.Any(x=>x.EventId==e.Id)&&prefs.Reminders.Count>=512){SetStatus("سقف ۵۱۲ یادآوری است؛ یک مورد قبلی را حذف کنید.");return;}
-        Change(prefs with {Reminders=prefs.Reminders.Where(x=>x.EventId!=e.Id).Append(new EventReminderPreference(e.Id,minute)).ToList()});
+        Change(prefs with {Reminders=prefs.Reminders.Where(x=>x.EventId!=e.Id).Append(new EventReminderPreference(e.Id,minute)).ToList()},false);
     }
-    void RemoveSelected(){if(Chosen is { } e)Change(prefs with {Reminders=prefs.Reminders.Where(x=>x.EventId!=e.Id).ToList()});}
+    void RemoveSelected(){if(Chosen is { } e)Change(prefs with {Reminders=prefs.Reminders.Where(x=>x.EventId!=e.Id).ToList()},false);}
     void ExportSelected()
     {
         if(Chosen is not CalendarEntry e)return;
         var dialog=new SaveFileDialog{Title="خروجی تقویم ICS (فقط عنوان و تاریخ رویداد)",Filter="iCalendar (*.ics)|*.ics",FileName="hsuite-event.ics",AddExtension=true,DefaultExt=".ics",OverwritePrompt=true};
         if(dialog.ShowDialog(owner)!=true)return;
         try{File.WriteAllText(dialog.FileName,CalendarIcs.Export(e,DateTimeOffset.UtcNow),new UTF8Encoding(false));SetStatus("فایل ICS ذخیره شد؛ یادداشت و حساب شخصی منتقل نشد.");}
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException){SetStatus("ذخیرهٔ فایل تقویم ممکن نیست.");}
+        catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException){SetStatus("ذخیرهٔ فایل تقویم ممکن نیست.");}
     }
     void SetStatus(string message)
     {
@@ -205,7 +226,12 @@ public sealed class CalendarWindowsIntegration : IDisposable
         var b=new Button{Content=text};b.SetResourceReference(FrameworkElement.StyleProperty,"CalendarButton");AutomationProperties.SetName(b,text);b.Click+=(_,_)=>onClick();return b;
     }
 }
-internal sealed class CalendarNativeTray : IDisposable
+public interface ICalendarTrayAdapter : IDisposable
+{
+    void SetDate(DateTime day);
+    bool Notify(EventReminderOccurrence occurrence,bool showTitle);
+}
+internal sealed class CalendarNativeTray : ICalendarTrayAdapter
 {
     readonly Forms.NotifyIcon icon;
     readonly Forms.ContextMenuStrip menu;

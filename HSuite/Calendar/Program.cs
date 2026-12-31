@@ -369,7 +369,14 @@ public sealed class CalendarWindow : Window
         alerts?.Stop();if(SaveReminder(reminderSettings with {AudioFile=dialog.FileName,AudioEnabled=false}))SetReminderStatus("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
-    void Write(List<CalendarEntry> updated){if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}try{store.Save(updated);entries=updated;status.Text="تغییر ذخیره شد.";Render();}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");}}
+    void Write(List<CalendarEntry> updated)
+    {
+        if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}
+        try{store.Save(updated);}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");return;}
+        entries=updated;status.Text="تغییر ذخیره شد.";
+        try{windowsIntegration.ReconcileEntries();}catch(Exception){status.Text="رویداد ذخیره شد، اما بازخوانی یادآوری ویندوز ناموفق بود.";}
+        Render();
+    }
     void Save(){if(string.IsNullOrWhiteSpace(title.Text)){status.Text="عنوان را وارد کنید.";return;}var item=new CalendarEntry(editing??Guid.NewGuid(),selected,title.Text.Trim(),note.Text,isNote.IsChecked==true);Write(entries.Where(x=>x.Id!=item.Id).Append(item).ToList());}
     void Delete(){if(editing is not Guid id)return;if(MessageBox.Show("این مورد حذف شود؟","حذف",MessageBoxButton.YesNo)==MessageBoxResult.Yes)Write(entries.Where(x=>x.Id!=id).ToList());}
     void Export()

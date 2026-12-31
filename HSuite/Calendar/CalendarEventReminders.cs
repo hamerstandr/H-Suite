@@ -29,20 +29,51 @@ public sealed record WindowsCalendarPreferences
 }
 public sealed class WindowsCalendarPreferenceStore(string path)
 {
-    public WindowsCalendarPreferences Load()
+    WindowsCalendarPreferences ReadCore()
     {
         if(!File.Exists(path))return new();
-        try{using var stream=File.OpenRead(path);if(stream.Length>256*1024)throw new InvalidDataException();
-            return (JsonSerializer.Deserialize<WindowsCalendarPreferences>(stream)??new()).Validated();}
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or ArgumentException){return new();}
+        using var stream=File.OpenRead(path);if(stream.Length>256*1024)throw new InvalidDataException("Windows reminder settings exceed limit.");
+        return (JsonSerializer.Deserialize<WindowsCalendarPreferences>(stream)??new()).Validated();
     }
-    public void Save(WindowsCalendarPreferences prefs)
+    public WindowsCalendarPreferences Load()
+    {
+        try{return ReadCore();}
+        catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException){return new();}
+    }
+    FileStream Acquire()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // FileShare.None locks the complete read/check/write across cooperating processes and sessions.
+        // Bound contention so a Windows shell callback never blocks indefinitely.
+        for(int attempt=0;;attempt++)
+            try{return new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+            catch(IOException) when(attempt<20){System.Threading.Thread.Sleep(25);}
+    }
+    void WriteCore(WindowsCalendarPreferences prefs)
+    {
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{using(var stream=new FileStream(temp,FileMode.CreateNew)){JsonSerializer.Serialize(stream,prefs.Validated());stream.Flush(true);}
             File.Move(temp,path,true);}
         finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public WindowsCalendarPreferences Save(WindowsCalendarPreferences prefs)
+    {
+        using var guard=Acquire();
+        // Explicit settings changes may repair a corrupt settings file; preserve any valid ledger from the current file.
+        var previous=Load();
+        var updated=(prefs with {Delivered=previous.Delivered.Concat(prefs.Delivered).Distinct(StringComparer.Ordinal).TakeLast(1024).ToList()}).Validated();
+        WriteCore(updated);return updated;
+    }
+    public (EventDeliveryStatus Status,WindowsCalendarPreferences Preferences) RecordDelivery(EventReminderOccurrence occurrence,WindowsCalendarPreferences runtime)
+    {
+        try{
+            using var guard=Acquire();var current=ReadCore();string key=occurrence.Key;
+            if(current.Delivered.Contains(key,StringComparer.Ordinal))return (EventDeliveryStatus.AlreadyRecorded,current.ApplyUnsavedOptOut(runtime));
+            if(!runtime.RemindersEnabled||!current.RemindersEnabled||!current.Reminders.Any(x=>x.EventId==occurrence.Entry.Id&&x.Minute==occurrence.Minute))
+                return (EventDeliveryStatus.Suppressed,current.ApplyUnsavedOptOut(runtime));
+            var updated=(current with {Delivered=current.Delivered.Append(key).TakeLast(1024).ToList()}).Validated();
+            WriteCore(updated);return (EventDeliveryStatus.Recorded,updated.ApplyUnsavedOptOut(runtime));
+        }catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException){return (EventDeliveryStatus.SaveFailed,runtime);}
     }
 }
 public sealed record EventReminderOccurrence(CalendarEntry Entry,int Minute,DateTimeOffset Instant)
@@ -82,9 +113,9 @@ public sealed class EventReminderEngine
     string? zoneKey;
     bool enabled;
     readonly HashSet<string> fired=new(StringComparer.Ordinal);
-    static string ZoneKey(TimeZoneInfo zone,DateTimeOffset now)=>zone.Id+"|"+zone.GetUtcOffset(now).Ticks;
+    static string ZoneKey(TimeZoneInfo zone)=>zone.Id; // normal DST offset shifts are not a zone selection change
     public void Reset(DateTimeOffset now,TimeZoneInfo zone,bool active)
-    {last=now;zoneKey=ZoneKey(zone,now);enabled=active;}
+    {last=now;zoneKey=ZoneKey(zone);enabled=active;}
     public IReadOnlyList<EventReminderOccurrence> Advance(DateTimeOffset now,TimeZoneInfo zone,IReadOnlyList<CalendarEntry> entries,WindowsCalendarPreferences prefs)
     {
         var previous=last;var oldZone=zoneKey;var oldEnabled=enabled;
@@ -104,7 +135,7 @@ public sealed class EventReminderEngine
         return due.OrderBy(x=>x.Instant).ToArray();
     }
 }
-public enum EventDeliveryStatus { AlreadyRecorded,SaveFailed,Suppressed,Submitted }
+public enum EventDeliveryStatus { Recorded,AlreadyRecorded,SaveFailed,Suppressed,Submitted }
 public sealed class EventReminderRuntime
 {
     readonly EventReminderEngine engine=new();
@@ -114,6 +145,13 @@ public sealed class EventReminderRuntime
     public void Shutdown(){Active=false;}
     public IReadOnlyList<EventReminderOccurrence> Tick(DateTimeOffset now,TimeZoneInfo zone,IReadOnlyList<CalendarEntry> entries,WindowsCalendarPreferences prefs)
         => Active?engine.Advance(now,zone,entries,prefs):[];
+    public static (EventDeliveryStatus Status,WindowsCalendarPreferences Preferences) DeliverAtomic(EventReminderOccurrence occurrence,WindowsCalendarPreferences prefs,
+        Func<EventReminderOccurrence,WindowsCalendarPreferences,(EventDeliveryStatus Status,WindowsCalendarPreferences Preferences)> record,Func<EventReminderOccurrence,WindowsCalendarPreferences,bool> notify)
+    {
+        var result=record(occurrence,prefs);
+        if(result.Status!=EventDeliveryStatus.Recorded)return result;
+        return (notify(occurrence,result.Preferences)?EventDeliveryStatus.Submitted:EventDeliveryStatus.Suppressed,result.Preferences);
+    }
     public static (EventDeliveryStatus Status,WindowsCalendarPreferences Preferences) Deliver(EventReminderOccurrence occurrence,WindowsCalendarPreferences prefs,
         Func<WindowsCalendarPreferences,bool> save,Func<EventReminderOccurrence,bool> notify)
     {
