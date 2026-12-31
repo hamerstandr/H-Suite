@@ -15,7 +15,7 @@ public static class Program
         if(args.Length>=2&&args[0]=="--test-layout"){CalendarLayoutFixture.Run(args[1],args.Contains("--ltr"));return;}
         using var mutex=new System.Threading.Mutex(true, "Local\\HSuite.Calendar."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value,out var first);
         if(!first)return;
-        var app=new Application();
+        var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","Calendar","events.json"));
         app.Run(new CalendarWindow(store));
@@ -43,6 +43,19 @@ public sealed class CalendarWindow : Window
     readonly TextBlock details=new(){FontSize=17,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap};
     readonly StackPanel occasions=new();
     readonly CalendarDashboard dashboard=new();
+    readonly CalendarReminderStore reminderStore;
+    CalendarReminderSettings reminderSettings;
+    readonly bool live;
+    PrayerWidgetWindow? widget;
+    CalendarPrayerAlerts? alerts;
+    readonly System.Windows.Threading.DispatcherTimer prayerTimer=new(){Interval=TimeSpan.FromSeconds(1)};
+    readonly TextBlock reminderStatus=new(){FontSize=12,TextWrapping=TextWrapping.Wrap};
+    readonly TextBlock audioLabel=new(){FontSize=12,TextWrapping=TextWrapping.Wrap};
+    readonly TextBlock volumeLabel=new(){FontSize=12};
+    readonly CheckBox widgetCheck=new(){Content="نمایش ابزارک روی میزکار"},alarmCheck=new(){Content="اعلان اذان هنگام اجرای تقویم"},audioCheck=new(){Content="پخش فایل صوتی انتخاب‌شده"};
+    readonly CheckBox morningCheck=new(){Content="صبح"},noonCheck=new(){Content="ظهر"},eveningCheck=new(){Content="مغرب"};
+    readonly Slider volumeSlider=new(){Minimum=0,Maximum=1,TickFrequency=.05,IsSnapToTickEnabled=true,MinWidth=120};
+    bool syncingReminderControls;
     readonly System.Windows.Threading.DispatcherTimer clockTimer=new(){Interval=TimeSpan.FromSeconds(1)};
     readonly TextBlock prayerDate=new(){FontSize=12,TextWrapping=TextWrapping.Wrap};
     readonly ComboBox cityPicker=new(){ItemsSource=CalendarPrayerTimes.Cities,SelectedIndex=0,MinWidth=104};
@@ -88,13 +101,16 @@ public sealed class CalendarWindow : Window
     }
     public CalendarWindow(CalendarStore store,bool reportStatus=true)
     {
-        this.store=store;remoteCache=new OccasionCache(store.OccasionsFolder);Title="H.Calendar • تقویم و برنامه‌ریزی";
+        this.store=store;live=reportStatus;remoteCache=new OccasionCache(store.OccasionsFolder);
+        reminderStore=new CalendarReminderStore(Path.Combine(Path.GetDirectoryName(store.OccasionsFolder)!,"prayer-settings.json"));
+        reminderSettings=reminderStore.Load();cityPicker.SelectedItem=CalendarPrayerTimes.Cities.First(c=>c.Name==reminderSettings.City);
+        Title="H.Calendar • تقویم و برنامه‌ریزی";
         Width=940;Height=760;MinWidth=420;MinHeight=510;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         FlowDirection=reportStatus&&!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSuite","studio-rtl.optin"))?FlowDirection.LeftToRight:FlowDirection.RightToLeft;Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");FontFamily=H.UI.Typography.Default;
         Icon=new BitmapImage(new Uri("pack://application:,,,/H.Calendar;component/calendar.ico"));Foreground=Brushes.White;UseLayoutRounding=true;SnapsToDevicePixels=true;
         H.UI.Glass.Attach(this,CalendarVisuals.Dark);CalendarVisuals.Apply(this);
         TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{Description=Title};
-        StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);
+        StyleText(header);StyleText(provenance,true);StyleText(details);StyleText(status,true);StyleText(syncStatus,true);StyleText(reminderStatus,true);StyleText(audioLabel,true);StyleText(volumeLabel,true);
         title.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");note.SetResourceReference(FrameworkElement.StyleProperty,"CalendarInput");
         list.SetResourceReference(FrameworkElement.StyleProperty,"CalendarList");StyleCheck(isNote);StyleCheck(national);StyleCheck(religious);StyleCheck(autoRefresh);
         AutomationProperties.SetName(title,"عنوان رویداد یا یادداشت");AutomationProperties.SetName(note,"توضیحات رویداد یا یادداشت");
@@ -106,7 +122,7 @@ public sealed class CalendarWindow : Window
         var prev=Btn("ماه قبل",()=>Move(-1));var next=Btn("ماه بعد",()=>Move(1));
         DockPanel.SetDock(prev,Dock.Right);DockPanel.SetDock(next,Dock.Left);nav.Children.Add(prev);nav.Children.Add(next);nav.Children.Add(header);
         var filters=new WrapPanel();filters.Children.Add(Btn("امروز",()=>{if(selected!=DateTime.Today&&!CanLeaveDraft())return;bool same=selected==DateTime.Today;selected=now=DateTime.Today;(year,month,_)=CalendarData.Parts(now);Render(same);}));
-        filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render(true);religious.Click+=(_,_)=>Render(true);
+        filters.Children.Add(Btn("ابزارک میزکار",()=>SaveReminder(reminderSettings with {WidgetEnabled=!reminderSettings.WidgetEnabled})));filters.Children.Add(national);filters.Children.Add(religious);national.Click+=(_,_)=>Render(true);religious.Click+=(_,_)=>Render(true);
         var calendar=new StackPanel{FlowDirection=FlowDirection.RightToLeft};calendar.Children.Add(nav);calendar.Children.Add(filters);
         var weekdays=new UniformGrid{Columns=7};
         foreach(var day in new[]{"ش","ی","د","س","چ","پ","ج"}){var weekday=Label(day,13,true);weekday.FontWeight=FontWeights.SemiBold;weekday.TextAlignment=TextAlignment.Center;weekdays.Children.Add(weekday);}
@@ -127,7 +143,15 @@ public sealed class CalendarWindow : Window
         clockTimer.Tick+=(_,_)=>{dashboard.Update(DateTime.Now);if(now!=DateTime.Today){now=DateTime.Today;Render(true);}};
         if(reportStatus){Loaded+=(_,_)=>clockTimer.Start();IsVisibleChanged+=(_,_)=>clockTimer.IsEnabled=IsVisible;}
         if(reportStatus){Loaded+=(_,_)=>{refreshTimer.Start();_=RefreshOccasions(false);};refreshTimer.Tick+=(_,_)=>_ = RefreshOccasions(false);}
-        Closed+=(_,_)=>{closed=true;clockTimer.Stop();refreshTimer.Stop();fetchCancellation.Cancel();};
+        if(reportStatus)
+        {
+            Loaded+=(_,_)=>{alerts=new CalendarPrayerAlerts(this,text=>reminderStatus.Text=text);ApplyReminderRuntime();prayerTimer.Start();};
+            prayerTimer.Tick+=(_,_)=>{
+                var current=DateTimeOffset.UtcNow;var city=ReminderCity();widget?.Update(current,city);alerts?.Tick(current,city,reminderSettings);
+            };
+        }
+        Closed+=(_,_)=>{closed=true;clockTimer.Stop();refreshTimer.Stop();prayerTimer.Stop();fetchCancellation.Cancel();alerts?.Dispose();
+            var old=widget;widget=null;old?.Close();};
     }
     OccasionSnapshot? Snapshot(int y){if(!snapshots.TryGetValue(y,out var s)){s=remoteCache.Load(y,DateTimeOffset.UtcNow);snapshots[y]=s;}return s;}
     IEnumerable<Occasion> DayEvents(int y,int m,int d)=>Snapshot(y) is { } s?s.Events.Where(x=>x.Month==m&&x.Day==d):CalendarData.Occasions(y,m,d);
@@ -223,7 +247,8 @@ public sealed class CalendarWindow : Window
         var caption=Label("اوقات شرعی",16);caption.FontWeight=FontWeights.SemiBold;top.Children.Add(caption);panel.Children.Add(top);
         StyleText(prayerDate,true);panel.Children.Add(prayerDate);panel.Children.Add(prayerGrid);
         var notice=Label("محاسبات تقریبی • روش تهران (۱۷٫۷° صبح، ۴٫۵° مغرب) • ساعت ایران؛ با تقویم رسمی و نظر مرجع تطبیق دهید.",11,true);panel.Children.Add(notice);
-        cityPicker.SelectionChanged+=(_,_)=>UpdatePrayer();
+        cityPicker.SelectionChanged+=(_,_)=>{if(!syncingReminderControls&&cityPicker.SelectedItem is CalendarPrayerTimes.City city)SaveReminder(reminderSettings with {City=city.Name});UpdatePrayer();};
+        panel.Children.Add(ReminderSettingsPanel());
         var card=Card(panel);card.Padding=new Thickness(9);card.Margin=new Thickness(0,4,0,6);return card;
     }
     void UpdatePrayer()
@@ -239,6 +264,75 @@ public sealed class CalendarWindow : Window
             DockPanel.SetDock(time,Dock.Right);row.Children.Add(time);row.Children.Add(Label(CalendarPrayerTimes.Labels[i],11,true));
             tile.Child=row;prayerGrid.Children.Add(tile);
         }
+    }
+    CalendarPrayerTimes.City ReminderCity()=>CalendarPrayerTimes.Cities.First(c=>c.Name==reminderSettings.City);
+    FrameworkElement ReminderSettingsPanel()
+    {
+        var panel=new StackPanel{Margin=new Thickness(2,4,2,2)};
+        foreach(var check in new[]{widgetCheck,alarmCheck,audioCheck,morningCheck,noonCheck,eveningCheck})StyleCheck(check);
+        panel.Children.Add(widgetCheck);panel.Children.Add(Label("ابزارک فشرده • ساعت ایران، تاریخ و اوقات شرعی • با کشیدن عنوان جابه‌جا می‌شود.",11,true));
+        panel.Children.Add(alarmCheck);
+        var prayerChoices=new WrapPanel();prayerChoices.Children.Add(morningCheck);prayerChoices.Children.Add(noonCheck);prayerChoices.Children.Add(eveningCheck);panel.Children.Add(prayerChoices);
+        panel.Children.Add(audioCheck);panel.Children.Add(audioLabel);
+        var fileActions=new WrapPanel();fileActions.Children.Add(Btn("انتخاب فایل صوتی محلی",PickPrayerAudio));fileActions.Children.Add(Btn("پیش‌شنوی",()=>{if(live)alerts?.Preview(reminderSettings);}));
+        fileActions.Children.Add(Btn("توقف صدا",()=>alerts?.Stop("پخش متوقف شد.")));fileActions.Children.Add(Btn("پاک‌کردن انتخاب",()=>SaveReminder(reminderSettings with {AudioFile="",AudioEnabled=false})));panel.Children.Add(fileActions);
+        panel.Children.Add(Label("بلندی صدای برنامه (صدای ویندوز تغییر نمی‌کند)",12,true));
+        AutomationProperties.SetName(volumeSlider,"بلندی صدای اذان");panel.Children.Add(volumeSlider);panel.Children.Add(volumeLabel);
+        panel.Children.Add(Label("اعلان‌ها و صدا فقط هنگام اجرای تقویم و برای شهر ثابت تنظیم‌شده؛ نه روز انتخابی. اعلان و صدا پیش‌فرض خاموش‌اند. صدای واقعی در برنامه همراه نیست؛ فایل محلی مجاز خود را انتخاب کنید.",11,true));
+        panel.Children.Add(reminderStatus);
+        widgetCheck.Click+=(_,_)=>SaveReminder(reminderSettings with {WidgetEnabled=widgetCheck.IsChecked==true});
+        alarmCheck.Click+=(_,_)=>SaveReminder(reminderSettings with {AlertsEnabled=alarmCheck.IsChecked==true});
+        audioCheck.Click+=(_,_)=>SaveReminder(reminderSettings with {AudioEnabled=audioCheck.IsChecked==true});
+        foreach(var check in new[]{morningCheck,noonCheck,eveningCheck})
+            check.Click+=(_,_)=>SaveReminder(reminderSettings with {PrayerMask=(morningCheck.IsChecked==true?1:0)|(noonCheck.IsChecked==true?2:0)|(eveningCheck.IsChecked==true?4:0)});
+        volumeSlider.ValueChanged+=(_,_)=>{if(!syncingReminderControls)SaveReminder(reminderSettings with {Volume=volumeSlider.Value});};
+        RefreshReminderControls();
+        var expander=new Expander{Header="ابزارک میزکار و اعلان اذان",IsExpanded=false,Content=panel,Margin=new Thickness(0,6,0,2)};
+        expander.SetResourceReference(Control.ForegroundProperty,"CalendarInk");AutomationProperties.SetName(expander,"تنظیمات ابزارک و اذان");return expander;
+    }
+    void RefreshReminderControls()
+    {
+        syncingReminderControls=true;
+        widgetCheck.IsChecked=reminderSettings.WidgetEnabled;alarmCheck.IsChecked=reminderSettings.AlertsEnabled;audioCheck.IsChecked=reminderSettings.AudioEnabled;
+        audioCheck.IsEnabled=reminderSettings.AudioFile.Length>0;
+        morningCheck.IsChecked=(reminderSettings.PrayerMask&1)!=0;noonCheck.IsChecked=(reminderSettings.PrayerMask&2)!=0;eveningCheck.IsChecked=(reminderSettings.PrayerMask&4)!=0;
+        cityPicker.SelectedItem=ReminderCity();volumeSlider.Value=reminderSettings.Volume;
+        volumeLabel.Text=CalendarData.Fa((int)Math.Round(reminderSettings.Volume*100))+" درصد";
+        audioLabel.Text=reminderSettings.AudioFile.Length==0?"هنوز فایل صوتی انتخاب نشده است.":"فایل انتخابی: "+Path.GetFileName(reminderSettings.AudioFile);
+        syncingReminderControls=false;
+    }
+    void SaveReminder(CalendarReminderSettings updated)
+    {
+        var safe=updated.Validated();
+        try{if(live)reminderStore.Save(safe);reminderSettings=safe;RefreshReminderControls();ApplyReminderRuntime();}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){RefreshReminderControls();reminderStatus.Text="تنظیم اذان ذخیره نشد؛ تنظیم قبلی و رویدادها محفوظ‌اند.";}
+    }
+    void ApplyReminderRuntime()
+    {
+        if(!live||closed)return;
+        alerts?.Update(reminderSettings);
+        if(reminderSettings.WidgetEnabled&&IsLoaded)
+        {
+            if(widget==null){
+                var w=new PrayerWidgetWindow(reminderSettings,
+                    ()=>{if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Show();Activate();},
+                    ()=>SaveReminder(reminderSettings with {WidgetEnabled=false}),
+                    pinned=>SaveReminder(reminderSettings with {WidgetPinned=pinned}),
+                    (x,y)=>SaveReminder(reminderSettings with {WidgetX=x,WidgetY=y}));
+                widget=w;
+                w.Closed+=(_,_)=>{if(widget==w){widget=null;if(!closed&&reminderSettings.WidgetEnabled)SaveReminder(reminderSettings with {WidgetEnabled=false});}};
+                w.Show();
+            }
+            widget.Update(DateTimeOffset.UtcNow,ReminderCity());
+        }
+        else if(widget!=null){var old=widget;widget=null;old.Close();}
+    }
+    void PickPrayerAudio()
+    {
+        var dialog=new OpenFileDialog{Title="انتخاب فایل مجاز اذان یا هشدار",Filter="فایل صوتی (*.wav;*.mp3;*.m4a;*.wma;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.aac",CheckFileExists=true,Multiselect=false};
+        if(dialog.ShowDialog(this)!=true)return;
+        if(!PrayerAudioPath.IsPlayable(dialog.FileName)){reminderStatus.Text="فقط فایل محلی صوتیِ حداکثر ۱۰۰ مگابایت قابل انتخاب است.";return;}
+        alerts?.Stop();SaveReminder(reminderSettings with {AudioFile=dialog.FileName,AudioEnabled=false});reminderStatus.Text="فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.";
     }
     void Clear(){editing=null;list.SelectedItem=null;title.Clear();note.Clear();isNote.IsChecked=false;}
     void Write(List<CalendarEntry> updated){if(!writable){MessageBox.Show("تقویم در حالت فقط‌خواندنی است.");return;}try{store.Save(updated);entries=updated;status.Text="تغییر ذخیره شد.";Render();}catch(Exception){MessageBox.Show("ذخیره نشد؛ داده قبلی محفوظ است.");}}

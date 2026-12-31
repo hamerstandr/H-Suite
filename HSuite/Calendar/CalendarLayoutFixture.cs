@@ -68,7 +68,22 @@ internal static class CalendarLayoutFixture
         var scrolled=new RenderTargetBitmap((int)Math.Ceiling(viewport.Width),(int)Math.Ceiling(viewport.Height),96,96,PixelFormats.Pbgra32);
         scrolled.Render(picture);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(scrolled));
         using(var file=File.Create(Path.Combine(output,"calendar-420-scrolled-96.png")))encoder.Save(file);
-        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
+        var widget=new PrayerWidgetWindow(new CalendarReminderSettings{City="تهران",WidgetPinned=true},()=>{},()=>{},_=>{},(_,_)=>{});
+        widget.Opacity=0;widget.Update(new DateTimeOffset(2026,12,31,9,0,0,TimeSpan.Zero),CalendarPrayerTimes.Cities[1]);widget.Show();widget.UpdateLayout();
+        var wc=(FrameworkElement)widget.Content;var ws=wc.RenderSize;
+        if(ws.Width<=0||ws.Width>324||ws.Height<=0||ws.Height>700||!widget.Topmost)throw new InvalidOperationException("Widget layout invalid.");
+        var widgetDrawing=new DrawingVisual();using(var dc=widgetDrawing.RenderOpen())
+        {
+            var bounds=new Rect(0,0,ws.Width,ws.Height);
+            dc.PushTransform(new ScaleTransform(-1,1,ws.Width/2,0));
+            dc.DrawRectangle(new VisualBrush(wc){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);dc.Pop();
+        }
+        foreach(var dpi in new[]{96,144,192}){
+            var bmp=new RenderTargetBitmap((int)Math.Ceiling(ws.Width*dpi/96),(int)Math.Ceiling(ws.Height*dpi/96),dpi,dpi,PixelFormats.Pbgra32);
+            bmp.Render(widgetDrawing);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using var file=File.Create(Path.Combine(output,$"widget-{dpi}.png"));png.Save(file);
+        }
+        widget.Close();
+        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled; actual widget at 96, 144, 192 DPI, pin state, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
         window.Close();app.Shutdown();
     }
 }
