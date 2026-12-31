@@ -8,16 +8,16 @@ import android.text.style.ForegroundColorSpan;
 /** Native digital clock faces. Never schedules minute-by-minute work in the app. */
 final class WidgetClockFace {
  private WidgetClockFace(){}
- static Typeface typeface(Context c,int id,Typeface normal){
-   return switch(id){
-     case 5->Typeface.create("sans-serif-condensed",Typeface.BOLD);
-     case 6->Typeface.create("sans-serif-thin",Typeface.NORMAL);
-     case 7->Typeface.create("sans-serif-condensed",Typeface.BOLD);
-     case 8->c.getResources().getFont(R.font.hsuite_outline);
-     case 9->Typeface.create("monospace",Typeface.BOLD);
-     case 10->Typeface.create("sans-serif-medium",Typeface.NORMAL);
-     default->Typeface.create(normal,Typeface.BOLD);
-   };
+ private static final int[][] FONTS={{R.font.hsuite_clock_standard_en,R.font.hsuite_clock_standard_fa,R.font.hsuite_clock_standard_ar},{R.font.hsuite_clock_bold_en,R.font.hsuite_clock_bold_fa,R.font.hsuite_clock_bold_ar},{R.font.hsuite_clock_thin_en,R.font.hsuite_clock_thin_fa,R.font.hsuite_clock_thin_ar},{R.font.hsuite_outline,R.font.hsuite_clock_outline_fa,R.font.hsuite_clock_outline_ar},{R.font.hsuite_clock_geometry_en,R.font.hsuite_clock_geometry_fa,R.font.hsuite_clock_geometry_ar},{R.font.hsuite_clock_ring_en,R.font.hsuite_clock_ring_fa,R.font.hsuite_clock_ring_ar}};
+ private static final int[][] LAYOUTS={{R.layout.widget_clock_standard_en,R.layout.widget_clock_standard_fa,R.layout.widget_clock_standard_ar},{R.layout.widget_clock_bold_en,R.layout.widget_clock_bold_fa,R.layout.widget_clock_bold_ar},{R.layout.widget_clock_thin_en,R.layout.widget_clock_thin_fa,R.layout.widget_clock_thin_ar},{R.layout.widget_clock_outline_en,R.layout.widget_clock_outline_fa,R.layout.widget_clock_outline_ar},{R.layout.widget_clock_geometry_en,R.layout.widget_clock_geometry_fa,R.layout.widget_clock_geometry_ar},{R.layout.widget_clock_ring_en,R.layout.widget_clock_ring_fa,R.layout.widget_clock_ring_ar}};
+ static Typeface typeface(Context c,int face,int script){return typefaceForGroup(c,WidgetStyle.clockGroup(face),script);}
+ static Typeface typefaceForGroup(Context c,int group,int script){return c.getResources().getFont(FONTS[group][script]);}
+ static int layout(int group,int script){return LAYOUTS[group][script];}
+ static String sample(int face,int script){
+   String text=switch(face){case 1->script==0?"1:54 PM":script==1?"1:54 ب.ظ":"1:54 م";case 2->"◷";case 3,7,8->"13\n54";default->"13:54";};
+   StringBuilder out=new StringBuilder();int base=script==1?0x6f0:script==2?0x660:48;
+   for(char ch:text.toCharArray())out.append(ch>='0'&&ch<='9'?(char)(base+ch-'0'):ch);
+   return out.toString();
  }
  static CharSequence tint(String text,int id,WidgetStyle.Colors colors){
    if(id!=7)return text;

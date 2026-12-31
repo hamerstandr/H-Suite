@@ -48,5 +48,20 @@ public class WidgetStyleTest {
    if(id==10){assertTrue(s.ringClock(true,false,370,390));assertFalse(s.ringClock(true,true,140,290));assertFalse(s.ringClock(true,false,300,390));}
   }
  }
+ @Test public void numeralAndClockStyleAreIndependentFromBodyFontAndSurviveFit(){
+  for(int face=0;face<=10;face++)for(int digits=0;digits<4;digits++){
+   WidgetStyle first=new WidgetStyle(0,0,false,2,face,digits);
+   WidgetStyle last=new WidgetStyle(0,3,false,2,face,digits);
+   assertEquals(digits,first.fit(true,160,290).digits);
+   assertEquals(face,first.fit(true,160,290).clock);
+   assertEquals(first.clockSize(true,false,370,390),last.clockSize(true,false,370,390));
+   assertEquals(digits==1?1:digits==2?2:digits==3?0:1,first.numeralScript("fa"));
+   assertEquals(digits==1?1:digits==2?2:digits==3?0:2,first.numeralScript("ar"));
+   assertEquals(digits==1?1:digits==2?2:0,first.numeralScript("en"));
+  }
+  assertEquals(0,new WidgetStyle(0,0,false,1,5,999).digits);
+  assertEquals(5,new WidgetStyle(0,0,false,2,10).displayClockGroup(true,false,370,390));
+  assertEquals(4,new WidgetStyle(0,0,false,2,10).displayClockGroup(true,true,140,290));
+ }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
 }

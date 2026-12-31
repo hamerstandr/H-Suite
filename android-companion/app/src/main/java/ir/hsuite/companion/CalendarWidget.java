@@ -71,37 +71,31 @@ public class CalendarWidget extends AppWidgetProvider {
      Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);
      v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
      v.setTextColor(R.id.widget_prayer,accent);
-     v.setTextColor(R.id.widget_clock,style.vividClock()?accent:ink);
      String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
-     v.setString(R.id.widget_clock,"setTimeZone",zone);
-     String format=style.clockFormat(full,compact,height,width);v.setCharSequence(R.id.widget_clock,"setFormat12Hour",format);v.setCharSequence(R.id.widget_clock,"setFormat24Hour",format);
+     v.removeAllViews(R.id.widget_clock_slot);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
-     boolean lock=style.lockClock();
-     int customId=style.customClock()?switch(style.clock){case 6->R.id.widget_face_6;case 7->R.id.widget_face_7;case 8->R.id.widget_face_8;case 9->R.id.widget_face_9;case 10->style.ringClock(full,compact,height,width)?R.id.widget_face_10:R.id.widget_face_9;default->0;}:0;
-     for(int face:new int[]{R.id.widget_face_6,R.id.widget_face_7,R.id.widget_face_8,R.id.widget_face_9,R.id.widget_face_10})
-       v.setViewVisibility(face,face==customId?android.view.View.VISIBLE:android.view.View.GONE);
-     if(customId!=0){
-       CharSequence styled=WidgetClockFace.tint(format,style.clock,colors);
-       v.setString(customId,"setTimeZone",zone);v.setCharSequence(customId,"setFormat12Hour",styled);v.setCharSequence(customId,"setFormat24Hour",styled);
-       v.setTextColor(customId,ink);v.setTextViewTextSize(customId,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
-       if(customId==R.id.widget_face_10)v.setInt(customId,"setBackgroundResource",WidgetClockFace.ringDrawable(colors));
-     }
-     v.setViewVisibility(R.id.widget_clock,analog||lock||customId!=0?android.view.View.GONE:android.view.View.VISIBLE);
-     v.setViewVisibility(R.id.widget_lock_clock,lock?android.view.View.VISIBLE:android.view.View.GONE);
-     v.setViewVisibility(R.id.widget_analog_clock,analog?android.view.View.VISIBLE:android.view.View.GONE);
-     if(lock){
-       v.setString(R.id.widget_lock_clock,"setTimeZone",zone);
-       v.setTextColor(R.id.widget_lock_clock,ink);
-       v.setTextViewTextSize(R.id.widget_lock_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
-     }
      if(android.os.Build.VERSION.SDK_INT>=31&&analog){
-       int size=style.analogDp(full,compact,height);v.setString(R.id.widget_analog_clock,"setTimeZone",zone);
-       v.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
+       RemoteViews clock=new RemoteViews(c.getPackageName(),R.layout.widget_clock_analog);
+       int size=style.analogDp(full,compact,height);
+       clock.setString(R.id.widget_analog_clock,"setTimeZone",zone);
+       clock.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
+       clock.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
+       v.addView(R.id.widget_clock_slot,clock);
+     }else{
+       int script=style.numeralScript(java.util.Locale.getDefault().getLanguage());
+       int group=style.displayClockGroup(full,compact,height,width);
+       RemoteViews clock=new RemoteViews(c.getPackageName(),WidgetClockFace.layout(group,script));
+       String format=style.clockFormat(full,compact,height,width);
+       CharSequence styled=WidgetClockFace.tint(format,style.clock,colors);
+       clock.setString(R.id.widget_clock_live,"setTimeZone",zone);
+       clock.setCharSequence(R.id.widget_clock_live,"setFormat12Hour",styled);
+       clock.setCharSequence(R.id.widget_clock_live,"setFormat24Hour",styled);
+       clock.setTextColor(R.id.widget_clock_live,style.vividClock()?accent:ink);
+       clock.setTextViewTextSize(R.id.widget_clock_live,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
+       if(group==5)clock.setInt(R.id.widget_clock_live,"setBackgroundResource",WidgetClockFace.ringDrawable(colors));
+       v.addView(R.id.widget_clock_slot,clock);
      }
-     if(!full)v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(false,false,height,width));
      if(full){
-       v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
-       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(true,compact,height,width));
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(true,compact,false));
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
