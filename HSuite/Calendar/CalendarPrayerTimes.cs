@@ -51,4 +51,3 @@ public static class CalendarPrayerTimes
     public static string Display(DateTimeOffset? instant)=>instant.HasValue&&Iran!=null?
         CalendarData.Fa(TimeZoneInfo.ConvertTime(instant.Value,Iran).ToString("HH:mm",CultureInfo.InvariantCulture)):"—";
 }
-

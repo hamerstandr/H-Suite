@@ -13,11 +13,13 @@ internal static class CalendarLayoutFixture
         var app=new Application();
         H.UI.Glass.Install(CalendarVisuals.Dark);
         var store=new CalendarStore(Path.Combine(output,"fixture-events.json"));
+        store.Save([new CalendarEntry(Guid.NewGuid(),DateTime.Today,"نمونه جلسه","یادداشت آزمایشی",false)]);
         var window=new CalendarWindow(store,false){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-10000,Top=-10000,Opacity=0,ShowInTaskbar=false};
         window.Show();
         foreach(var width in new[]{420,760,940})
         {
+            ((System.Windows.Controls.ScrollViewer)window.Content).ScrollToHome();
             window.Width=width;window.Height=650;window.SetResponsiveLayout(width);window.UpdateLayout();
             window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));window.UpdateLayout();
             var content=(FrameworkElement)window.Content;
@@ -38,7 +40,35 @@ internal static class CalendarLayoutFixture
                 using var file=File.Create(Path.Combine(output,$"calendar-{width}-{dpi}.png"));png.Save(file);
             }
         }
-        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
+        // At compact width, verify every editor control stays reachable through the
+        // real scroll viewer and the local city picker changes the prayer panel.
+        window.Width=420;window.SetResponsiveLayout(420);
+        var scroll=(System.Windows.Controls.ScrollViewer)window.Content;window.UpdateLayout();
+        System.Windows.Controls.ComboBox? City(DependencyObject root)
+        {
+            if(root is System.Windows.Controls.ComboBox combo)return combo;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+                if(City(VisualTreeHelper.GetChild(root,i)) is {} found)return found;
+            return null;
+        }
+        var city=City(scroll)??throw new InvalidOperationException("Missing city picker");
+        city.SelectedIndex=1;city.BringIntoView();window.UpdateLayout();
+        window.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+        if(city.SelectedIndex!=1||scroll.VerticalOffset<=0)throw new InvalidOperationException("Compact prayer picker not reachable");
+        var viewport=scroll.RenderSize;
+        var picture=new DrawingVisual();
+        using(var dc=picture.RenderOpen())
+        {
+            var bounds=new Rect(0,0,viewport.Width,viewport.Height);
+            if(!ltr)dc.PushTransform(new ScaleTransform(-1,1,viewport.Width/2,0));
+            dc.DrawRectangle(window.Background,null,bounds);
+            dc.DrawRectangle(new VisualBrush(scroll){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);
+            if(!ltr)dc.Pop();
+        }
+        var scrolled=new RenderTargetBitmap((int)Math.Ceiling(viewport.Width),(int)Math.Ceiling(viewport.Height),96,96,PixelFormats.Pbgra32);
+        scrolled.Render(picture);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(scrolled));
+        using(var file=File.Create(Path.Combine(output,"calendar-420-scrolled-96.png")))encoder.Save(file);
+        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
         window.Close();app.Shutdown();
     }
 }

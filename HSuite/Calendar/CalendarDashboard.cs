@@ -33,7 +33,14 @@ internal sealed class CalendarDashboard : Border
         dial.Width=dial.Height=76;dial.HorizontalAlignment=HorizontalAlignment.Center;clock.Children.Add(dial);
         digital.TextAlignment=TextAlignment.Center;if(SystemParameters.HighContrast)digital.Foreground=SystemColors.WindowTextBrush;clock.Children.Add(digital);
         var timezone=Text("ساعت دستگاه",10);timezone.TextAlignment=TextAlignment.Center;if(SystemParameters.HighContrast)timezone.Foreground=SystemColors.WindowTextBrush;clock.Children.Add(timezone);
-        Grid.SetColumn(clock,2);root.Children.Add(clock);Child=root;Update(DateTime.Now);
+        Grid.SetColumn(clock,2);root.Children.Add(clock);
+        var identity=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed,IsHitTestVisible=false};
+        var name=Text("H.Calendar",24,true);name.TextAlignment=TextAlignment.Center;name.FlowDirection=FlowDirection.LeftToRight;
+        var subtitle=Text("تقویم و برنامه‌ریزی روزانه",13);subtitle.TextAlignment=TextAlignment.Center;
+        if(SystemParameters.HighContrast)name.Foreground=subtitle.Foreground=SystemColors.WindowTextBrush;
+        identity.Children.Add(name);identity.Children.Add(subtitle);Grid.SetColumnSpan(identity,3);root.Children.Add(identity);
+        SizeChanged+=(_,_)=>identity.Visibility=ActualWidth>=640?Visibility.Visible:Visibility.Collapsed;
+        Child=root;Update(DateTime.Now);
     }
     public static string Lunar(DateTime date)
     {
@@ -71,4 +78,3 @@ internal sealed class CalendarDashboard : Border
         }
     }
 }
-

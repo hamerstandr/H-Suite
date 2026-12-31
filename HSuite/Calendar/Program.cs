@@ -215,8 +215,8 @@ public sealed class CalendarWindow : Window
     {
         var panel=new StackPanel{Margin=new Thickness(0,8,0,10)};
         var top=new DockPanel{LastChildFill=true};cityPicker.Margin=new Thickness(0,2,6,2);
-        cityPicker.SetResourceReference(Control.ForegroundProperty,"CalendarInk");
-        cityPicker.SetResourceReference(Control.BackgroundProperty,"CalendarControl");
+        cityPicker.SetResourceReference(Control.ForegroundProperty,SystemColors.WindowTextBrushKey);
+        cityPicker.SetResourceReference(Control.BackgroundProperty,SystemColors.WindowBrushKey);
         cityPicker.SetResourceReference(Control.BorderBrushProperty,"CalendarRim");
         AutomationProperties.SetName(cityPicker,"شهر اوقات شرعی");
         DockPanel.SetDock(cityPicker,Dock.Left);top.Children.Add(cityPicker);
