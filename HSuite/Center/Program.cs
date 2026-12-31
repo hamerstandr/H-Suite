@@ -251,6 +251,7 @@ public static class Program
             Add("تغییر رنگ منو",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet),"theme");
             StudioDirection.AddPicker(section);
             UpdatePanel.Attach(win,section);
+            section.Children.Add(SupportPanel.Build());
         }
         return win;
     }

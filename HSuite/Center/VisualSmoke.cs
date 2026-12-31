@@ -80,10 +80,23 @@ internal static class VisualSmoke
             w.Hide();
         }
         try{
+            SupportPanel.Verify();
+            lines.Add("PASS support panel passive default, formatted card and explicit accessible copy");
             Test(home,"home-narrow",420,540);
             Test(home,"home-wide",780,730);
             home.FlowDirection=FlowDirection.RightToLeft;
             Test(home,"home-rtl",420,540);
+            home.Show(); home.UpdateLayout();
+            var support = Descendants<Expander>(home).Single(e=>Equals(e.Header,SupportPanel.Title));
+            if(support.IsExpanded) throw new InvalidOperationException("Support panel must start collapsed.");
+            support.IsExpanded=true;
+            home.UpdateLayout();
+            ((ScrollViewer)home.Content).ScrollToBottom();
+            home.UpdateLayout();
+            var card=Descendants<TextBox>(support).Single();
+            if(card.ActualWidth<220 || card.ActualHeight<32 || card.Text.Replace(" ","")!=SupportPanel.CardNumber)
+                throw new InvalidOperationException("Support card not readable in compact RTL layout.");
+            Test(home,"home-support-rtl",420,540);
             home.Close();
             var wizard=new ConnectionWizard(output,_=>throw new InvalidOperationException("Unexpected launch"));
             Test(wizard,"wizard",430,510);wizard.Close();
