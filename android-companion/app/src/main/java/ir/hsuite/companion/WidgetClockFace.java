@@ -15,12 +15,7 @@ final class WidgetClockFace {
  static int layout(int group,int script){return LAYOUTS[group][script];}
  static String sample(int face,int script,int hourMode){
    if(face==2)return "◷";
-   boolean stacked=WidgetStyle.prefersStacked(face);
-   String suffix=java.text.DateFormatSymbols.getInstance(java.util.Locale.getDefault()).getAmPmStrings()[1];
-   String text=hourMode==1?(stacked?"1\n54 "+suffix:"1:54 "+suffix):(stacked?"13\n54":"13:54");
-   StringBuilder out=new StringBuilder();int base=script==1?0x6f0:script==2?0x660:48;
-   for(char ch:text.toCharArray())out.append(ch>='0'&&ch<='9'?(char)(base+ch-'0'):ch);
-   return out.toString();
+   return WidgetClockText.format(java.time.LocalTime.of(13,54),script,hourMode,WidgetStyle.prefersStacked(face));
  }
  static CharSequence tint(String text,int id,WidgetStyle.Colors colors){
    if(id!=7&&id!=16)return text;

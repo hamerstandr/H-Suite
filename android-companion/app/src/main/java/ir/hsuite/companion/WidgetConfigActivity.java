@@ -15,6 +15,8 @@ import android.widget.*;
 
 /** Standard Android widget configuration flow: only IDs belonging to this package. */
 public final class WidgetConfigActivity extends Activity {
+ private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+ private final Runnable minutePreview=new Runnable(){public void run(){refresh();previewHandler.postDelayed(this,Math.max(100,WidgetClockText.nextMinute(System.currentTimeMillis())-System.currentTimeMillis()));}};
  private int id;private WidgetStyle value;private TextView previewDate,previewClock,previewDetail;private LinearLayout preview;
  private boolean light,occasionPreview,prayerPreview;private int selectedClock,selectedHourMode;private Button styleSelector;private RadioGroup hourGroup;private int hour24Id,hour12Id;private Dialog styleDialog;private final Map<Integer,LinearLayout> clockTiles=new LinkedHashMap<>();private final Map<Integer,TextView> clockSamples=new LinkedHashMap<>();private Spinner colors,fonts,sizes,numbers,prayerStyles,opacities;private LinearLayout clockSettings,prayerSettings,opacitySettings,previewPrayers;private final java.util.List<TextView> prayerSamples=new ArrayList<>();private Switch compact;private AnalogClock analogPreview;
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -38,7 +40,7 @@ public final class WidgetConfigActivity extends Activity {
     previewDetail=text(preview,count==0?"بدون یادداشت شخصی":LocalCalendar.fa(count)+" رویداد شخصی",14,ink,true);
   }else {
     ZoneId zone=prayer?prefs.city().zone:LocalCalendar.IRAN;
-    TextClock nativeClock=new TextClock(this);nativeClock.setTimeZone(zone.getId());nativeClock.setTextSize(36);nativeClock.setTextColor(ink);nativeClock.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);preview.addView(nativeClock,new LinearLayout.LayoutParams(-1,-2));previewClock=nativeClock;
+    TextView nativeClock=new TextView(this);nativeClock.setIncludeFontPadding(false);nativeClock.setTextSize(36);nativeClock.setTextColor(ink);nativeClock.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);preview.addView(nativeClock,new LinearLayout.LayoutParams(-1,-2));previewClock=nativeClock;
     if(android.os.Build.VERSION.SDK_INT>=31){
       analogPreview=new AnalogClock(this);analogPreview.setDial(Icon.createWithResource(this,R.drawable.widget_clock_dial));analogPreview.setHourHand(Icon.createWithResource(this,R.drawable.widget_clock_hour));analogPreview.setMinuteHand(Icon.createWithResource(this,R.drawable.widget_clock_minute));analogPreview.setTimeZone(zone.getId());
       LinearLayout.LayoutParams clockParams=new LinearLayout.LayoutParams(dp(66),dp(66));clockParams.gravity=Gravity.CENTER;preview.addView(analogPreview,clockParams);
@@ -60,7 +62,7 @@ public final class WidgetConfigActivity extends Activity {
    h24.setId(hour24Id);h12.setId(hour12Id);h24.setText(WidgetStyle.HOUR_MODES[0]);h12.setText(WidgetStyle.HOUR_MODES[1]);h24.setTextColor(ink);h12.setTextColor(ink);h24.setMinHeight(dp(48));h12.setMinHeight(dp(48));
    hourGroup.addView(h24,new RadioGroup.LayoutParams(0,-2,1));hourGroup.addView(h12,new RadioGroup.LayoutParams(0,-2,1));clockSettings.addView(hourGroup,new LinearLayout.LayoutParams(-1,-2));
    hourGroup.check(selectedHourMode==1?hour12Id:hour24Id);hourGroup.setOnCheckedChangeListener((g,v)->{selectedHourMode=v==hour12Id?1:0;refresh();});
-   text(clockSettings,"سبک ارقام ساعت",15,ink,true);numbers=spinner(clockSettings,WidgetStyle.NUMERALS,value.digits);
+   text(clockSettings,"سبک ارقام ساعت",15,ink,true);numbers=spinner(clockSettings,WidgetStyle.NUMERALS,value.digits);if(!PrayerAlarm.exactAllowed(this))text(clockSettings,"برای نمایش مستقل رقم‌ها روی صفحهٔ اصلی، مجوز زمان‌بندی دقیق لازم است؛ بدون آن ساعت زنده از زبان دستگاه استفاده می‌کند.",12,muted,false);
    text(prayerSettings,"سبک نمایش اوقات شرعی",18,ink,true);prayerStyles=spinner(prayerSettings,prayer?WidgetStyle.PRAYER_STYLES:Arrays.copyOf(WidgetStyle.PRAYER_STYLES,2),prayer?value.prayerStyle:Math.min(value.prayerStyle,1));
   }
   text(opacitySettings,"شفافیت ابزارک",18,ink,true);opacities=spinner(opacitySettings,WidgetStyle.OPACITIES,value.opacity);
@@ -69,7 +71,7 @@ public final class WidgetConfigActivity extends Activity {
   styleSelector.setSingleLine(false);styleSelector.setMaxLines(3);styleSelector.setOnClickListener(v->showStylePicker());
   compact=new Switch(this);compact.setText("چینش فشرده");compact.setTextColor(ink);compact.setChecked(value.dense);compact.setMinHeight(dp(48));layout.addView(compact);text(layout,"تنظیم فشرده، جزئیات غیرضروری را کم می‌کند.",12,muted,false);
   AdapterView.OnItemSelectedListener changed=new AdapterView.OnItemSelectedListener(){@Override public void onItemSelected(AdapterView<?> p,View v,int position,long row){refresh();}@Override public void onNothingSelected(AdapterView<?> p){}};colors.setOnItemSelectedListener(changed);fonts.setOnItemSelectedListener(changed);sizes.setOnItemSelectedListener(changed);if(numbers!=null)numbers.setOnItemSelectedListener(changed);if(prayerStyles!=null)prayerStyles.setOnItemSelectedListener(changed);opacities.setOnItemSelectedListener(changed);compact.setOnCheckedChangeListener((b,c)->refresh());
-  Button save=action(page,"ذخیرهٔ ظاهر",true);save.setOnClickListener(v->{if(!owned()){finish();return;}refresh();new WidgetStylePrefs(this).save(id,value);CalendarWidget.update(this,AppWidgetManager.getInstance(this),id);setResult(RESULT_OK,new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish();});
+  Button save=action(page,"ذخیرهٔ ظاهر",true);save.setOnClickListener(v->{if(!owned()){finish();return;}refresh();new WidgetStylePrefs(this).save(id,value);CalendarWidget.update(this,AppWidgetManager.getInstance(this),id);CalendarWidget.scheduleClockRefresh(this);setResult(RESULT_OK,new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish();});
   Button reset=action(page,"بازگشت به پیش‌فرض",false);reset.setOnClickListener(v->{colors.setSelection(0);fonts.setSelection(1);sizes.setSelection(1);selectedClock=0;selectedHourMode=0;if(hourGroup!=null)hourGroup.check(hour24Id);if(numbers!=null)numbers.setSelection(0);if(prayerStyles!=null)prayerStyles.setSelection(0);opacities.setSelection(0);compact.setChecked(false);refresh();});
   Button close=action(page,"لغو",false);close.setOnClickListener(v->finish());
   if(android.os.Build.VERSION.SDK_INT>=30)scroll.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});else scroll.setFitsSystemWindows(true);setContentView(scroll);scroll.requestApplyInsets();refresh();if(state!=null&&state.getBoolean("appearanceOpen"))scroll.post(this::showStylePicker);
@@ -136,21 +138,23 @@ public final class WidgetConfigActivity extends Activity {
   if(!occasionPreview){CalendarPrefs p=new CalendarPrefs(this);previewDetail.setText(p.nextPrayerDisplay(Instant.now()).map(n->value.prayerText(n.prayer.shortLabel(),PrayerTimes.time(n.instant,p.city().zone),"  ")).orElse(p.city().name));if(previewPrayers!=null){previewPrayers.setVisibility(value.showPrayerGrid()?View.VISIBLE:View.GONE);java.util.Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));for(int i=0;i<prayerSamples.size();i++){PrayerTimes.Prayer k=PrayerTimes.DISPLAY[i];TextView cell=prayerSamples.get(i);cell.setText(value.prayerText(k.shortLabel(),PrayerTimes.time(times.get(k),p.city().zone),"\n"));cell.setTextColor(c.ink);cell.setTypeface(type);cell.setTextSize(12);}}}
   if(styleSelector!=null&&!occasionPreview){styleSelector.setText(WidgetStyle.CLOCKS[selectedClock]+"  ‹\n"+WidgetStyle.NUMERALS[value.digits]+" · "+WidgetStyle.HOUR_MODES[value.hourMode]);styleSelector.setContentDescription("انتخاب سبک ساعت، "+WidgetStyle.CLOCKS[selectedClock]);}
   refreshClockGrid(c,type);
-  if(previewClock instanceof TextClock nativeClock){
+  if(!occasionPreview){TextView nativeClock=previewClock;
     android.os.Bundle options=AppWidgetManager.getInstance(this).getAppWidgetOptions(id);
     int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,prayerPreview?356:252);
     int width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,prayerPreview?320:180);
     width=Math.min(width,Math.max(120,(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density)-70));
     WidgetStyle fitted=value.fit(prayerPreview,height,width);boolean small=prayerPreview&&fitted.compactPrayer(height);
-    String format=fitted.clockFormat(prayerPreview,small,height,width);CharSequence styled=WidgetClockFace.tint(format,fitted.clock,c);
+    int script=fitted.numeralScript(java.util.Locale.getDefault().getLanguage());boolean isAnalog=fitted.analog(android.os.Build.VERSION.SDK_INT);java.time.ZoneId zone=prayerPreview?new CalendarPrefs(this).city().zone:LocalCalendar.IRAN;String format=WidgetClockText.format(LocalTime.now(zone),script,fitted.hourMode,!isAnalog&&fitted.stackedClock(prayerPreview,small,height,width));CharSequence styled=WidgetClockRenderer.label(format,fitted.clock,c,fitted.hourMode==1);
     nativeClock.setMaxLines(fitted.stackedClock(prayerPreview,small,height,width)?2:1);
     nativeClock.setTextDirection(View.TEXT_DIRECTION_LTR);nativeClock.setTypeface(WidgetClockFace.typefaceForGroup(this,fitted.displayClockGroup(prayerPreview,small,height,width),fitted.numeralScript(java.util.Locale.getDefault().getLanguage())));nativeClock.setTextScaleX(WidgetClockFace.scale(fitted.clock));
-    nativeClock.setFormat12Hour(styled);nativeClock.setFormat24Hour(styled);nativeClock.setTextSize(fitted.clockSize(prayerPreview,small,height,width));nativeClock.setTextColor(fitted.vividClock()?c.accent:c.ink);
+    nativeClock.setText(styled);nativeClock.setTextSize(fitted.clockSize(prayerPreview,small,height,width));nativeClock.setTextColor(fitted.vividClock()?c.accent:c.ink);
     boolean ring=fitted.ringClock(prayerPreview,small,height,width);nativeClock.setBackgroundResource(WidgetClockFace.decoration(fitted.clock,ring,c));
     LinearLayout.LayoutParams clockBox=(LinearLayout.LayoutParams)nativeClock.getLayoutParams();clockBox.width=ring?dp(120):-1;clockBox.height=ring?dp(120):-2;clockBox.gravity=Gravity.CENTER;nativeClock.setLayoutParams(clockBox);
     boolean show=fitted.analog(android.os.Build.VERSION.SDK_INT)&&analogPreview!=null;nativeClock.setVisibility(View.VISIBLE);if(show){nativeClock.setTextSize(fitted.analogTimeSize(prayerPreview,small,width));nativeClock.setTextColor(c.ink);nativeClock.setBackgroundResource(0);}
     if(analogPreview!=null){analogPreview.setVisibility(show?View.VISIBLE:View.GONE);LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)analogPreview.getLayoutParams();p.width=dp(value.size==0?46:value.size==2?84:66);p.height=p.width;analogPreview.setLayoutParams(p);}
   }
  }
+ @Override protected void onStart(){super.onStart();if(preview!=null){previewHandler.removeCallbacks(minutePreview);previewHandler.postDelayed(minutePreview,Math.max(100,WidgetClockText.nextMinute(System.currentTimeMillis())-System.currentTimeMillis()));}}
+ @Override protected void onStop(){previewHandler.removeCallbacks(minutePreview);super.onStop();}
  @Override public void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(value!=null){state.putInt("palette",value.palette);state.putInt("font",value.font);state.putBoolean("dense",value.dense);state.putInt("size",value.size);state.putInt("clock",value.clock);state.putInt("digits",value.digits);state.putInt("hourMode",value.hourMode);state.putInt("prayerStyle",value.prayerStyle);state.putInt("opacity",value.opacity);state.putBoolean("appearanceOpen",styleDialog!=null&&styleDialog.isShowing());}}
 }

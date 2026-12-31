@@ -93,6 +93,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
    }catch(IllegalArgumentException|NullPointerException ignored){}
  }
  @Override public void onReceive(Context c,Intent intent){
+   if(CalendarWidget.CLOCK_REFRESH.equals(intent.getAction())){CalendarWidget.refreshIndependentClocks(c);return;}
    if(CalendarWidget.REFRESH.equals(intent.getAction())){CalendarWidget.updateAll(c);return;}
    if(ACTION.equals(intent.getAction())){
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;

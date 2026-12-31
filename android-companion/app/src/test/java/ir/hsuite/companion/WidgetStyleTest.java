@@ -92,4 +92,18 @@ public class WidgetStyleTest {
    }
    assertEquals(0,new WidgetStyle(0,1,false,1,0,0,0,99,-1).opacity);
  }
+ @Test public void independentClockUsesExplicitDigitsAndDayPeriod(){
+   assertEquals("12:03 am",WidgetClockText.format(java.time.LocalTime.of(0,3),0,1,false));
+   assertEquals("12:03 pm",WidgetClockText.format(java.time.LocalTime.of(12,3),0,1,false));
+   assertEquals("۹:۰۵ ب.ظ",WidgetClockText.format(java.time.LocalTime.of(21,5),1,1,false));
+   assertEquals("١٢\n٠٣ ص",WidgetClockText.format(java.time.LocalTime.of(0,3),2,1,true));
+   assertEquals("٩:٠٥ م",WidgetClockText.format(java.time.LocalTime.of(21,5),2,1,false));
+   assertEquals("۰۱:۰۲",WidgetClockText.format(java.time.LocalTime.of(1,2),1,0,false));
+   assertEquals("23:59",WidgetClockText.format(java.time.LocalTime.of(23,59),0,0,false));
+   assertEquals("٠٠:٠٠",WidgetClockText.format(java.time.LocalTime.MIDNIGHT,2,0,false));
+   assertEquals(120100L,WidgetClockText.nextMinute(119999L));
+   assertFalse(WidgetClockText.needsIndependentClock(new WidgetStyle(0,1,false,1,4,0,0)));
+   assertTrue(WidgetClockText.needsIndependentClock(new WidgetStyle(0,1,false,1,4,3,0)));
+   assertTrue(WidgetClockText.needsIndependentClock(new WidgetStyle(0,1,false,1,4,0,1)));
+ }
 }

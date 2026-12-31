@@ -10,15 +10,32 @@ import java.util.*;
 
 /** Independent home-screen providers share one read-only local calendar snapshot. */
 public class CalendarWidget extends AppWidgetProvider {
+ static final String CLOCK_REFRESH="ir.hsuite.companion.CALENDAR_CLOCK_REFRESH";
  static final String REFRESH="ir.hsuite.companion.CALENDAR_WIDGET_REFRESH";
  static final Class<?>[] PROVIDERS={CalendarWidget.class,CalendarPrayerWidget.class,CalendarOccasionWidget.class};
- @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){for(int id:ids)update(c,manager,id);scheduleRefresh(c);}
- @Override public void onDisabled(Context c){scheduleRefresh(c);}
- @Override public void onDeleted(Context c,int[] ids){WidgetStylePrefs prefs=new WidgetStylePrefs(c);for(int id:ids)prefs.remove(id);scheduleRefresh(c);}
- @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager manager,int id,android.os.Bundle options){update(c,manager,id);}
+ @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){for(int id:ids)update(c,manager,id);scheduleRefresh(c);scheduleClockRefresh(c);}
+ @Override public void onDisabled(Context c){scheduleRefresh(c);scheduleClockRefresh(c);}
+ @Override public void onDeleted(Context c,int[] ids){WidgetStylePrefs prefs=new WidgetStylePrefs(c);for(int id:ids)prefs.remove(id);scheduleRefresh(c);scheduleClockRefresh(c);}
+ @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager manager,int id,android.os.Bundle options){update(c,manager,id);scheduleClockRefresh(c);}
  static void updateAll(Context c){
    AppWidgetManager m=AppWidgetManager.getInstance(c);
-   for(Class<?> type:PROVIDERS)for(int id:m.getAppWidgetIds(new ComponentName(c,type)))update(c,m,id);scheduleRefresh(c);
+   for(Class<?> type:PROVIDERS)for(int id:m.getAppWidgetIds(new ComponentName(c,type)))update(c,m,id);scheduleRefresh(c);scheduleClockRefresh(c);
+ }
+ // A single non-wakeup minute alarm only for widgets requesting independent formatting.
+ // Never wakes a sleeping device or uses a foreground service. If the existing exact-alarm
+ // permission is absent, retain the native live clock rather than show stale bitmap time.
+ static void scheduleClockRefresh(Context c){
+   AppWidgetManager m=AppWidgetManager.getInstance(c);AlarmManager alarm=c.getSystemService(AlarmManager.class);
+   PendingIntent tick=PendingIntent.getBroadcast(c,641,new Intent(c,PrayerAlarm.class).setAction(CLOCK_REFRESH),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   alarm.cancel(tick);boolean needed=false;WidgetStylePrefs prefs=new WidgetStylePrefs(c);
+   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})for(int id:m.getAppWidgetIds(new ComponentName(c,type)))needed|=WidgetClockText.needsIndependentClock(prefs.get(id));
+   if(!needed||!PrayerAlarm.exactAllowed(c)){tick.cancel();return;}
+   try{alarm.setExact(AlarmManager.RTC,WidgetClockText.nextMinute(System.currentTimeMillis()),tick);}catch(SecurityException denied){tick.cancel();}
+ }
+ static void refreshIndependentClocks(Context c){
+   AppWidgetManager m=AppWidgetManager.getInstance(c);WidgetStylePrefs prefs=new WidgetStylePrefs(c);
+   for(Class<?> type:new Class<?>[]{CalendarWidget.class,CalendarPrayerWidget.class})for(int id:m.getAppWidgetIds(new ComponentName(c,type)))if(WidgetClockText.needsIndependentClock(prefs.get(id)))update(c,m,id);
+   scheduleClockRefresh(c);
  }
  // One non-wakeup refresh alarm, independent of prayer reminders and exact-alarm permission.
  private static void scheduleRefresh(Context c){
@@ -74,6 +91,7 @@ public class CalendarWidget extends AppWidgetProvider {
      String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
      v.removeAllViews(R.id.widget_clock_slot);
      boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
+     boolean independent=WidgetClockText.needsIndependentClock(style)&&PrayerAlarm.exactAllowed(c);
      if(android.os.Build.VERSION.SDK_INT>=31&&analog){
        RemoteViews clock=new RemoteViews(c.getPackageName(),R.layout.widget_clock_analog);
        int size=style.analogDp(full,compact,height);
@@ -84,7 +102,7 @@ public class CalendarWidget extends AppWidgetProvider {
        RemoteViews digital=new RemoteViews(c.getPackageName(),WidgetClockFace.layout(0,script));
        digital.setString(R.id.widget_clock_live,"setTimeZone",zone);digital.setCharSequence(R.id.widget_clock_live,"setFormat12Hour",style.clockFormat());digital.setCharSequence(R.id.widget_clock_live,"setFormat24Hour",style.clockFormat());
        digital.setTextColor(R.id.widget_clock_live,ink);digital.setTextViewTextSize(R.id.widget_clock_live,android.util.TypedValue.COMPLEX_UNIT_SP,style.analogTimeSize(full,compact,width));
-       v.addStableView(R.id.widget_clock_slot,digital,1000+script);v.addStableView(R.id.widget_clock_slot,clock,1100);
+       if(independent)v.addStableView(R.id.widget_clock_slot,WidgetClockRenderer.render(c,style,colors,full,compact,height,width,zone,true),3000+script);else v.addStableView(R.id.widget_clock_slot,digital,1000+script);v.addStableView(R.id.widget_clock_slot,clock,1100);
      }else{
        int script=style.numeralScript(java.util.Locale.getDefault().getLanguage());
        int group=style.displayClockGroup(full,compact,height,width);
@@ -97,7 +115,7 @@ public class CalendarWidget extends AppWidgetProvider {
        clock.setTextColor(R.id.widget_clock_live,style.vividClock()?accent:ink);
        clock.setTextViewTextSize(R.id.widget_clock_live,android.util.TypedValue.COMPLEX_UNIT_SP,style.clockSize(full,compact,height,width));
        int decoration=WidgetClockFace.decoration(style.clock,group==5,colors);if(decoration!=0)clock.setInt(R.id.widget_clock_live,"setBackgroundResource",decoration);
-       if(android.os.Build.VERSION.SDK_INT>=31)v.addStableView(R.id.widget_clock_slot,clock,2000+group*3+script);else v.addView(R.id.widget_clock_slot,clock);
+       if(independent){RemoteViews rendered=WidgetClockRenderer.render(c,style,colors,full,compact,height,width,zone,false);if(android.os.Build.VERSION.SDK_INT>=31)v.addStableView(R.id.widget_clock_slot,rendered,4000+group*3+script);else v.addView(R.id.widget_clock_slot,rendered);}else if(android.os.Build.VERSION.SDK_INT>=31)v.addStableView(R.id.widget_clock_slot,clock,2000+group*3+script);else v.addView(R.id.widget_clock_slot,clock);
      }
      if(full){
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(true,compact,false));

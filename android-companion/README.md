@@ -29,3 +29,8 @@ Native and browser interfaces share the H Suite dark teal/indigo palette, restra
 Tap the current clock style to open a dedicated appearance screen with live preview, 16 faces, Persian/Arabic/English numeral selection, independent 12/24-hour formats, prayer display style and four background opacity levels. Saving changes only the selected widget.
 
 Galaxy A53 / One UI device QA: explicit numeral choices render in the picker, while the live launcher clock can still render device-locale numerals (English in particular). 1.0.31 pins language hints and distinct stable clock identities; the device limitation remains observed. The native live clock and other settings remain functional.
+
+### Independent clock formatting (1.0.32)
+The app formats explicit Persian, Arabic or English numerals and 12-hour markers (ق.ظ/ب.ظ, ص/م, am/pm) independently of the launcher. It rasterizes only the clock face with accessible text; one shared non-wakeup RTC minute alarm runs for independent/12-hour clocks when existing exact-alarm access is available. Without access, use a native live-clock fallback. Prayer alarms and system language are unchanged.
+
+Physical Galaxy A53 / One UI acceptance: English, Arabic and Persian 12-hour clock faces and English 24-hour face visibly verified on the actual home widget. Minute refresh observed; restoring the native default also passed. 103 unit tests, lint and release build passed.
