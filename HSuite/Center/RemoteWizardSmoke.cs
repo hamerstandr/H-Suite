@@ -70,7 +70,7 @@ internal static class RemoteWizardSmoke
                 Check(Complete(trust) is {Approved:true,Remember:true},"explicit checkbox only");
                 using(var caller=new CancellationTokenSource()){
                     var cancel=pane.AskAsync("لغو آزمایشی","نشست قطع شد",life.Token,caller.Token);
-                    caller.Cancel();Check(!Complete(cancel).Approved&&!pane.Pending,"caller cancellation denies");
+                    var cancelledButton=pane.AllowButton;caller.Cancel();cancelledButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(!Complete(cancel).Approved&&!pane.Pending,"caller cancellation denies even a late click");
                 }
                 var timeout=pane.AskAsync("مهلت آزمایشی","پایان",life.Token,duration:TimeSpan.FromMilliseconds(30));
                 Check(!Complete(timeout).Approved&&!pane.Pending,"expired request denies");
