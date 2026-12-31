@@ -318,7 +318,15 @@
         </StackPanel>
         
         <!-- TabControl برای تنظیمات -->
-        <TabControl x:Name="SettingsTabs" SelectedIndex="0" Margin="8" Background="Transparent" BorderThickness="0"><TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
+        <TabControl x:Name="SettingsTabs" SelectedIndex="0" Margin="8" Background="Transparent" BorderThickness="0">
+            <TabControl.Resources><Style TargetType="TabItem" BasedOn="{StaticResource TrafficTab}"/></TabControl.Resources>
+            <TabControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="118" Orientation="Horizontal"/></ItemsPanelTemplate></TabControl.ItemsPanel>
+            <TabControl.Template><ControlTemplate TargetType="TabControl">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <ItemsPresenter Grid.Row="0" KeyboardNavigation.TabNavigation="Once"/>
+                    <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0,3,0,0"/>
+                </Grid>
+            </ControlTemplate></TabControl.Template>
             <TabItem Header="ترافیک زنده" AutomationProperties.Name="جدول ترافیک زنده">
                 <Border Style="{StaticResource TrafficCard}" Margin="4" Padding="8">
                     <Grid>
@@ -337,18 +345,26 @@
                         </Grid>
                         <Grid Grid.Row="2">
                             <DataGrid x:Name="UsageTable" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True" EnableRowVirtualization="True" EnableColumnVirtualization="True" AlternationCount="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="UsageSelection_Changed" RowHeight="NaN" MinRowHeight="36" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="جدول مصرف شبکه هر پردازش">
+                                <DataGrid.CellStyle><Style TargetType="DataGridCell">
+                                    <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch"/></Border></ControlTemplate></Setter.Value></Setter>
+                                    <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource TrafficSelected}"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource TrafficAccent}"/></Trigger></Style.Triggers>
+                                </Style></DataGrid.CellStyle>
+                                <DataGrid.RowStyle><Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridRow"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><DataGridCellsPresenter/></Border></ControlTemplate></Setter.Value></Setter>
+                                </Style></DataGrid.RowStyle>
                                 <DataGrid.Resources>
                                     <Style x:Key="TrafficCellText" TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="7,3"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/><Setter Property="Foreground" Value="{DynamicResource TrafficInk}"/></Style>
                                     <Style x:Key="TrafficNumericText" TargetType="TextBlock" BasedOn="{StaticResource TrafficCellText}"><Setter Property="FlowDirection" Value="LeftToRight"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
                                 </DataGrid.Resources>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="برنامه" Binding="{Binding Application}" ElementStyle="{StaticResource TrafficCellText}" Width="*" MinWidth="125"/>
-                                    <DataGridTextColumn Header="PID" Binding="{Binding PidText}" SortMemberPath="ProcessId" ElementStyle="{StaticResource TrafficNumericText}" Width="88" MinWidth="80"/>
-                                    <DataGridTextColumn Header="دریافت" Binding="{Binding DownloadBytes,StringFormat={}{0:N0}}" SortMemberPath="DownloadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="120" MinWidth="100"/>
-                                    <DataGridTextColumn Header="ارسال" Binding="{Binding UploadBytes,StringFormat={}{0:N0}}" SortMemberPath="UploadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="120" MinWidth="100"/>
-                                    <DataGridTextColumn Header="دریافت/ثانیه" Binding="{Binding DownloadRate,StringFormat={}{0:N0}}" SortMemberPath="DownloadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="115" MinWidth="105"/>
-                                    <DataGridTextColumn Header="ارسال/ثانیه" Binding="{Binding UploadRate,StringFormat={}{0:N0}}" SortMemberPath="UploadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="115" MinWidth="105"/>
-                                    <DataGridTextColumn Header="وضعیت" Binding="{Binding StateText}" ElementStyle="{StaticResource TrafficCellText}" Width="168" MinWidth="150"/>
+                                    <DataGridTextColumn Header="برنامه" Binding="{Binding Application}" ElementStyle="{StaticResource TrafficCellText}" Width="*" MinWidth="118"/>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding PidText}" SortMemberPath="ProcessId" ElementStyle="{StaticResource TrafficNumericText}" Width="66" MinWidth="66"/>
+                                    <DataGridTextColumn Header="دریافت" Binding="{Binding DownloadBytes,StringFormat={}{0:N0}}" SortMemberPath="DownloadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="102" MinWidth="98"/>
+                                    <DataGridTextColumn Header="ارسال" Binding="{Binding UploadBytes,StringFormat={}{0:N0}}" SortMemberPath="UploadBytes" ElementStyle="{StaticResource TrafficNumericText}" Width="102" MinWidth="98"/>
+                                    <DataGridTextColumn Header="دریافت/ثانیه" Binding="{Binding DownloadRate,StringFormat={}{0:N0}}" SortMemberPath="DownloadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="100" MinWidth="98"/>
+                                    <DataGridTextColumn Header="ارسال/ثانیه" Binding="{Binding UploadRate,StringFormat={}{0:N0}}" SortMemberPath="UploadRate" ElementStyle="{StaticResource TrafficNumericText}" Width="100" MinWidth="98"/>
+                                    <DataGridTextColumn Header="وضعیت" Binding="{Binding StateText}" ElementStyle="{StaticResource TrafficCellText}" Width="116" MinWidth="116"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                             <TextBlock x:Name="UsageEmpty" Text="هنوز دادهٔ قابل نمایش وجود ندارد." Foreground="{DynamicResource TrafficMuted}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12"/>

@@ -123,7 +123,7 @@ namespace TrafficWatch
                 if(table.Items.Count!=3||normal.IsEnabled||force.IsEnabled||string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(force)))
                     throw new InvalidOperationException("Fixture data or safe controls");
                 Snap(settings,"settings",440,550);
-                if(table.Columns[0].ActualWidth<125||table.Columns[1].ActualWidth<80||table.Columns.Skip(2).Any(col=>col.ActualWidth<100))
+                if(table.Columns[0].ActualWidth<118||table.Columns[1].ActualWidth<66||table.Columns.Skip(2).Any(col=>col.ActualWidth<98))
                     throw new InvalidOperationException("Usage columns are too narrow");
                 search.Text="۱۲۳۴";
                 if(table.Items.Count!=1||((TrafficUsageRow)table.Items[0]).ProcessId!=1234)
@@ -137,7 +137,10 @@ namespace TrafficWatch
                 table.SelectedIndex=0;
                 // Only render the synthetic confirmed-control appearance. This layout-only window cannot execute any action.
                 normal.IsEnabled=true;force.IsEnabled=true;Value(settings,"UsageSelectionState","برنامهٔ نمونه تأیید شد؛ ابتدا بستن عادی را امتحان کنید.");
+                Snap(settings,"settings-selected-compact",440,550);
                 Snap(settings,"settings-wide",760,620);
+                if(table.ItemContainerGenerator.ContainerFromIndex(0) is not DataGridRow selectedRow || Find<DataGridCell>(selectedRow) is not DataGridCell selectedCell || selectedCell.Background is not SolidColorBrush selectedBrush || selectedBrush.Color != ((SolidColorBrush)settings.FindResource("TrafficSelected")).Color)
+                    throw new InvalidOperationException("Selected row background does not match readable theme");
                 normal.IsEnabled=false;force.IsEnabled=false;
                 report.WriteLine("PASS default live table, H Suite final, Persian PID search, selection and read-only fixture");
                 for(int i=1;i<tabs.Items.Count;i++){tabs.SelectedIndex=i;Snap(settings,"settings-tab-"+i,440,610);}
