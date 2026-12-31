@@ -70,6 +70,7 @@ public sealed class CalendarWindow : Window
     Guid? editing;
     bool restoringSelection;
     readonly Func<bool>? confirmDiscard;
+    readonly Func<SaveFileDialog,bool>? exportDialog;
     static TextBlock Label(string text,int size=14,bool secondary=false)
     {
         var label=new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,4)};
@@ -103,9 +104,9 @@ public sealed class CalendarWindow : Window
         if(editorCard!=null){Grid.SetColumn(editorCard,wide?1:0);Grid.SetRow(editorCard,wide?0:1);}
     }
     public CalendarWindow(CalendarStore store,bool reportStatus=true) : this(store,reportStatus,null) {}
-    internal CalendarWindow(CalendarStore store,bool reportStatus,Func<bool>? confirmDiscard)
+    internal CalendarWindow(CalendarStore store,bool reportStatus,Func<bool>? confirmDiscard,Func<SaveFileDialog,bool>? exportDialog=null)
     {
-        this.store=store;this.confirmDiscard=confirmDiscard;live=reportStatus;remoteCache=new OccasionCache(store.OccasionsFolder);
+        this.store=store;this.confirmDiscard=confirmDiscard;this.exportDialog=exportDialog;live=reportStatus;remoteCache=new OccasionCache(store.OccasionsFolder);
         reminderStore=new CalendarReminderStore(Path.Combine(Path.GetDirectoryName(store.OccasionsFolder)!,"prayer-settings.json"));
         reminderSettings=reminderStore.Load();cityPicker.SelectedItem=CalendarPrayerTimes.Cities.First(c=>c.Name==reminderSettings.City);
         Title="H.Calendar • تقویم و برنامه‌ریزی";
@@ -372,7 +373,7 @@ public sealed class CalendarWindow : Window
         if(HasDraft()){status.Text="ابتدا تغییرات را ذخیره کنید یا کنار بگذارید؛ فقط رویداد ذخیره‌شده قابل انتقال است.";return;}
         if(list.SelectedItem is not CalendarEntry item || item.IsNote){status.Text="ابتدا یک رویداد ذخیره‌شده را انتخاب کنید (یادداشت خصوصی منتقل نمی‌شود).";return;}
         var dialog=new SaveFileDialog{Title="فایل انتقال تودو (فقط عنوان و تاریخ)",Filter="بسته رویداد H Suite (*.hcalendar.json)|*.hcalendar.json",FileName="calendar-task.hcalendar.json",AddExtension=true,DefaultExt=".hcalendar.json"};
-        if(dialog.ShowDialog(this)!=true)return;
+        if(!(exportDialog?.Invoke(dialog)??(dialog.ShowDialog(this)==true)))return;
         try{new CalendarTaskTransfer(1,item.Id,item.Day,item.Title).Write(dialog.FileName);status.Text="آماده است؛ در تودو «ورود رویداد تقویم» را بزنید. متن یادداشت منتقل نشده است.";}
         catch(Exception){status.Text="فایل انتقال ذخیره نشد.";}
     }

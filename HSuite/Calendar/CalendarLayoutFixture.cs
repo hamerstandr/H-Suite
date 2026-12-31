@@ -17,9 +17,10 @@ internal static class CalendarLayoutFixture
         var existing=store.Load().Single();
         var second=new CalendarEntry(Guid.NewGuid(),DateTime.Today,"رویداد دوم","متن دوم",false);
         store.Save([existing,second]);
-        bool permitDiscard=false;int confirmations=0;
-        var window=new CalendarWindow(store,false,()=>{confirmations++;return permitDiscard;}){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
+        bool permitDiscard=false;int confirmations=0,exportRequests=0;bool windowClosed=false;
+        var window=new CalendarWindow(store,false,()=>{confirmations++;return permitDiscard;},_=>{exportRequests++;return false;}){FlowDirection=ltr?FlowDirection.LeftToRight:FlowDirection.RightToLeft,
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-10000,Top=-10000,Opacity=0,ShowInTaskbar=false};
+        window.Closed+=(_,_)=>windowClosed=true;
         window.Show();
         foreach(var width in new[]{420,760,940})
         {
@@ -101,8 +102,14 @@ internal static class CalendarLayoutFixture
         var entries=Find<System.Windows.Controls.ListBox>(scroll).Single();
         var input=Find<System.Windows.Controls.TextBox>(scroll).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="عنوان رویداد یا یادداشت");
         var newButton=Find<System.Windows.Controls.Button>(scroll).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="جدید");
+        var exportButton=Find<System.Windows.Controls.Button>(scroll).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="افزودن به تودو");
         entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==existing.Id);
+        exportButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        if(exportRequests!=1)throw new InvalidOperationException("Saved event export not offered");
         input.Text="پیش‌نویس ویرایش";
+        exportButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        if(exportRequests!=1 || (entries.SelectedItem as CalendarEntry)?.Id!=existing.Id || input.Text!="پیش‌نویس ویرایش" ||
+           !Find<System.Windows.Controls.TextBlock>(scroll).Any(x=>x.Text.Contains("فقط رویداد ذخیره‌شده قابل انتقال است")))throw new InvalidOperationException("Dirty export guard failed");
         var before=confirmations;
         entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==second.Id);
         if((entries.SelectedItem as CalendarEntry)?.Id!=existing.Id || input.Text!="پیش‌نویس ویرایش" || confirmations!=before+1)throw new InvalidOperationException("Selection discarded a draft");
@@ -115,11 +122,12 @@ internal static class CalendarLayoutFixture
         input.Text="پیش‌نویس تازه";permitDiscard=false;
         entries.SelectedItem=entries.Items.OfType<CalendarEntry>().Single(x=>x.Id==existing.Id);
         if(entries.SelectedItem!=null||input.Text!="پیش‌نویس تازه")throw new InvalidOperationException("New draft not preserved");
+        var beforeClose=confirmations;
         window.Close();
-        if(!window.IsLoaded||input.Text!="پیش‌نویس تازه")throw new InvalidOperationException("Window close discarded a draft");
+        if(windowClosed||confirmations!=beforeClose+1||input.Text!="پیش‌نویس تازه")throw new InvalidOperationException("Window close discarded a draft");
         if(store.Load().Count!=2||store.Load().Any(x=>x.Title.StartsWith("پیش‌نویس")))throw new InvalidOperationException("Fixture stored unsaved changes");
         permitDiscard=true;
-        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled; unsaved row selection, new draft and close protected; actual widget at 96, 144, 192 DPI, pin state, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
-        window.Close();app.Shutdown();
+        File.WriteAllText(Path.Combine(output,"report.txt"),"PASS 420, 760, 940: WPF layout render at 96, 144, 192 DPI, compact city picker selected and scrolled; unsaved row selection, new draft, close and stale export protected; actual widget at 96, 144, 192 DPI, pin state, "+(ltr?"LTR":"RTL")+", "+(CalendarVisuals.Dark?"dark":"light")+".");
+        window.Close();if(!windowClosed||confirmations!=beforeClose+2)throw new InvalidOperationException("Confirmed close failed");app.Shutdown();
     }
 }
