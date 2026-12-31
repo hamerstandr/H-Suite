@@ -1,6 +1,11 @@
 # H Suite · TrafficWatch
 
-[راهنمای فارسی نصب، کنترل، پخش روی گوشی و به‌روزرسانی](HSuite/README.md) · [Windows installer builds](https://github.com/hamerstandr/TrafficWatch/actions/workflows/h-suite.yml)
+## Integrated H Suite main
+
+The unified Windows UI now displays disconnected, local network only, Iranian intranet only, and Internet in its dashboard and floating monitor. HTTPS reachability probes are an approximation, not a guarantee of every destination. Periodic checks do not create extra toast notifications. See [current product status](../../docs/PRODUCT-STATUS.fa.md) and [Persian usage](README.fa.md).
+
+
+[راهنمای فارسی نصب، کنترل، پخش روی گوشی و به‌روزرسانی](HSuite/README.md) · [Windows installer builds](https://github.com/hamerstandr/H-Suite/actions/workflows/h-suite.yml)
 
 Version 1.1 adds H.Drop, H.Gallery, H.Clipboard, H.Remote and H.Storage. See [pairing and signing](HSuite/README.md) for private HTTPS setup, transfer limits and the test certificate.
 

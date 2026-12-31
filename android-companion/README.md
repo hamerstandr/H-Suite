@@ -1,5 +1,10 @@
 # H Suite Android companion
 
+## Current integrated build
+
+Android 1.0.14 (versionCode 15) contains the offline Persian calendar, native widgets and optional local prayer reminders, and the browser independent of PC pairing. Bookmark/history access works offline; new web pages need a network. The locally signed QA APK is not a public-store release. 62 unit tests and Gradle release/lint passed; phone installation, widgets and background delivery remain separate physical checks. See [calendar](CALENDAR.fa.md) and [product status](../docs/PRODUCT-STATUS.fa.md).
+
+
 ## راهنمای سه‌گامی
 
 ۱. هر دو دستگاه را به یک شبکهٔ مطمئن وصل کنید و در ابزار دلخواه H Center «جفت‌سازی امن اندروید» را بزنید.

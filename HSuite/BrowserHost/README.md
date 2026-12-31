@@ -1,4 +1,4 @@
-# اتصال استاندارد افزونهٔ مدیر دانلود (۳٫۳٫۰)
+# اتصال استاندارد افزونهٔ مدیر دانلود (۳٫۴٫۰)
 
 این اتصال براساس [Native Messaging کروم](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) و [Native Messaging فایرفاکس](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging) طراحی شده است.
 
