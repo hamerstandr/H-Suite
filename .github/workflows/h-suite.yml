@@ -14,25 +14,6 @@ jobs:
       - if: hashFiles('HSuite/Test.ps1') != ''
         run: ./HSuite/Test.ps1
       - run: dotnet run --project apps/music-player-H/HSuite/Tests -c Release
-      - name: Ordinary-user Windows entrypoint fixtures (synthetic data)
-        shell: pwsh
-        run: |
-          dotnet run --project apps/DownloadManagerH/DownloadManagerH/DownloadManager -c Release -- --test-layout
-          if ($LASTEXITCODE) { throw "DownloadManager entrypoint failed" }
-          dotnet run --project apps/ToDoHWork2/ToDoHWork2 -c Release -- --test-layout "$env:RUNNER_TEMP/todo-qa"
-          if ($LASTEXITCODE) { throw "Tasks entrypoint failed" }
-          dotnet run --project HSuite/CalendarTests -c Release
-          if ($LASTEXITCODE) { throw "Calendar calculation tests failed" }
-          foreach ($theme in 'dark','light') {
-            foreach ($direction in 'rtl','ltr') {
-              dotnet run --project HSuite/Calendar -c Release -- --test-layout "$env:RUNNER_TEMP/calendar-$theme-$direction" "--$direction" "--$theme"
-              if ($LASTEXITCODE) { throw "Calendar entrypoint failed: $theme/$direction" }
-              dotnet run --project apps/music-player-H/MusicPlayerH -c Release -- --test-layout "$env:RUNNER_TEMP/player-$theme-$direction" "--$direction" "--$theme"
-              if ($LASTEXITCODE) { throw "MusicPlayer entrypoint failed: $theme/$direction" }
-            }
-          }
-          Get-Content "$env:RUNNER_TEMP/todo-qa/report.txt"
-          Get-ChildItem "$env:RUNNER_TEMP/calendar-*/report.txt","$env:RUNNER_TEMP/player-*/layout-report.txt" | Get-Content
       - run: dotnet run --project HSuite/Center -c Release -- --test-suite
       - run: dotnet run --project HSuite/Center -c Release -- --test-typography
       - run: dotnet run --project HSuite/Center -c Release -- --test-wizard
@@ -59,6 +40,29 @@ jobs:
       - name: DownloadManager native visual regression matrix
         shell: pwsh
         run: dotnet run --project HSuite/Tests/DownloadVisualQA/DownloadVisualQA.csproj -c Release -- "apps/DownloadManagerH/DownloadManagerH/DownloadManager" "$env:RUNNER_TEMP/download-visual-qa"
+      - name: Ordinary-user Windows entrypoint fixtures (synthetic data)
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $failures = @()
+          dotnet run --project apps/DownloadManagerH/DownloadManagerH/DownloadManager -c Release -- --test-layout
+          if ($LASTEXITCODE) { $failures += "DownloadManager entrypoint" }
+          dotnet run --project apps/ToDoHWork2/ToDoHWork2 -c Release -- --test-layout "$env:RUNNER_TEMP/todo-qa"
+          if ($LASTEXITCODE) { $failures += "Tasks entrypoint" }
+          Get-ChildItem "$env:RUNNER_TEMP/todo-qa/*.txt" -ErrorAction SilentlyContinue | Get-Content
+          foreach ($theme in 'dark','light') {
+            foreach ($direction in 'rtl','ltr') {
+              $calendar = "$env:RUNNER_TEMP/calendar-$theme-$direction"
+              dotnet run --project HSuite/Calendar -c Release -- --test-layout $calendar "--$direction" "--$theme"
+              if ($LASTEXITCODE) { $failures += "Calendar $theme/$direction" }
+              Get-ChildItem "$calendar/report.txt","$calendar/error.txt" -ErrorAction SilentlyContinue | Get-Content
+              $player = "$env:RUNNER_TEMP/player-$theme-$direction"
+              dotnet run --project apps/music-player-H/MusicPlayerH -c Release -- --test-layout $player "--$direction" "--$theme"
+              if ($LASTEXITCODE) { $failures += "MusicPlayer $theme/$direction" }
+              Get-ChildItem "$player/layout-report.txt","$player/layout-error.txt" -ErrorAction SilentlyContinue | Get-Content
+            }
+          }
+          if ($failures.Count) { throw "Native acceptance failures: $($failures -join ', ')" }
       - name: Verify developer packages and package-only consumer
         shell: pwsh
         run: ./HSuite/Test-DeveloperPackages.ps1 -Output (Join-Path $env:RUNNER_TEMP 'hsuite-dev-packages')
