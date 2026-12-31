@@ -188,15 +188,21 @@ namespace TrafficWatch
                 for (int i=0;i<2;i++)
                 {
                     var toast = new View.Toster("آزمون اعلان") { ShowInTaskbar=false, Opacity=0 };
-                    toast.Show();
-                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-                    if (!toast.IsLoaded) throw new InvalidOperationException();
-                    toast.Close();
+                    // Idle can occur after the five-second auto-dismiss timer on a busy desktop.
+                    var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    toast.Loaded += (_, _) => loaded.TrySetResult(toast.IsLoaded);
+                    try
+                    {
+                        toast.Show();
+                        if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15)))
+                            throw new InvalidOperationException("Toast Loaded fired without a loaded window.");
+                    }
+                    finally { if (toast.IsVisible) toast.Close(); }
                 }
                 splash.Close();
                 Shutdown(attempts==1 && pinUnavailable ? 0 : 2);
             }
-            catch (Exception ex) { Trace.TraceError(ex.GetType().Name); Shutdown(1); }
+            catch (Exception ex) { Console.Error.WriteLine("Toast check failed: " + ex); Trace.TraceError(ex.ToString()); Shutdown(1); }
         }
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();

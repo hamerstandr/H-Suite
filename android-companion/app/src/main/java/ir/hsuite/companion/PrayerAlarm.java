@@ -4,12 +4,14 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import java.time.*;
 import java.util.*;
 
 /** Opt-in, single bounded next reminder. On permission denial no sound is forced. */
 public final class PrayerAlarm extends BroadcastReceiver {
- private static final String ACTION="ir.hsuite.companion.PRAYER_REMINDER", CHANNEL="calendar_prayers_v1";
+ private static final String ACTION="ir.hsuite.companion.PRAYER_REMINDER", CHANNEL="calendar_prayers_v1", SILENT_CHANNEL="calendar_prayers_visual_v2";
  static boolean notificationAllowed(Context c){
    NotificationManager manager=c.getSystemService(NotificationManager.class);
    if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
@@ -17,7 +19,10 @@ public final class PrayerAlarm extends BroadcastReceiver {
    NotificationChannel primary=manager.getNotificationChannel(CHANNEL);
    if(primary!=null&&primary.getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
    NotificationChannel local=manager.getNotificationChannel(CHANNEL+"_local");
-   return !new CalendarPrefs(c).audioEnabled()||local==null||local.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+   NotificationChannel visual=manager.getNotificationChannel(SILENT_CHANNEL);
+   return !new CalendarPrefs(c).audioEnabled()||
+       (local==null||local.getImportance()!=NotificationManager.IMPORTANCE_NONE)&&
+       (visual==null||visual.getImportance()!=NotificationManager.IMPORTANCE_NONE);
  }
  static boolean exactAllowed(Context c){return Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms();}
  static PendingIntent alarmIntent(Context c,boolean create){
@@ -39,26 +44,66 @@ public final class PrayerAlarm extends BroadcastReceiver {
    try{if(exactAllowed(c))manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
    catch(SecurityException denied){manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
  }
- static boolean timely(long scheduled,long now){return scheduled>0&&now>=scheduled-30000&&now<=scheduled+15*60*1000L;}
+ static boolean timely(long scheduled,long now){return PrayerAlertPolicy.timely(scheduled,now);}
+ static void recordStatus(Context c,String message){
+   new CalendarPrefs(c).prefs.edit().putString("lastPrayerAudioStatus",message)
+       .putLong("lastPrayerAudioAt",System.currentTimeMillis()).apply();
+ }
+ static boolean fullScreenAllowed(Context c){return Build.VERSION.SDK_INT<34||c.getSystemService(NotificationManager.class).canUseFullScreenIntent();}
+ static void publish(Context c,PrayerTimes.Prayer prayer,long when,boolean custom,String message){
+   if(!notificationAllowed(c))return;
+   NotificationManager manager=c.getSystemService(NotificationManager.class);
+   NotificationChannel sound=new NotificationChannel(CHANNEL,"اوقات شرعی و اذان",NotificationManager.IMPORTANCE_HIGH);
+   sound.setDescription("اعلان وقت انتخابی با صدای معمول اندروید");
+   if(manager.getNotificationChannel(CHANNEL)==null)sound.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+       new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+   NotificationChannel silent=new NotificationChannel(SILENT_CHANNEL,"نمایش هنگام پخش اذان",NotificationManager.IMPORTANCE_HIGH);
+   silent.setDescription("نمایش بدون صدای تکراری در هنگام پخش صدای انتخابی");silent.setSound(null,null);
+   manager.createNotificationChannel(sound);manager.createNotificationChannel(silent);
+   CalendarPrefs p=new CalendarPrefs(c);
+   Intent target=new Intent(c,PrayerAlertActivity.class).putExtra("prayer",prayer.name()).putExtra("when",when)
+       .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId());
+   PendingIntent open=PendingIntent.getActivity(c,640+prayer.ordinal(),target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   Notification.Builder builder=new Notification.Builder(c,custom?SILENT_CHANNEL:CHANNEL)
+       .setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
+       .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+(message.isEmpty()?"":" • "+message))
+       .setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
+       .setVisibility(Notification.VISIBILITY_PRIVATE);
+   if(PrayerAlertPolicy.showFullScreen(prayer.audioPrayer(),p.prefs.getBoolean("prayerFullScreen",true),fullScreenAllowed(c),!message.isEmpty()))builder.setFullScreenIntent(open,true);
+   try{manager.notify(615+prayer.ordinal(),builder.build());}catch(SecurityException ignored){}
+ }
+ static void fallback(Context c,Intent intent,String reason){
+   recordStatus(c,reason);
+   if(intent==null||!"play".equals(intent.getAction()))return;
+   try{
+     PrayerTimes.Prayer prayer=PrayerTimes.Prayer.valueOf(intent.getStringExtra("prayer"));
+     long when=intent.getLongExtra("when",0);
+     if(timely(when,System.currentTimeMillis())&&new CalendarPrefs(c).enabled(prayer)){
+       c.getSystemService(NotificationManager.class).cancel(615+prayer.ordinal());
+       publish(c,prayer,when,false,"پخش فایل انجام نشد");
+     }
+   }catch(IllegalArgumentException|NullPointerException ignored){}
+ }
  @Override public void onReceive(Context c,Intent intent){
    if(CalendarWidget.REFRESH.equals(intent.getAction())){CalendarWidget.updateAll(c);return;}
    if(ACTION.equals(intent.getAction())){
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
      if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))){
-       NotificationManager manager=c.getSystemService(NotificationManager.class);
        boolean customStarted=false;
-       if(prayer.audioPrayer()&&p.audioEnabled()&&PrayerAudioService.allowed(c)){
-         try{c.startForegroundService(new Intent(c,PrayerAudioService.class).setAction("play"));customStarted=true;}catch(RuntimeException ignored){}
+       if(prayer.audioPrayer()&&p.audioEnabled()){
+         String reason=PrayerAudioService.blockReason(c);
+         if(reason.isEmpty()){
+           try{c.startForegroundService(new Intent(c,PrayerAudioService.class).setAction("play")
+                 .putExtra("prayer",prayer.name()).putExtra("when",when));customStarted=true;}
+           catch(RuntimeException denied){reason="اجرای پخش پس‌زمینه توسط اندروید مجاز نبود";}
+         }
+         if(!customStarted)recordStatus(c,reason);
+       }else {
+         NotificationChannel channel=c.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
+         recordStatus(c,channel!=null&&channel.getSound()==null?"صدای کانال اعلان خاموش است؛ صدای هشدار را در تنظیم اذان‌گو فعال کنید":"اعلان معمول؛ پخش فایل انتخابی فعال نیست");
        }
-       String channelId=customStarted?CHANNEL+"_local":CHANNEL;
-       NotificationChannel channel=new NotificationChannel(channelId,"یادآوری اوقات شرعی"+(customStarted?" (فایل محلی) ":""),NotificationManager.IMPORTANCE_DEFAULT);
-       if(customStarted)channel.setSound(null,null);
-       channel.setDescription("صدای اعلان انتخابی اندروید؛ بدون پخش خودکار اذان یا تغییر صدای سیستم");manager.createNotificationChannel(channel);
-       PendingIntent open=PendingIntent.getActivity(c,616,new Intent(c,CalendarActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-       Notification n=new Notification.Builder(c,channelId).setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
-         .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+" (محاسبه تقریبی)").setContentIntent(open).setAutoCancel(true).build();
-       try{manager.notify(615+prayer.ordinal(),n);}catch(SecurityException ignored){}
+       publish(c,prayer,when,customStarted,"");
      }
    }
    schedule(c);CalendarWidget.updateAll(c);
