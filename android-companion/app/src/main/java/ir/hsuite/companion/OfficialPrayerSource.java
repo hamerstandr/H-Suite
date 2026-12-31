@@ -32,7 +32,25 @@ final class OfficialPrayerSource {
  }
  private static SharedPreferences store(Context c){return c.getSharedPreferences("official_prayers_v1",Context.MODE_PRIVATE);}
  static boolean enabled(CalendarPrefs p){return p.prefs.getBoolean(OPT_IN,false);}
- static void setEnabled(CalendarPrefs p,boolean value){p.prefs.edit().putBoolean(OPT_IN,value).apply();}
+ static void setEnabled(Context c,CalendarPrefs p,boolean value){p.prefs.edit().putBoolean(OPT_IN,value).apply();ensureScheduled(c,p);}
+ static void ensureScheduled(Context c,CalendarPrefs p){
+   android.app.job.JobScheduler scheduler=c.getSystemService(android.app.job.JobScheduler.class);if(scheduler==null)return;
+   boolean suitable=OfficialPrayerTable.eligible(enabled(p),Build.VERSION.SDK_INT,OfficialPrayerTable.city(p.city(),p.travelMode())!=null);
+   try{
+     if(!suitable){scheduler.cancel(OfficialPrayerJob.PERIODIC);scheduler.cancel(OfficialPrayerJob.ONLINE);return;}
+     ComponentName target=new ComponentName(c,OfficialPrayerJob.class);
+     if(scheduler.getPendingJob(OfficialPrayerJob.PERIODIC)==null)scheduler.schedule(new android.app.job.JobInfo.Builder(OfficialPrayerJob.PERIODIC,target)
+       .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY).setPeriodic(12*60*60*1000L,2*60*60*1000L).setPersisted(true).build());
+     int year=year(LocalDate.now(p.city().zone));String k=key(OfficialPrayerTable.city(p.city(),p.travelMode()),year);
+     long now=System.currentTimeMillis(),saved=store(c).getLong(k+"_saved",0),last=store(c).getLong(k+"_attempt",0);
+     boolean due=OfficialPrayerTable.due(cache(c,p,year)!=null,now,saved,REFRESH);
+     if(due&&scheduler.getPendingJob(OfficialPrayerJob.ONLINE)==null){
+       long delay=OfficialPrayerTable.retryDelay(now,last,RETRY);
+       scheduler.schedule(new android.app.job.JobInfo.Builder(OfficialPrayerJob.ONLINE,target)
+         .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(delay).setPersisted(true).build());
+     }
+   }catch(RuntimeException ignored){/* User-initiated refresh remains available if scheduling is restricted. */}
+ }
  private static String key(OfficialPrayerTable.CitySource city,int year){return city.id()+"_"+year;}
  private static int year(LocalDate day){return LocalCalendar.fromGregorian(day).year;}
  private static Cache cache(Context c,CalendarPrefs p,int year){
@@ -81,7 +99,8 @@ final class OfficialPrayerSource {
    if(Build.VERSION.SDK_INT<35)return "دریافت جدول رسمی به اندروید ۱۵ یا جدیدتر نیاز دارد؛ "+p.method().label+" (تقریبی)";
    int year=year(day);String k=key(OfficialPrayerTable.city(p.city(),p.travelMode()),year);
    synchronized(IN_FLIGHT){if(IN_FLIGHT.contains(k))return "در حال دریافت جدول رسمی؛ فعلاً "+p.method().label+" (تقریبی)";}
-   return "جدول رسمی "+LocalCalendar.fa(year)+" در دسترس نیست؛ "+p.method().label+" (تقریبی)";
+   if(!connected(c))return "اینترنت در دسترس نیست و جدول ذخیره نشده؛ "+p.method().label+" (تقریبی)";
+   return "جدول رسمی "+LocalCalendar.fa(year)+" هنوز دریافت/تأیید نشده است؛ "+p.method().label+" (تقریبی)";
  }
  private static boolean connected(Context c){
    ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
@@ -90,22 +109,24 @@ final class OfficialPrayerSource {
    NetworkCapabilities caps=cm.getNetworkCapabilities(n);
    return caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
  }
- static void refresh(Context owner,CalendarPrefs prefs,Runnable callback){
-   if(!enabled(prefs)||Build.VERSION.SDK_INT<35)return;
+ static boolean refresh(Context owner,CalendarPrefs prefs,Runnable callback){
+   if(!enabled(prefs)||Build.VERSION.SDK_INT<35)return false;
    Context c=owner.getApplicationContext();PrayerTimes.City city=prefs.city();
    OfficialPrayerTable.CitySource official=OfficialPrayerTable.city(city,prefs.travelMode());
-   if(official==null||!connected(c))return;
+   if(official==null||!connected(c))return false;
    LocalDate today=LocalDate.now(city.zone);int year=year(today);String k=key(official,year);
    SharedPreferences s=store(c);long now=System.currentTimeMillis(),last=s.getLong(k+"_attempt",0);
-   if(now>=last&&now-last<RETRY)return;
+   if(OfficialPrayerTable.retryDelay(now,last,RETRY)>0)return false;
    long saved=s.getLong(k+"_saved",0);
-   if(cache(c,prefs,year)!=null&&now>=saved&&now-saved<REFRESH)return;
-   synchronized(IN_FLIGHT){if(!IN_FLIGHT.add(k))return;}
+   if(!OfficialPrayerTable.due(cache(c,prefs,year)!=null,now,saved,REFRESH))return false;
+   synchronized(IN_FLIGHT){if(!IN_FLIGHT.add(k))return false;}
    s.edit().putLong(k+"_attempt",now).apply();
    WORK.execute(()->{
      boolean updated=false;
      try {
+       if(!enabled(new CalendarPrefs(c)))return;
        URI pdf=resolve(official,year);if(pdf==null)throw new IOException("No published source for selected city and year");
+       if(!enabled(new CalendarPrefs(c)))return;
        File f=File.createTempFile("official-prayers-",".pdf",c.getCacheDir());
        try{
          byte[] data=read(pdf,PDF_LIMIT);
@@ -130,6 +151,7 @@ final class OfficialPrayerSource {
        });
      }
    });
+   return true;
  }
  // Read at most two index pages. A pinned, verified 1405 URL avoids dependency on fragile Liferay HTML.
  private static URI resolve(OfficialPrayerTable.CitySource city,int year)throws IOException{

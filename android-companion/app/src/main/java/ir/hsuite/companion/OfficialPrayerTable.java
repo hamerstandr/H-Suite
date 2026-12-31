@@ -59,6 +59,9 @@ final class OfficialPrayerTable {
    if(travel||!LocalCalendar.IRAN.equals(city.zone))return null;
    return SOURCES.get(normalize(city.name));
  }
+ static boolean eligible(boolean enabled,int sdk,boolean supported){return enabled&&sdk>=35&&supported;}
+ static boolean due(boolean cached,long now,long saved,long maxAge){return !cached||now<saved||now-saved>=maxAge;}
+ static long retryDelay(long now,long last,long retry){return now>=last?Math.max(0,retry-(now-last)):0;}
  static boolean contains(PrayerTimes.Prayer kind){return Arrays.asList(KINDS).contains(kind);}
  static boolean officialHost(URI uri){return uri!=null&&"https".equals(uri.getScheme())&&HOST.equals(uri.getHost())
    &&uri.getRawUserInfo()==null&&(uri.getPort()==-1||uri.getPort()==443)&&uri.getRawFragment()==null

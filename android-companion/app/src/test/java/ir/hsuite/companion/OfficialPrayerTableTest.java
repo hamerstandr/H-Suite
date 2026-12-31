@@ -77,6 +77,11 @@ public class OfficialPrayerTableTest {
    assertFalse(OfficialPrayerTable.header("۱۴۰۴ سال دي در قم شرعي اوقات",1405,10,q));
    assertFalse(OfficialPrayerTable.header("۱۴۰۵ سال دي در تهران شرعي اوقات",1405,10,q));
  }
+ @Test public void refreshPolicyOptInNetworkWorkerAndBackoff(){
+   assertFalse(OfficialPrayerTable.eligible(false,36,true));assertFalse(OfficialPrayerTable.eligible(true,34,true));assertFalse(OfficialPrayerTable.eligible(true,36,false));assertTrue(OfficialPrayerTable.eligible(true,35,true));
+   assertTrue(OfficialPrayerTable.due(false,1000,900,500));assertFalse(OfficialPrayerTable.due(true,1000,900,500));assertTrue(OfficialPrayerTable.due(true,1000,500,500));assertTrue(OfficialPrayerTable.due(true,500,1000,500));
+   assertEquals(400,OfficialPrayerTable.retryDelay(1000,900,500));assertEquals(0,OfficialPrayerTable.retryDelay(1000,500,500));assertEquals(0,OfficialPrayerTable.retryDelay(500,1000,500));
+ }
  @Test public void yearlyCacheRequiresEveryDateAndPreservesOfficialValues(){
    List<int[]> data=new ArrayList<>();
    for(int m=1;m<=12;m++)data.addAll(OfficialPrayerTable.month(rows(QOM,m,QOM_ROW),1405,m,QOM).values());

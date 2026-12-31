@@ -71,7 +71,8 @@ public final class PrayerAlarm extends BroadcastReceiver {
    manager.createNotificationChannel(sound);manager.createNotificationChannel(silent);
    CalendarPrefs p=new CalendarPrefs(c);
    Intent target=new Intent(c,PrayerAlertActivity.class).putExtra("prayer",prayer.name()).putExtra("when",when)
-       .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId());
+       .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId())
+       .putExtra("prayerSource",source(p,prayer,when)).putExtra("prayerWasOfficial",p.prayerIsOfficialAt(Instant.ofEpochMilli(when),prayer));
    PendingIntent open=PendingIntent.getActivity(c,640+prayer.ordinal(),target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
    Notification.Builder builder=new Notification.Builder(c,custom?SILENT_CHANNEL:CHANNEL)
        .setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
