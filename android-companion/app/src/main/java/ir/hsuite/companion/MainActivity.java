@@ -363,7 +363,7 @@ public final class MainActivity extends Activity {
    UiRecovery.render(this::buildHome,()->{compatibility=true;buildHome();},MainActivity::reportStartup);
  }
  private void buildHome(){
-   protectScreen();
+   connectionStep=false;protectScreen();
    disposeBrowser();clearDownloadPage();connectedInfo=null;page=Page.DASHBOARD;scanHost=null;shareOffered=false;
    epoch++;documents.reset();initialDownloads=null;closeSessions();busy=false;discard();layout(true,"","");state(compatibility?"حالت سازگاری":"آمادهٔ اتصال",compatibility?"رابط ساده فعال شد. اتصال امن و جستجو در دسترس است.":"هر دو دستگاه باید در یک شبکهٔ مطمئن باشند.",false,false);
    LinearLayout freeBrowser=card(body,surface);
@@ -387,8 +387,8 @@ public final class MainActivity extends Activity {
    if(savedPc()!=null){
      iconButton(c,"اتصال به رایانهٔ مورد اعتماد","lock",true,this::resumeTrusted);
      iconButton(c,"فراموش کردن رایانه","clear",false,()->{
-       dialog().setTitle("لغو اعتماد روی گوشی").setMessage("اتصال ذخیره‌شده پاک می‌شود. برای لغو از سمت رایانه نیز در H Center گوشی را حذف کنید.")
-           .setNegativeButton("انصراف",null).setPositiveButton("فراموش کن",(d,w)->{getPreferences(MODE_PRIVATE).edit().remove("trustedIp").remove("trustedKeyPin").apply();home();}).show();
+       LinearLayout review=connectionPage("لغو اعتماد روی گوشی","اتصال ذخیره‌شده از گوشی پاک می‌شود. برای لغو اعتماد در رایانه هم گوشی را در H Center حذف کن.");
+       button(review,"فراموش کن",true,()->{getPreferences(MODE_PRIVATE).edit().remove("trustedIp").remove("trustedKeyPin").apply();home();});
      });
    }
 
@@ -434,38 +434,48 @@ public final class MainActivity extends Activity {
    LinearLayout t=vertical();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(10));r.addView(t,p);text(t,title,14,ink,true);text(t,description,12,muted,false);return r;
  }
  private EditText search(LinearLayout host,String hint,ArrayList<View> rows,ArrayList<String> keys){LinearLayout r=row();host.addView(r,new LinearLayout.LayoutParams(-1,-2));EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setTextColor(ink);field.setHintTextColor(muted);field.setTextSize(14);field.setMinHeight(dp(48));field.setPadding(dp(12),0,dp(12),0);if(!compatibility)field.setBackground(focusField());field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);r.addView(field,new LinearLayout.LayoutParams(0,-2,1));Button clear=compact("پاک",false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMarginStart(dp(5));r.addView(clear,p);icon(clear,"clear",false);clear.setContentDescription("پاک کردن جستجو");clear.setOnClickListener(v->field.setText(""));TextView empty=text(host,"موردی پیدا نشد. جستجو را پاک کنید.",13,muted,false);empty.setVisibility(View.GONE);field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){int shown=0;for(int i=0;i<rows.size();i++){boolean match=SearchFilter.matches(keys.get(i),s.toString());rows.get(i).setVisibility(match?View.VISIBLE:View.GONE);if(match)shown++;}empty.setVisibility(shown==0?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});return field;}
+ private boolean connectionStep;
+ private LinearLayout connectionPage(String title,String detail){
+   connectionStep=true;
+   ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(body.getWindowToken(),0);
+   qr.setText("");
+   body.removeAllViews();
+   actions.clear();
+   state(title,detail,false,false);
+   LinearLayout content=card(body,surface);
+   Button cancel=compact("لغو و بازگشت",false);
+   body.addView(cancel,new LinearLayout.LayoutParams(-1,-2));
+   cancel.setOnClickListener(v->{if(connectionStep&&v.isAttachedToWindow())home();});
+   pendingScroll.scrollTo(0,0);
+   return content;
+ }
  private void manualPair(){
-   LinearLayout form=vertical();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+   LinearLayout form=connectionPage("ورود دستی امن","اطلاعات را از صفحهٔ جفت‌سازی رایانه وارد کن.");
    text(form,"نشانی و دو مقدار امنیتی را دقیقاً از صفحهٔ جفت‌سازی رایانه وارد کنید. IP به‌تنهایی اجازهٔ اتصال نمی‌دهد.",14,muted,false);
    EditText ip=input(form,"IP رایانه (مثلاً 192.168.1.2)",1,true);ip.setSingleLine(true);
    EditText port=input(form,"پورت HTTPS",1,true);port.setSingleLine(true);port.setInputType(InputType.TYPE_CLASS_NUMBER);port.setText("17484");
    EditText pin=input(form,"اثرانگشت SHA-256 (۶۴ نویسه)",2,true);pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
    EditText code=input(form,"کد یک‌بارمصرف (۴۸ نویسه)",2,true);code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
-   ScrollView scroll=new ScrollView(this);scroll.addView(form);
-   AlertDialog d=dialog().setTitle("ورود دستی امن").setView(scroll).setNegativeButton("لغو",null).setPositiveButton("ادامه",null).create();
-   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-     try{String payload=Pairing.manualPayload(ip.getText().toString(),port.getText().toString(),pin.getText().toString(),code.getText().toString());qr.setText(payload);pin.setText("");code.setText("");d.dismiss();startPair();}
-     catch(IllegalArgumentException ex){code.setError("IP خصوصی، پورت 17484 و مقادیر امنیتی معتبر لازم‌اند.");}
-   }));d.show();
+   TextView validation=text(form,"",14,theme.error,false);
+   validation.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+   button(form,"ادامه",true,()->{
+     try{String payload=Pairing.manualPayload(ip.getText().toString(),port.getText().toString(),pin.getText().toString(),code.getText().toString());qr.setText(payload);pin.setText("");code.setText("");startPair();}
+     catch(IllegalArgumentException ex){validation.setText("IP خصوصی، پورت 17484 و مقادیر امنیتی معتبر لازم‌اند.");}
+   });
  }
  private void scan(String expectedHost){
    scanHost=expectedHost;
    startActivityForResult(new Intent(this,QrScanActivity.class),QR_SCAN);
  }
  private void discover(){
+   connectionPage("جست‌وجو","رایانه‌های همین شبکه بررسی می‌شوند.");
    final int id=epoch;
    run("در حال یافتن H Suite","فقط شبکهٔ محلی؛ اطلاعات حساب یا فایل منتقل نمی‌شود.",false,()->{
      java.util.List<LanDiscovery.Host> hosts=LanDiscovery.find();
      ui(()->{if(epoch!=id)return;
-       if(hosts.isEmpty()){state("رایانه پیدا نشد","جفت‌سازی را در H Center فعال کنید. در صورت محدودیت شبکه، از QR یا ورود دستی استفاده کنید.",true,false);return;}
+       if(hosts.isEmpty()){home();state("رایانه پیدا نشد","جفت‌سازی را در H Center فعال کنید. در صورت محدودیت شبکه، از QR یا ورود دستی استفاده کنید.",true,false);return;}
        state("رایانه پیدا شد","روی رایانهٔ موردنظر بزن و نشان اتصال را تطبیق بده.",false,false);
-       LinearLayout list=vertical();
-       list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-       list.setPadding(dp(16),dp(8),dp(16),dp(8));
-       ScrollView scroll=new ScrollView(this);
-       scroll.addView(list);
-       AlertDialog devices=dialog().setTitle("رایانه‌های نزدیک").setView(scroll)
-           .setNegativeButton("لغو",null).create();
+       LinearLayout list=connectionPage("رایانه‌های نزدیک","رایانه را انتخاب کن و نشان اتصال را تطبیق بده.");
        for(LanDiscovery.Host host:hosts){
          String action=host.pin==null?"اسکن QR":"اتصال";
          Button device=compact(action+"  •  "+host.ip,false);
@@ -474,31 +484,36 @@ public final class MainActivity extends Activity {
          gap(list,8);
          device.setOnClickListener(v->{
            if(busy||epoch!=id)return;
-           devices.dismiss();
+
            if(host.pin==null)scan(host.ip);
-           else connect(Pairing.nearby(host.ip,host.pin));
+           else reviewComputer(Pairing.nearby(host.ip,host.pin));
          });
        }
-       devices.show();
+
 
      });
    });
  }
  private void startPair(){
    final Pairing p;try{p=Pairing.parse(qr.getText().toString());}catch(Exception e){state("کد جفت‌سازی نامعتبر است","کد کامل HSUITE1 را از QR رایانه وارد کنید.",true,false);return;}
-   dialog().setTitle("گام ۲ از ۳ | تأیید رایانه")
-       .setMessage("نشانی رایانه: "+p.ip+" . فقط در صورت مطابقت با H Center ادامه بده.")
-       .setNegativeButton("لغو",null).setPositiveButton("اتصال",(d,w)->connect(p)).show();
+   reviewComputer(p);
+ }
+ private void reviewComputer(Pairing p){
+   LinearLayout review=connectionPage("تأیید رایانه","فقط اگر نشانی زیر با رایانهٔ موردنظر یکی است، ادامه بده.");
+   wizardStep.setText("گام ۲ از ۳  •  تأیید رایانه");
+   text(review,p.ip,20,ink,true).setTextDirection(View.TEXT_DIRECTION_LTR);
+   text(review,getPreferences(MODE_PRIVATE).getBoolean("shareDeviceIdentity",false)?"اجازهٔ معرفی گوشی برای ثبت اعتماد روشن است. برای تغییر آن برگرد.":"اجازهٔ ثبت اعتماد خاموش است.",14,muted,false);
+   button(review,"تأیید و اتصال",true,()->connect(p));
  }
  private Pairing savedPc(){
    try{return Pairing.saved(getPreferences(MODE_PRIVATE).getString("trustedIp",""),getPreferences(MODE_PRIVATE).getString("trustedKeyPin",""));}
    catch(IllegalArgumentException e){return null;}
  }
- private void resumeTrusted(){Pairing p=savedPc();if(BrowserAccessPolicy.allowTrustedReconnect(page==Page.BROWSER,busy,session!=null,p!=null))connect(p);}
+ private void resumeTrusted(){if(connectionStep)return;Pairing p=savedPc();if(BrowserAccessPolicy.allowTrustedReconnect(page==Page.BROWSER,busy,session!=null,p!=null))connect(p);}
  private void connect(Pairing p){
    if(busy)return;
+   connectionPage("شروع اتصال","در انتظار پاسخ رایانه…");
    wizardStep.setText("گام ۲ از ۳  •  تأیید اتصال");
-   ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(qr.getWindowToken(),0);
    qr.setText("");
    Session next=new Session(p,android.os.SystemClock::elapsedRealtimeNanos);
    pendingSession=next;
@@ -515,7 +530,7 @@ public final class MainActivity extends Activity {
      }));
      ui(()->{
        if(epoch!=id){next.close();return;}
-       session=next;
+       connectionStep=false;session=next;
        pendingSession=null;
        String trustedPin=info.optString("trustedReconnect","");
        if(shareIdentity&&p.code==null&&trustedPin.matches("[0-9A-F]{64}")&&trustedPin.equals(p.observedKeyPin)){
@@ -1121,6 +1136,7 @@ public final class MainActivity extends Activity {
  @android.annotation.SuppressLint("GestureBackNavigation")
  @Override public void onBackPressed(){navigateBack();}
  private void navigateBack(){
+   if(connectionStep&&session==null){home();return;}
    if(page==Page.BROWSER){if(browserFindRow!=null&&browserFindRow.getVisibility()==View.VISIBLE){hideBrowserFind();return;}if(secureBrowser!=null&&secureBrowser.back()){browserShowingStart=false;renderBrowserTab();return;}if(busy)return;if(session!=null)showPage(Page.DASHBOARD);else home();return;}
    if(busy){if(session==null)home();return;}
    switch(SessionHealth.back(session!=null,page==Page.DASHBOARD,PlaybackService.owns(session))){
@@ -1200,7 +1216,7 @@ public final class MainActivity extends Activity {
      if(page==Page.BROWSER)browserPcLost(reason);else{home();state("اتصال پایان یافت",reason,true,false);}
      return;
    }
-   if(page==Page.BROWSER&&!pairing&&"network".equals(kind)){browserPcLost("دسترسی به رایانه برقرار نشد؛ مرور اینترنت گوشی ادامه دارد.");return;}if(pairing){if(pendingSession!=null)pendingSession.close();pendingSession=null;wizardStep.setText("گام ۱ از ۳  •  یافتن دستگاه");}String message=switch(kind){case "security"->"هویت رایانه تأیید نشد. ساعت دستگاه‌ها و QR تازه را بررسی کنید؛ هشدار امنیتی را نادیده نگیرید.";case "expired"->"کد یا مجوز اتصال معتبر نیست. در رایانه جفت‌سازی را دوباره باز کن.";case "denied"->"درخواست رد شد، نشست پایان یافته یا تأیید لازم انجام نشده است. QR یا نشست تازه بسازید.";case "network"->"دسترسی به رایانه برقرار نشد. اتصال Wi-Fi، شبکهٔ یکسان و پنجرهٔ H Suite را بررسی کنید.";case "timeout"->"زمان انتظار پایان یافت. بررسی کنید درخواست رایانه تأیید شده باشد و دوباره تلاش کنید.";case "conflict"->"ابزار موردنظر در رایانه آماده نیست. H Suite مربوطه را بررسی کنید.";default->"عملیات کامل نشد. اتصال و فایل منتخب را بررسی کنید.";};state("عملیات ناموفق",message,true,false);});}
+   if(page==Page.BROWSER&&!pairing&&"network".equals(kind)){browserPcLost("دسترسی به رایانه برقرار نشد؛ مرور اینترنت گوشی ادامه دارد.");return;}if(pairing||connectionStep){if(pendingSession!=null)pendingSession.close();pendingSession=null;home();wizardStep.setText("گام ۱ از ۳  •  یافتن دستگاه");}String message=switch(kind){case "security"->"هویت رایانه تأیید نشد. ساعت دستگاه‌ها و QR تازه را بررسی کنید؛ هشدار امنیتی را نادیده نگیرید.";case "expired"->"کد یا مجوز اتصال معتبر نیست. در رایانه جفت‌سازی را دوباره باز کن.";case "denied"->"درخواست رد شد، نشست پایان یافته یا تأیید لازم انجام نشده است. QR یا نشست تازه بسازید.";case "network"->"دسترسی به رایانه برقرار نشد. اتصال Wi-Fi، شبکهٔ یکسان و پنجرهٔ H Suite را بررسی کنید.";case "timeout"->"زمان انتظار پایان یافت. بررسی کنید درخواست رایانه تأیید شده باشد و دوباره تلاش کنید.";case "conflict"->"ابزار موردنظر در رایانه آماده نیست. H Suite مربوطه را بررسی کنید.";default->"عملیات کامل نشد. اتصال و فایل منتخب را بررسی کنید.";};state("عملیات ناموفق",message,true,false);});}
    finally{ui(()->{if(epoch==id){
      setBusy(documents.pending());
      Runnable first=initialDownloads;initialDownloads=null;
