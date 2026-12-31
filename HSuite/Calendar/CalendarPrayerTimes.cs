@@ -15,7 +15,8 @@ public static class CalendarPrayerTimes
             try{return TimeZoneInfo.FindSystemTimeZoneById(name);}catch(TimeZoneNotFoundException){}catch(InvalidTimeZoneException){}
         return null;
     }
-    static readonly TimeZoneInfo? Iran=FindIran();
+    static TimeZoneInfo? Iran=FindIran();
+    internal static void RefreshIranTimeZone()=>Iran=FindIran();
     static double Rad(double degrees)=>degrees*Math.PI/180;
     static double Minutes(double latitude,double declination,double altitude)
     {

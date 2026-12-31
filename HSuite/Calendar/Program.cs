@@ -25,6 +25,7 @@ public static class Program
 public sealed class CalendarWindow : Window
 {
     readonly CalendarStore store;
+    readonly CalendarWindowsIntegration windowsIntegration;
     readonly OccasionCache remoteCache;
     readonly Dictionary<int,OccasionSnapshot?> snapshots=new();
     readonly System.Threading.CancellationTokenSource fetchCancellation=new();
@@ -137,6 +138,9 @@ public sealed class CalendarWindow : Window
         autoRefresh.Click+=(_,_)=>{try{remoteCache.AutoEnabled=autoRefresh.IsChecked==true;if(remoteCache.AutoEnabled)_=RefreshOccasions(false);}catch(Exception){autoRefresh.IsChecked=remoteCache.AutoEnabled;syncStatus.Text="ذخیره تنظیم به‌روزرسانی ممکن نیست.";}};
         var editor=new StackPanel{FlowDirection=FlowDirection.RightToLeft};var editorTitle=Label("برنامهٔ روز",21);editorTitle.FontWeight=FontWeights.Bold;editor.Children.Add(editorTitle);editor.Children.Add(details);editor.Children.Add(occasions);
         editor.Children.Add(PrayerPanel());
+        windowsIntegration=new CalendarWindowsIntegration(this,store,()=>entries,reportStatus,()=>{
+            CalendarPrayerTimes.RefreshIranTimeZone();alerts?.ResetForClock(reminderSettings,ReminderCity());dashboard.Update(DateTime.Now);
+        });editor.Children.Add(windowsIntegration.Panel);
         editor.Children.Add(Label("رویدادها و یادداشت‌های این روز"));editor.Children.Add(list);AutomationProperties.SetName(list,"رویدادها و یادداشت‌های این روز");list.SelectionChanged+=(_,_)=>SelectEntry();
         editor.Children.Add(Label("عنوان"));editor.Children.Add(title);editor.Children.Add(Label("توضیحات / یادداشت"));editor.Children.Add(note);editor.Children.Add(isNote);
         var actions=new WrapPanel();actions.Children.Add(Btn("جدید",()=>{if(CanLeaveDraft())Clear();}));actions.Children.Add(Btn("ذخیره",Save,true));actions.Children.Add(Btn("حذف",Delete));actions.Children.Add(Btn("افزودن به تودو",Export));
@@ -215,7 +219,7 @@ public sealed class CalendarWindow : Window
             var tooltip=CalendarData.Persian(date)+(isToday?" • امروز":"")+(holiday?" • تعطیل":"")+(cnt>0?" • "+CalendarData.Fa(cnt)+" رویداد یا یادداشت":"")+(ev.Count>0?" • "+string.Join("، ",ev.Select(x=>x.Title)):"");
             b.ToolTip=tooltip;AutomationProperties.SetName(b,tooltip);cards.Children.Add(b);
         }
-        RenderDetails(preserveEditor);
+        RenderDetails(preserveEditor);windowsIntegration.RefreshEntries();
     }
     bool HasDraft()
     {
