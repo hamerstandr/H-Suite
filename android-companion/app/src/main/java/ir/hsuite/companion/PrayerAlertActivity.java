@@ -75,7 +75,7 @@ public final class PrayerAlertActivity extends Activity {
    setContentView(scroll);scroll.requestApplyInsets();
  }
  private static final class InsetsCompat {
-   static void apply(View v,WindowInsets i){android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);}
+   static void apply(View v,WindowInsets i){if(android.os.Build.VERSION.SDK_INT<30)return;android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);}
  }
  /** Original scalable illustration; no reference image pixels or external resources. */
  private static final class Landscape extends View {
