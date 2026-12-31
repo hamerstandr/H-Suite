@@ -9,7 +9,7 @@ public final class PrayerTimes {
    final double dawn,nightfall,isha; public final String label; Method(double d,double m,double i,String l){dawn=d;nightfall=m;isha=i;label=l;} }
  public enum Prayer { FAJR("اذان صبح"), SUNRISE("طلوع آفتاب"), DHUHR("اذان ظهر"), ASR("وقت عصر"), SUNSET("غروب آفتاب"), MAGHRIB("اذان مغرب"), ISHA("وقت عشا"), MIDNIGHT("نیمه‌شب شرعی");
    public final String label; Prayer(String l){label=l;}public boolean alarmable(){return true;} public boolean audioPrayer(){return this!=SUNRISE&&this!=SUNSET&&this!=MIDNIGHT;} public String shortLabel(){return switch(this){case FAJR->"صبح";case SUNRISE->"طلوع";case DHUHR->"ظهر";case SUNSET->"غروب";case MAGHRIB->"مغرب";case MIDNIGHT->"نیمه‌شب";default->label;};}}
- public static final class City {public final String name;public final double latitude,longitude;City(String n,double a,double o){name=n;latitude=a;longitude=o;}}
+ public static final class City {public final String name;public final double latitude,longitude;public final ZoneId zone;City(String n,double a,double o){this(n,a,o,LocalCalendar.IRAN);}City(String n,double a,double o,ZoneId z){if(n==null||n.trim().isEmpty()||!PrayerLocationPolicy.validCoordinates(a,o)||z==null)throw new IllegalArgumentException("City");name=n;latitude=a;longitude=o;zone=z;}}
  public static final City[] CITIES={new City("قم",34.64,50.88),new City("تهران",35.69,51.39),new City("مشهد",36.30,59.60),new City("اصفهان",32.65,51.67),new City("شیراز",29.59,52.58),new City("تبریز",38.08,46.29),new City("اهواز",31.32,48.67),new City("رشت",37.28,49.58),new City("کرج",35.84,50.94),new City("یزد",31.90,54.36),new City("کرمان",30.28,57.08),new City("همدان",34.80,48.52),new City("بندرعباس",27.18,56.27),new City("زاهدان",29.50,60.86),new City("اردبیل",38.25,48.30),new City("ارومیه",37.55,45.08),new City("کرمانشاه",34.31,47.07),new City("بوشهر",28.97,50.84)};
  public static final Prayer[] DISPLAY={Prayer.FAJR,Prayer.SUNRISE,Prayer.DHUHR,Prayer.SUNSET,Prayer.MAGHRIB,Prayer.MIDNIGHT};
  private static double rad(double a){return Math.toRadians(a);}
@@ -19,7 +19,8 @@ public final class PrayerTimes {
  }
  // NOAA fractional year, equation of time and declination.
  private static EnumMap<Prayer,Instant> calculateSolar(LocalDate day,double latitude,double longitude,Method method,ZoneId zone){
-   if(!Double.isFinite(latitude)||!Double.isFinite(longitude)||Math.abs(latitude)>65||Math.abs(longitude)>180)throw new IllegalArgumentException("Coordinates");
+   if(!PrayerLocationPolicy.validCoordinates(latitude,longitude))throw new IllegalArgumentException("Coordinates");
+   if(Math.abs(latitude)>=89.9)return new EnumMap<>(Prayer.class);
    double gamma=2*Math.PI/day.lengthOfYear()*(day.getDayOfYear()-1);
    double eq=229.18*(.000075+.001868*Math.cos(gamma)-.032077*Math.sin(gamma)-.014615*Math.cos(2*gamma)-.040849*Math.sin(2*gamma));
    double decl=.006918-.399912*Math.cos(gamma)+.070257*Math.sin(gamma)-.006758*Math.cos(2*gamma)+.000907*Math.sin(2*gamma)-.002697*Math.cos(3*gamma)+.00148*Math.sin(3*gamma);
@@ -45,15 +46,16 @@ public final class PrayerTimes {
    if(sunset!=null&&dawn!=null&&dawn.isAfter(sunset))values.put(Prayer.MIDNIGHT,sunset.plusSeconds(Duration.between(sunset,dawn).getSeconds()/2));
    return values;
  }
- public static EnumMap<Prayer,Instant> calculate(LocalDate day,City c,Method m){return calculate(day,c.latitude,c.longitude,m,LocalCalendar.IRAN);}
+ public static EnumMap<Prayer,Instant> calculate(LocalDate day,City c,Method m){return calculate(day,c.latitude,c.longitude,m,c.zone);}
  public static final class Next { public final Prayer prayer;public final Instant instant;Next(Prayer p,Instant i){prayer=p;instant=i;} }
  public static Optional<Next> next(Instant now,City city,Method m,Set<Prayer> enabled){
-   LocalDate day=now.atZone(LocalCalendar.IRAN).toLocalDate();Next next=null;
+   LocalDate day=now.atZone(city.zone).toLocalDate();Next next=null;
    for(int d=-1;d<=1;d++)for(var e:calculate(day.plusDays(d),city,m).entrySet())if(e.getKey().alarmable()&&enabled.contains(e.getKey())&&e.getValue().isAfter(now)&&(next==null||e.getValue().isBefore(next.instant)))next=new Next(e.getKey(),e.getValue());
    return Optional.ofNullable(next);
  }
  public static Optional<Next> nextDisplay(Instant now,City city,Method method){
    return next(now,city,method,EnumSet.copyOf(Arrays.asList(DISPLAY)));
  }
- public static String time(Instant instant){return instant==null?"—":LocalCalendar.fa(instant.atZone(LocalCalendar.IRAN).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));}
+ public static String time(Instant instant){return time(instant,LocalCalendar.IRAN);}
+ public static String time(Instant instant,ZoneId zone){return instant==null?"—":LocalCalendar.fa(instant.atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));}
 }

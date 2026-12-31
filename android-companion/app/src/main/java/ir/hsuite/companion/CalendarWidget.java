@@ -28,6 +28,9 @@ public class CalendarWidget extends AppWidgetProvider {
    alarms.cancel(refresh);if(!present){refresh.cancel();return;}
    Instant now=Instant.now();CalendarPrefs p=new CalendarPrefs(c);
    Instant midnight=LocalCalendar.today().plusDays(1).atStartOfDay(LocalCalendar.IRAN).toInstant();
+   Instant prayerMidnight=now.atZone(p.city().zone).toLocalDate().plusDays(1).atStartOfDay(p.city().zone).toInstant();
+   if(prayerMidnight.isBefore(midnight))midnight=prayerMidnight;
+   if(p.travelAvailable()){Instant expiry=Instant.ofEpochMilli(p.travelMeasured()+PrayerLocationPolicy.MAX_AGE_MS+1);if(expiry.isBefore(midnight))midnight=expiry;}
    Instant next=PrayerTimes.nextDisplay(now,p.city(),p.method()).map(n->n.instant).orElse(midnight);
    long when=(next.isBefore(midnight)?next:midnight).toEpochMilli()+1000;
    alarms.set(AlarmManager.RTC,when,refresh);
@@ -41,7 +44,7 @@ public class CalendarWidget extends AppWidgetProvider {
    if(info==null)return;
    boolean full=info.provider.getClassName().equals(CalendarPrayerWidget.class.getName());
    boolean occasionOnly=info.provider.getClassName().equals(CalendarOccasionWidget.class.getName());
-   CalendarPrefs p=new CalendarPrefs(c);LocalDate today=LocalCalendar.today();
+   CalendarPrefs p=new CalendarPrefs(c);LocalDate today=full?LocalDate.now(p.city().zone):LocalCalendar.today();
    LocalCalendar.Date d=LocalCalendar.fromGregorian(today);
    boolean light=c.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).getBoolean("light",false);
    int ink=light?0xff173d35:0xfff4fff9,muted=light?0xff385c54:0xffc7e8db,accent=light?0xff006b49:0xff91f5b9;
@@ -58,19 +61,20 @@ public class CalendarWidget extends AppWidgetProvider {
    }else{
      Instant now=Instant.now();
      Optional<PrayerTimes.Next> next=PrayerTimes.nextDisplay(now,p.city(),p.method());
-     v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant)+"  •  "+p.city().name).orElse(p.city().name+" • اوقات شرعی"));
+     v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name).orElse(p.city().name+" • اوقات شرعی"));
      v.setTextColor(R.id.widget_prayer,accent);
      v.setTextColor(R.id.widget_clock,ink);
      if(full){
+       v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
        v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,compact?26:38);
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,compact?12:16);
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
-       Map<PrayerTimes.Prayer,Instant> times=PrayerTimes.calculate(today,p.city(),p.method());
+       Map<PrayerTimes.Prayer,Instant> times=PrayerTimes.calculate(LocalDate.now(p.city().zone),p.city(),p.method());
        for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
-         v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k)));v.setTextColor(cells[i],selected?accent:ink);}
+         v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k),p.city().zone));v.setTextColor(cells[i],selected?accent:ink);}
        long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);
        v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remaining,"تا وقت بعدی  %s",remaining>0L);
        v.setChronometerCountDown(R.id.widget_countdown,true);

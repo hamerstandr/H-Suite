@@ -27,11 +27,15 @@ public final class PrayerAlarm extends BroadcastReceiver {
  static void schedule(Context c){
    CalendarPrefs p=new CalendarPrefs(c);AlarmManager manager=c.getSystemService(AlarmManager.class);
    PendingIntent old=alarmIntent(c,false);if(old!=null){manager.cancel(old);old.cancel();}
-   p.prefs.edit().remove("scheduledPrayer").remove("scheduledAt").apply();
+   p.prefs.edit().remove("scheduledPrayer").remove("scheduledAt").remove("scheduledLocation").apply();
    if(!notificationAllowed(c)||p.enabled().isEmpty())return;
-   Optional<PrayerTimes.Next> next=PrayerTimes.next(Instant.now(),p.city(),p.method(),p.enabled());if(next.isEmpty())return;
-   long when=next.get().instant.toEpochMilli();PendingIntent pending=alarmIntent(c,true);
-   p.prefs.edit().putString("scheduledPrayer",next.get().prayer.name()).putLong("scheduledAt",when).apply();
+   PrayerTimes.City city=p.city();Instant now=Instant.now();Optional<PrayerTimes.Next> next=PrayerTimes.next(now,city,p.method(),p.enabled());
+   long when=next.map(n->n.instant.toEpochMilli()).orElse(Long.MAX_VALUE);
+   long refresh=now.atZone(city.zone).toLocalDate().plusDays(1).atStartOfDay(city.zone).toInstant().toEpochMilli()+1000;
+   if(p.travelAvailable())refresh=Math.min(refresh,p.travelMeasured()+PrayerLocationPolicy.MAX_AGE_MS+1);
+   PendingIntent pending=alarmIntent(c,true);
+   if(refresh<when){manager.set(AlarmManager.RTC,Math.max(now.toEpochMilli()+1000,refresh),pending);return;}
+   p.prefs.edit().putString("scheduledPrayer",next.get().prayer.name()).putLong("scheduledAt",when).putString("scheduledLocation",PrayerLocationPolicy.key(city)).apply();
    try{if(exactAllowed(c))manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
    catch(SecurityException denied){manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
  }
@@ -41,7 +45,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
    if(ACTION.equals(intent.getAction())){
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
-     if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())){
+     if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))){
        NotificationManager manager=c.getSystemService(NotificationManager.class);
        boolean customStarted=false;
        if(prayer.audioPrayer()&&p.audioEnabled()&&PrayerAudioService.allowed(c)){
@@ -53,10 +57,10 @@ public final class PrayerAlarm extends BroadcastReceiver {
        channel.setDescription("صدای اعلان انتخابی اندروید؛ بدون پخش خودکار اذان یا تغییر صدای سیستم");manager.createNotificationChannel(channel);
        PendingIntent open=PendingIntent.getActivity(c,616,new Intent(c,CalendarActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
        Notification n=new Notification.Builder(c,channelId).setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
-         .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when))+" (محاسبه تقریبی)").setContentIntent(open).setAutoCancel(true).build();
+         .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+" (محاسبه تقریبی)").setContentIntent(open).setAutoCancel(true).build();
        try{manager.notify(615+prayer.ordinal(),n);}catch(SecurityException ignored){}
      }
    }
-   if(!Intent.ACTION_DATE_CHANGED.equals(intent.getAction()))schedule(c);CalendarWidget.updateAll(c);
+   schedule(c);CalendarWidget.updateAll(c);
  }
 }
