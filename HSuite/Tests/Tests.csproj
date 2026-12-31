@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/><Compile Include="RemoteStatusSmoke.cs"/>
+    <Compile Include="Program.cs"/><Compile Include="SingleInstanceSmoke.cs"/><Compile Include="RemoteStatusSmoke.cs"/>
     <ProjectReference Include="../H.UI/H.UI.csproj"/>
   </ItemGroup>
 </Project>

@@ -48,15 +48,17 @@ internal static class MediaHandoff
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
-    static string Name => "HSuite.MediaHandoff.v1."+WindowsIdentity.GetCurrent().User!.Value;
+    static string Name => "HSuite.MediaHandoff.v1."+WindowsIdentity.GetCurrent().User!.Value+"."+System.Diagnostics.Process.GetCurrentProcess().SessionId;
     internal static async Task<bool> SendAsync(string path)
     {
         if(!TryLocal(path,out var full))return false;
-        using var limit=new CancellationTokenSource(2500);
+        using var limit=new CancellationTokenSource(8000);
         try
         {
             using var pipe=new NamedPipeClientStream(".",Name,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Identification);
-            await pipe.ConnectAsync(500,limit.Token);
+            // A second launch may arrive before the first player has created its pipe.
+            // Wait only for the initial connection; never resend an ambiguously delivered request.
+            await pipe.ConnectAsync(6500,limit.Token);
             var bytes=Encoding.UTF8.GetBytes(full);
             if(bytes.Length>8192)return false;
             byte[] count=new byte[4];BinaryPrimitives.WriteInt32LittleEndian(count,bytes.Length);

@@ -194,6 +194,8 @@ namespace MusicPlayerH
             }
         }
 
+        private H.Core.SingleInstance? instance;
+        protected override void OnExit(ExitEventArgs e){instance?.Dispose();base.OnExit(e);}
         private async void OnStart(object sender, StartupEventArgs e)
         {
             PlayerPalette.Install(Resources);
@@ -320,11 +322,19 @@ namespace MusicPlayerH
             if(e.Args.Length==2 && e.Args[0]=="--open-media")
             {
                 if(!MediaHandoff.TryLocal(e.Args[1],out var local)){Shutdown(1);return;}
-                if(await MediaHandoff.SendAsync(local)){Shutdown(0);return;}
                 request=local;
+            }
+            instance=H.Core.SingleInstance.TryEnter("player");
+            if(instance==null){
+                if(request!=null && !await MediaHandoff.SendAsync(request)){
+                    MessageBox.Show("پخش‌کننده باز است. انتقال فایل کامل نشد؛ چند لحظه دیگر دوباره تلاش کنید.","پخش‌کننده H");
+                    Shutdown(1);return;
+                }
+                Shutdown(0);return;
             }
             var player=new MainWindow();
             MainWindow=player;
+            instance.Listen(()=>Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(player))));
             var handoffLife=new CancellationTokenSource();
             player.Closed+=(_,_)=>handoffLife.Cancel();
             _=MediaHandoff.ListenAsync(player.OfferMedia,handoffLife.Token);

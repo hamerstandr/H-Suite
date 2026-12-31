@@ -1,4 +1,6 @@
 using H.Core;
+if(args.Length==3 && args[0]=="--single-instance-probe"){Environment.ExitCode=SingleInstanceSmoke.Probe(args[1],args[2]);return;}
+SingleInstanceSmoke.Run();
 foreach(var code in Enumerable.Range(0,256)){
  if(Bus.Valid(true,(byte)code)!=(code>=1 && code<=4)) throw new Exception("Music protocol");
  if(Bus.Valid(false,(byte)code)!=(code==5 || code==6)) throw new Exception("Queue protocol");

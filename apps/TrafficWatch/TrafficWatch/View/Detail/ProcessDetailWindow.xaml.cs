@@ -76,27 +76,21 @@ namespace TrafficWatch.View.Detail
 
         private void OpenButton_RunAsAdmin_Click(object sender, RoutedEventArgs e)
         {
-            if (Application.Current is App app)
-            {
-                app.FreeMutex();
-                string exe = GetType().Assembly.Location;
-                Process p = new Process
-                {
-                    StartInfo = new ProcessStartInfo(exe, "-processid " + Process.ID)
-                    {
-                        Verb = "runas",
-                    },
-                };
-                try
-                {
-                    bool b = p.Start();
-                    app.TryToExit();
-                }
-                catch (Exception)
-                {
-
-                }
+            if (Application.Current is not App app)return;
+            var exe=Environment.ProcessPath;
+            if(exe==null || !string.Equals(System.IO.Path.GetFileName(exe),"TrafficWatch.exe",StringComparison.OrdinalIgnoreCase)){
+                MessageBox.Show(this,"ابتدا نسخهٔ نصبی پایش ترافیک را باز کنید.","پایش ترافیک");return;
             }
+            var result=TrafficRestart.Request(()=>{
+                var info=new ProcessStartInfo(exe){UseShellExecute=true,Verb="runas",WorkingDirectory=System.IO.Path.GetDirectoryName(exe)!};
+                info.ArgumentList.Add("--restart-after-exit");
+                info.ArgumentList.Add("-processid");
+                info.ArgumentList.Add(Process.ID.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                using var process=System.Diagnostics.Process.Start(info);
+                return process!=null;
+            },app.TryToExit);
+            if(result==TrafficRestart.Result.Failed)
+                MessageBox.Show(this,"اجرای مجدد ممکن نشد؛ نسخهٔ فعلی همچنان باز است.","پایش ترافیک");
         }
 
         private ProcessView process;

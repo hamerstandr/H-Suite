@@ -5,6 +5,7 @@
   <ImplicitUsings>enable</ImplicitUsings>
  </PropertyGroup>
  <ItemGroup>
+  <Compile Include="../../TrafficWatch/Services/Detail/TrafficRestart.cs" Link="TrafficRestart.cs"/>
   <Compile Include="../../TrafficWatch/Services/Detail/StartupDeadline.cs" Link="StartupDeadline.cs"/>
   <Compile Include="../../TrafficWatch/Services/Detail/StartupStatus.cs" Link="StartupStatus.cs"/>
   <Compile Include="../../TrafficWatch/Services/Detail/TrafficAlertLimiter.cs" Link="TrafficAlertLimiter.cs"/>

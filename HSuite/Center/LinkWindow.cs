@@ -222,10 +222,20 @@ public sealed class LinkWindow:Window
     }
     internal static void StartRemembered(Window owner){
         if(ReconnectGrant.Load()?.Active()!=true)return;
-        var window=new LinkWindow("remote"){ShowActivated=false,WindowState=WindowState.Minimized};
-        owner.Closed+=(_,_)=>window.Close();
-        window.Show();
-        _=window.RestoreRemembered();
+        // A separately launched Remote and the remembered Remote share the same gate.
+        var instance=H.Core.SingleInstance.TryEnter("center-remote",signalExisting:false);
+        if(instance==null)return;
+        try
+        {
+            var window=new LinkWindow("remote"){ShowActivated=false,WindowState=WindowState.Minimized};
+            EventHandler closeRemote=(_,_)=>window.Close();
+            owner.Closed+=closeRemote;
+            window.Closed+=(_,_)=>{owner.Closed-=closeRemote;instance.Dispose();};
+            instance.Listen(()=>window.Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(window))));
+            window.Show();
+            _=window.RestoreRemembered();
+        }
+        catch{instance.Dispose();throw;}
     }
     async Task RestoreRemembered(){try{await Launch(true,true);}catch(Exception e){await Stop();status.Text=FriendlyError(e);}}
     void UpdateRemoteSelection(){

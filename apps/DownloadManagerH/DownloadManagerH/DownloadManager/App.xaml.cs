@@ -21,6 +21,7 @@ namespace DownloadManagerH
     public partial class App : Application
     {
         public static string appName = Assembly.GetExecutingAssembly().GetName().Name ?? "DownloadManagerH";
+        private H.Core.SingleInstance? instance;
         private TaskbarIcon? trayIcon;
         private NativeMessagingRegistrar? nativeMessagingRegistrar;
         //private TrafficWatchIntegrationService? _trafficWatchService;
@@ -55,6 +56,8 @@ namespace DownloadManagerH
                 Shutdown(valid ? 0 : 1);
                 return;
             }
+            instance=H.Core.SingleInstance.TryEnter("downloads");
+            if(instance==null){Shutdown();return;}
             StartupUri = new Uri("Windows/MainWindow.xaml", UriKind.Relative);
             Settings.Load(); H.UI.Glass.Install();
             base.OnStartup(e);
@@ -85,6 +88,7 @@ namespace DownloadManagerH
                 }
                 trayIcon.TrayMouseDoubleClick += (s, ev) => ToggleMainWindow();
             }
+            instance.Listen(()=>Dispatcher.BeginInvoke(new Action(()=>H.UI.WindowActivation.Show(MainWindow)),System.Windows.Threading.DispatcherPriority.ContextIdle));
         }
 
         /// <summary>
@@ -279,6 +283,7 @@ namespace DownloadManagerH
             _pluginServer?.Dispose();
             
             trayIcon?.Dispose();
+            instance?.Dispose();
             base.OnExit(e);
         }
     }
