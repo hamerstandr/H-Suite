@@ -48,7 +48,16 @@ public sealed class LinkWindow:Window
     readonly CheckBox allowRemoteFiles=new(){Content="اجازهٔ ارسال و دریافت فایل در نشست اندروید",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly Button clearRemoteFiles=new(){Content="پاک کردن فایل‌های منتخب",Padding=new Thickness(10)};
     readonly TextBlock remoteSelection=new(){Text="فایلی برای ارسال انتخاب نشده است.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
-    ReceivePreferences receivePreferences=ReceivePreferences.Load();
+    ReceivePreferences receivePreferences;
+    readonly InlineApprovalPane approval=new();
+    readonly StackPanel trustedPanel=new(){Visibility=Visibility.Collapsed};
+    readonly TabControl remoteTabs=new();
+    readonly CheckBox allowCompletedSnapshot=new(){Content="نمایش دانلودهای کامل منتخب، فقط با تأیید دریافت هر فایل (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly bool layoutOnly;
+    bool sharingEditable=true;
+    internal TabControl WizardTabs=>remoteTabs;
+    internal InlineApprovalPane WizardApproval=>approval;
+    internal bool OptionalPermissionsOff=>new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads}.All(x=>x.IsChecked!=true);
     readonly Button sendAction=new(){Content="ارسال",Padding=new Thickness(10)};
     readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
     readonly TextBlock dropChoice=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
@@ -56,25 +65,43 @@ public sealed class LinkWindow:Window
     readonly ProgressBar transferBar=new(){Height=14,Minimum=0,Maximum=100,Value=0};
     int transferGeneration;
     readonly Func<string>? summary;
-    public LinkWindow(string name,Func<string>? snapshot=null){
+    public LinkWindow(string name,Func<string>? snapshot=null):this(name,snapshot,false){}
+    internal LinkWindow(string name,Func<string>? snapshot,bool layoutOnly){
+        this.layoutOnly=layoutOnly;receivePreferences=layoutOnly?new ReceivePreferences(@"C:\QA\Received",true):ReceivePreferences.Load();
         summary=snapshot;
         mode=name;
         Title=name switch{"dashboard"=>"داشبورد گوشی","drop"=>"انتقال فایل","remote"=>"کنترل و اشتراک رسانه","clipboard"=>"اشتراک متن","gallery"=>"نگارخانه",_=>"H Suite"};
-        Width=555;Height=755;
+        Width=name=="remote"?680:555;Height=755;
         MinWidth=420;MinHeight=485;
         CenterChrome.Window(this,name=="dashboard"?"server":name);
         IconKit.Track(start,"link");IconKit.Track(nativeStart,"phone");
+        var shell=new DockPanel{Margin=new Thickness(12),LastChildFill=true};
+        Content=shell;
+        var top=new StackPanel();
+        top.Children.Add(CenterChrome.Heading(name=="dashboard"?"server":name,Title,23));
+        top.Children.Add(new TextBlock{Text="ارتباط خصوصی و رمزنگاری‌شده • نشست ۱۵ دقیقه‌ای",Foreground=CenterChrome.Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,8)});
+        var brief=new TextBlock{TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=55,Foreground=CenterChrome.Muted};
+        brief.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Text"){Source=status});
+        top.Children.Add(brief);top.Children.Add(approval);
+        DockPanel.SetDock(top,Dock.Top);shell.Children.Add(top);
         var panel=new StackPanel{Margin=new Thickness(6)};
-        Content=new ScrollViewer{Content=CenterChrome.Card(panel),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        panel.Children.Add(CenterChrome.Heading(name=="dashboard"?"server":name,Title,23));
-        panel.Children.Add(new TextBlock{Text="ارتباط خصوصی و رمزنگاری‌شده • ۱۵ دقیقه\n"+(name switch{
-            "dashboard"=>"نمایش وضعیت برنامه‌های متصل؛ بدون دسترسی به فایل یا کنترل.",
-            "drop"=>"ارسال یا دریافت را انتخاب کنید. هر دریافت به تأیید شما نیاز دارد.",
-            "remote"=>"پخش رسانه و دانلودها را کنترل کنید و با اجازهٔ جداگانه فایل یا موسیقی به اشتراک بگذارید.",
-            "clipboard"=>"هر تبادل متن به تأیید شما در رایانه نیاز دارد.",
-            _=>"فقط عکس‌های انتخابی؛ دریافت‌کننده می‌تواند یک نسخه ذخیره کند."
-        }),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,14)});
-        url.Text=Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
+        var services=mode=="remote"?new StackPanel{Margin=new Thickness(6)}:panel;
+        var permissions=mode=="remote"?new StackPanel{Margin=new Thickness(6)}:panel;
+        var settings=mode=="remote"?new StackPanel{Margin=new Thickness(6)}:panel;
+        var activity=mode=="remote"?new StackPanel{Margin=new Thickness(6)}:panel;
+        ScrollViewer Scroll(StackPanel body)=>new(){Content=CenterChrome.Card(body),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        if(mode=="remote"){
+            void Page(string title,StackPanel body){remoteTabs.Items.Add(new TabItem{Header=title,Content=Scroll(body)});}
+            Page("اتصال",panel);Page("خدمات",services);Page("مجوزها",permissions);Page("تنظیمات",settings);Page("وضعیت",activity);
+            remoteTabs.SelectedIndex=0;shell.Children.Add(remoteTabs);
+            services.Children.Add(CenterChrome.Heading("remote","خدمات گوشی",20));
+            services.Children.Add(new TextBlock{Text="کنترل پخش رایانه و صف دانلود پس از اتصال فعال است؛ خدمات دلخواه را در مجوزها انتخاب کنید. فایل و فهرست پخش فقط در همین نشست به اشتراک گذاشته می‌شوند.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
+            permissions.Children.Add(CenterChrome.Heading("lock","انتخاب خدمات و مجوزها",20));
+            permissions.Children.Add(new TextBlock{Text="همهٔ گزینه‌های اختیاری پیش‌فرض خاموش‌اند. ابتدا انتخاب کنید، سپس از صفحهٔ اتصال نشست را آغاز کنید.",TextWrapping=TextWrapping.Wrap});
+            settings.Children.Add(CenterChrome.Heading("settings","تنظیمات دریافت",20));
+            activity.Children.Add(CenterChrome.Heading("desktop","وضعیت ارتباط و انتقال",20));
+        }else shell.Children.Add(Scroll(panel));
+        url.Text=layoutOnly?"https://192.0.2.10:17484/":Environment.GetEnvironmentVariable("HSUITE_URL")??("https://"+(Environment.GetEnvironmentVariable("HSUITE_LAN_IP")??"localhost")+":17484/");
         TextBlock Step(string caption)=>new(){Text=caption,FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6),TextWrapping=TextWrapping.Wrap};
         if(mode=="drop"){
             IconKit.Track(sendAction,"drop");IconKit.Track(receiveAction,"downloads");
@@ -95,12 +122,12 @@ public sealed class LinkWindow:Window
             receiveAction.Click+=(_,_)=>{if(server!=null)return;dropDirection="receive";dropSelected=Array.Empty<string>();dropChoice.Text="دریافت از گوشی • هر فایل پیش از ذخیره تأیید می‌شود.";};
         }
         if(mode=="remote"){
-            panel.Children.Add(Step("اشتراک فایل با گوشی"));
-            panel.Children.Add(allowRemoteFiles);
-            panel.Children.Add(allowRemoteClipboard);
-            panel.Children.Add(new TextBlock{Text="متن فقط با درخواست مستقیم و تأیید هر بار در رایانه مبادله می‌شود؛ هیچ پایش خودکار کلیپ‌بوردی انجام نمی‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
+            permissions.Children.Add(Step("اشتراک فایل و متن"));
+            permissions.Children.Add(allowRemoteFiles);
+            permissions.Children.Add(allowRemoteClipboard);
+            permissions.Children.Add(new TextBlock{Text="متن فقط با درخواست مستقیم و تأیید هر بار در رایانه مبادله می‌شود؛ هیچ پایش خودکار کلیپ‌بوردی انجام نمی‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
             var fileActions=new StackPanel();
-            panel.Children.Add(fileActions);
+            services.Children.Add(fileActions);
             sendAction.Content="انتخاب فایل برای ارسال به گوشی";
             IconKit.Track(sendAction,"drop");
             fileActions.Children.Add(sendAction);
@@ -126,26 +153,31 @@ public sealed class LinkWindow:Window
             settingsBody.Children.Add(new TextBlock{Text="محل پیش‌فرض دریافت",TextWrapping=TextWrapping.Wrap});settingsBody.Children.Add(folder);
             settingsBody.Children.Add(browse);settingsBody.Children.Add(ask);settingsBody.Children.Add(save);
             settingsBody.Children.Add(new TextBlock{Text="با خاموش‌کردن پرسش نام، نام اصلی محفوظ می‌ماند و تأیید دریافت همچنان لازم است. فایل هم‌نام با شماره ذخیره می‌شود.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)});
-            browse.Click+=(_,_)=>{var pick=new Microsoft.Win32.OpenFolderDialog{Title="پوشهٔ پیش‌فرض فایل دریافتی"};if(Directory.Exists(folder.Text))pick.InitialDirectory=folder.Text;if(pick.ShowDialog(this)==true){if(ReceiveFiles.SafeDirectory(pick.FolderName,true))folder.Text=pick.FolderName;else MessageBox.Show(this,"پوشهٔ محلی معمولی را انتخاب کنید.",Title);}};
+            browse.Click+=(_,_)=>{var pick=new Microsoft.Win32.OpenFolderDialog{Title="پوشهٔ پیش‌فرض فایل دریافتی"};if(Directory.Exists(folder.Text))pick.InitialDirectory=folder.Text;if(pick.ShowDialog(this)==true){if(ReceiveFiles.SafeDirectory(pick.FolderName,true))folder.Text=pick.FolderName;else status.Text="پوشهٔ محلی معمولی را انتخاب کنید.";}};
             var saved=new TextBlock{TextWrapping=TextWrapping.Wrap};
             settingsBody.Children.Add(saved);
-            save.Click+=(_,_)=>{try{var next=new ReceivePreferences(folder.Text,ask.IsChecked!=false);next.Save();receivePreferences=next;saved.Text="تنظیمات دریافت ذخیره شد.";}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){MessageBox.Show(this,"ذخیرهٔ تنظیمات ممکن نشد؛ پوشهٔ محلی را بررسی کنید.",Title);}};
-            panel.Children.Add(new Expander{Header="تنظیمات دریافت",Foreground=CenterChrome.Text,Content=settingsBody,IsExpanded=false,Margin=new Thickness(0,5,0,8)});
+            save.Click+=(_,_)=>{try{var next=new ReceivePreferences(folder.Text,ask.IsChecked!=false);next.Save();receivePreferences=next;saved.Text="تنظیمات دریافت ذخیره شد.";}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){saved.Text="ذخیرهٔ تنظیمات ممکن نشد؛ پوشهٔ محلی را بررسی کنید.";}};
+            if(mode=="remote")settings.Children.Add(settingsBody);else panel.Children.Add(new Expander{Header="تنظیمات دریافت",Foreground=CenterChrome.Text,Content=settingsBody,IsExpanded=false,Margin=new Thickness(0,5,0,8)});
         }
         if(mode is "drop" or "remote"){
-            panel.Children.Add(transferLabel);panel.Children.Add(transferBar);
+            activity.Children.Add(transferLabel);activity.Children.Add(transferBar);
         }
         panel.Children.Add(Step("مرحله ۱ • شبکهٔ مطمئن و نشانی رایانه"));
         panel.Children.Add(url);
         panel.Children.Add(Step("مرحله ۲ • انتخاب روش اتصال"));
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
-        panel.Children.Add(manageTrust);
-        if(mode=="remote"){panel.Children.Add(allowPlaylist);panel.Children.Add(allowDownloadCenter);panel.Children.Add(rememberReconnect);panel.Children.Add(phoneDownloads);
-            panel.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. اگر کلیپ‌بورد را جداگانه فعال کنید، هر تبادل نیازمند تأیید رایانه است. فایل‌های منتخب و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
+        permissions.Children.Add(manageTrust);permissions.Children.Add(trustedPanel);
+        if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(allowCompletedSnapshot);permissions.Children.Add(rememberReconnect);permissions.Children.Add(phoneDownloads);
+            permissions.Children.Add(new TextBlock{Text="اشتراک فایل‌های منتخب و فهرست پخش فقط نشست یک‌باره است. با اعتماد ماندگار، این گزینه‌ها غیرفعال می‌شوند.",Foreground=CenterChrome.Muted,TextWrapping=TextWrapping.Wrap});
+            phoneDownloads.IsEnabled=false;
+            foreach(var check in new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads})if(check.Content is string label){check.Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap};check.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
+            void MatchScope(){bool reusable=rememberReconnect.IsChecked==true;if(reusable){allowRemoteFiles.IsChecked=false;allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;}allowRemoteFiles.IsEnabled=sharingEditable&&!reusable;allowPlaylist.IsEnabled=sharingEditable&&!reusable;allowCompletedSnapshot.IsEnabled=sharingEditable&&!reusable;phoneDownloads.IsEnabled=sharingEditable&&reusable&&allowDownloadCenter.IsChecked==true;if(!phoneDownloads.IsEnabled)phoneDownloads.IsChecked=false;}
+            rememberReconnect.Checked+=(_,_)=>MatchScope();rememberReconnect.Unchecked+=(_,_)=>MatchScope();allowDownloadCenter.Checked+=(_,_)=>MatchScope();allowDownloadCenter.Unchecked+=(_,_)=>MatchScope();
+            permissions.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. اگر کلیپ‌بورد را جداگانه فعال کنید، هر تبادل نیازمند تأیید رایانه است. فایل‌های منتخب و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
-        panel.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
+        activity.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
         nativeStart.Click+=async(_,_)=>{
             nativeStart.IsEnabled=false;start.IsEnabled=false;SetSharingEditable(false);
             try{if(server!=null){if(reconnectGrant!=null)ReconnectGrant.Revoke();await Stop();}else await Launch(true);}
@@ -158,7 +190,8 @@ public sealed class LinkWindow:Window
             catch(Exception e){await Stop();status.Text=FriendlyError(e);}
             finally{start.IsEnabled=true;nativeStart.IsEnabled=true;SetSharingEditable(server==null);}
         };
-        Closed+=async(_,_)=>{life.Cancel();await Stop();};
+        PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape&&approval.Pending){approval.Cancel();e.Handled=true;}};
+        Closed+=async(_,_)=>{approval.Cancel();life.Cancel();if(!layoutOnly)await Stop();};
     }
     internal static void StartRemembered(Window owner){
         if(ReconnectGrant.Load()?.Active()!=true)return;
@@ -173,13 +206,14 @@ public sealed class LinkWindow:Window
             $"{remoteSelected.Length} فایل برای ارسال در نشست اندروید انتخاب شده است.";
     }
     void SetSharingEditable(bool enabled){
+        sharingEditable=enabled;
         sendAction.IsEnabled=enabled;
         receiveAction.IsEnabled=enabled;
-        allowRemoteFiles.IsEnabled=enabled;
+        allowRemoteFiles.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
         allowRemoteClipboard.IsEnabled=enabled;
-        allowPlaylist.IsEnabled=enabled;
-        allowDownloadCenter.IsEnabled=enabled;rememberReconnect.IsEnabled=enabled;phoneDownloads.IsEnabled=enabled;
-        clearRemoteFiles.IsEnabled=enabled;
+        allowPlaylist.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
+        allowDownloadCenter.IsEnabled=enabled;rememberReconnect.IsEnabled=enabled;phoneDownloads.IsEnabled=enabled&&rememberReconnect.IsChecked==true&&allowDownloadCenter.IsChecked==true;
+        clearRemoteFiles.IsEnabled=enabled;allowCompletedSnapshot.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
     }
     async Task Launch(bool native=false,bool restore=false){
         if(restore){
@@ -198,11 +232,12 @@ public sealed class LinkWindow:Window
             if(chosen==null && candidates.Length==1)chosen=candidates[0];
             if(chosen==null)throw new InvalidOperationException("نشانی خصوصی IPv4 رایانه را مانند https://IP:17484/ وارد کنید؛ گوشی و رایانه باید در یک شبکهٔ مطمئن باشند.");
             url.Text="https://"+chosen+":17484/";
-            if(!restore&&MessageBox.Show(this,"نشست خصوصی ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(!restore&&!(await AskInline("شروع نشست خصوصی","نشست ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",acceptText:"شروع نشست")).Approved){status.Text="شروع نشست لغو شد.";return;}
         }
         var address=new Uri(url.Text.Trim());
         if(address.Scheme!="https" || address.PathAndQuery!="/" || address.Fragment!="" || address.UserInfo!="")
             throw new InvalidOperationException("نشانی HTTPS خصوصی و بدون مسیر وارد کنید.");
+        var launchWarnings=new System.Collections.Generic.List<string>();
         var files=Array.Empty<string>();
         bool remoteFilesEnabled=false;
         ManagedDownloadEntry[]? remoteDownloads=null;
@@ -213,13 +248,12 @@ public sealed class LinkWindow:Window
             if(allowDownloadCenter.IsChecked==true){
                 var result=await DownloadCenterPipe.SendAsync(new("list"),life.Token);
                 remoteDownloadCenterEnabled=result is {Ok:true,Entries:not null};
-                if(!remoteDownloadCenterEnabled&&!restore)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Studio را روشن کنید. مرکز دانلود در این نشست فعال نیست.",Title);
+                if(!remoteDownloadCenterEnabled&&!restore)launchWarnings.Add("مدیر دانلود یا سرور داخلی H Studio آماده نیست؛ مرکز دانلود در این نشست فعال نیست.");
             }
-            if(!reusable&&!remoteDownloadCenterEnabled&&MessageBox.Show(this,"فهرست حداکثر ۴۸ دانلود کامل موجود در مدیر دانلود را در این نشست روی گوشی نشان می‌دهید؟ فقط نام و حجم نمایش می‌یابد؛ دریافت هر فایل به تأیید شما نیاز دارد.",
-                Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
-                var snapshot=await ManagedDownloadPipe.ReadAsync(life.Token);
-                if(snapshot==null)MessageBox.Show(this,"مدیر دانلود و سرور داخلی H Suite را روشن کنید، سپس نشست تازه‌ای بسازید. فهرست دانلود در این نشست فعال نیست.",Title);
-                else remoteDownloads=RemoteTransfer.Snapshot(snapshot);
+            if(!reusable&&!remoteDownloadCenterEnabled&&allowCompletedSnapshot.IsChecked==true){
+                var downloaded=await ManagedDownloadPipe.ReadAsync(life.Token);
+                if(downloaded==null)launchWarnings.Add("فهرست دانلود آماده نیست؛ این قابلیت در نشست فعال نیست.");
+                else remoteDownloads=RemoteTransfer.Snapshot(downloaded);
             }
         }
         if(mode=="gallery"){
@@ -232,7 +266,7 @@ public sealed class LinkWindow:Window
         }
         if(!reusable && native && mode=="remote" && allowPlaylist.IsChecked==true){
             var playlist=await ManagedDownloadPipe.ReadPlaylistAsync(life.Token);
-            if(playlist==null)throw new InvalidOperationException("استودیو و پخش‌کننده را باز کنید و ارتباط محلی استودیو را روشن کنید.");
+            if(playlist==null)launchWarnings.Add("پخش‌کننده یا ارتباط محلی استودیو آماده نیست؛ اشتراک موسیقی در این نشست فعال نیست.");
             if(life.IsCancellationRequested)return;
             var tracks=new System.Collections.Generic.List<SharedAudio>();
             foreach(var entry in playlist ?? Array.Empty<ManagedDownloadEntry>()){
@@ -271,14 +305,21 @@ public sealed class LinkWindow:Window
             trustedNotice:reusable?device=>Dispatcher.InvokeAsync(()=>NotifyTrusted(device)).Task:null,
             enroll:reusable&&!restore?async (mark,device,ct)=>{
                 await StopDiscovery();
-                return await Dispatcher.InvokeAsync(()=>{
+                return await Dispatcher.InvokeAsync(async ()=>{
                     var network=ReconnectGrant.NetworkAt(ip);
-                    if(device==null||network==null||ct.IsCancellationRequested||server==null)return false;
-                    if(MessageBox.Show(this,"نشان گوشی را با این نشان تطبیق دهید: "+mark+"\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟ "+(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. " + (directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه بدون تأیید رایانه؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است.") + "":"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است."),
-                        Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes||ct.IsCancellationRequested)return false;
-                    var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));
-                    grant.Save();reconnectGrant=grant;return true;
-                }).Task;
+                    var current=server;
+                    if(device==null||network==null||ct.IsCancellationRequested||current==null)return false;
+                    string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه با تأیید گوشی؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"
+اشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"
+کلیپ‌بورد غیرفعال است.");
+                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با این نشان تطبیق دهید: "+mark+"
+شناسه: "+device[..16]+"
+آیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟
+"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی");
+                    if(!decision.Approved||ct.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server)||ReconnectGrant.NetworkAt(ip)!=network)return false;
+                    try{var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));grant.Save();reconnectGrant=grant;return true;}
+                    catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="ذخیرهٔ اعتماد ممکن نشد؛ مجدداً تلاش کنید.";return false;}
+                }).Task.Unwrap();
             }:null);
         server=app;
         await app.StartAsync(life.Token);
@@ -307,6 +348,7 @@ public sealed class LinkWindow:Window
         if(remoteDownloadCenterEnabled)status.Text+="\nمرکز دانلود گوشی فعال است؛ هر عملیات نیاز به تأیید جداگانه دارد.";
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
         if(remoteDownloads!=null)status.Text+="\nدانلودهای کامل قابل نمایش: "+remoteDownloads.Length+"؛ هر دریافت با اجازهٔ رایانه.";
+        if(launchWarnings.Count>0)status.Text+="\n"+string.Join("\n",launchWarnings);
         _=Expire(app);
     }
     static string FriendlyError(Exception e)=>e switch{
@@ -332,38 +374,43 @@ public sealed class LinkWindow:Window
         var usages=new OidCollection{new Oid("1.3.6.1.5.5.7.3.1")};req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(usages,true));
         return req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1),DateTimeOffset.UtcNow.AddMinutes(15));
     }
+    Task<InlineApprovalPane.Decision> AskInline(string title,string message,CancellationToken caller=default,bool canRemember=false,string? fullText=null,string acceptText="تأیید")
+    {
+        async Task<InlineApprovalPane.Decision> ShowRequest(){
+            if(life.IsCancellationRequested||caller.IsCancellationRequested||approval.Pending)return InlineApprovalPane.Denied;
+            // New requests appear on this existing window, never as a modal message box.
+            if(!layoutOnly&&WindowState==WindowState.Minimized){WindowState=WindowState.Normal;Show();}
+            var result=await approval.AskAsync(title,message,life.Token,caller,canRemember,fullText,acceptText);
+            if(!result.Approved&&status.Text.Length==0)status.Text="درخواست رد شد یا زمان آن به پایان رسید.";
+            return result;
+        }
+        return Dispatcher.CheckAccess()?ShowRequest():Dispatcher.InvokeAsync(ShowRequest).Task.Unwrap();
+    }
     void ManageTrustedPhones(){
-        var dialog=new Window{
-            Owner=this,Title="گوشی‌های مورد اعتماد",Width=420,Height=300,
-            WindowStartupLocation=WindowStartupLocation.CenterOwner
-        };
-        CenterChrome.Window(dialog,"remote");
-        var content=new StackPanel{Margin=new Thickness(16)};
+        if(mode=="remote")remoteTabs.SelectedIndex=2;
+        trustedPanel.Visibility=Visibility.Visible;
         void Refresh(){
-            content.Children.Clear();
-            var phones=TrustedPhones.List();
-            if(ReconnectGrant.Load() is {} grant){
-                var revoke=new Button{Content="لغو اعتماد ماندگار "+grant.Device[..16]};
-                revoke.Click+=async(_,_)=>{if(MessageBox.Show(dialog,"اتصال خودکار لغو و نشست بسته شود؟",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){ReconnectGrant.Revoke();await Stop();Refresh();}};
-                content.Children.Add(revoke);
-            }
-            if(phones.Length==0)content.Children.Add(new TextBlock{Text="گوشی مورد اعتمادی ثبت نشده است."});
-            foreach(var id in phones){
-                var remove=new Button{Content="حذف اعتماد به گوشی  "+id[..16]};
-                remove.Click+=(_,_)=>{
-                    if(MessageBox.Show(dialog,"اعتماد به این گوشی حذف شود؟",Title,
-                            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-                    TrustedPhones.Forget(id);
-                    Refresh();
-                };
-                content.Children.Add(remove);
-            }
+            trustedPanel.Children.Clear();
+            try{
+                var phones=TrustedPhones.List();
+                if(ReconnectGrant.Load() is {} grant){
+                    var revoke=new Button{Content="لغو اعتماد ماندگار "+grant.Device[..16]};
+                    revoke.Click+=async(_,_)=>{if((await AskInline("لغو اعتماد ماندگار","اتصال خودکار لغو و نشست بسته شود؟",acceptText:"لغو اعتماد")).Approved){ReconnectGrant.Revoke();await Stop();Refresh();}};
+                    trustedPanel.Children.Add(revoke);
+                }
+                if(phones.Length==0)trustedPanel.Children.Add(new TextBlock{Text="گوشی مورد اعتمادی ثبت نشده است."});
+                foreach(var id in phones){
+                    var remove=new Button{Content="حذف اعتماد به گوشی  "+id[..16]};
+                    remove.Click+=async(_,_)=>{
+                        if(!(await AskInline("حذف اعتماد","اعتماد به همین گوشی "+id[..16]+" حذف شود؟",acceptText:"حذف اعتماد")).Approved)return;
+                        TrustedPhones.Forget(id);Refresh();
+                    };
+                    trustedPanel.Children.Add(remove);
+                }
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="فهرست گوشی‌های مورد اعتماد در دسترس نیست.";}
         }
         Refresh();
-        dialog.Content=CenterChrome.Card(new ScrollViewer{Content=content});
-        dialog.ShowDialog();
     }
-
     System.Windows.Forms.NotifyIcon? trustedNotice;
 
     bool NotifyTrusted(string id)
@@ -382,64 +429,31 @@ public sealed class LinkWindow:Window
         }
     }
 
-    async Task<bool> ConfirmNearby(string mark, string? deviceId, CancellationToken disconnected){
+    async Task<bool> ConfirmNearby(string mark,string? deviceId,CancellationToken disconnected){
         await StopDiscovery();
-        return await Dispatcher.InvokeAsync(()=>{
-            if(server==null || life.IsCancellationRequested || disconnected.IsCancellationRequested)return false;
-            if(deviceId==null)
-                return MessageBox.Show(this,$"نشان اتصال گوشی\n\u200e{mark}\nفقط اگر همین نشان روی گوشی شماست، اتصال را تأیید کنید.",
-                    Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
-
-            if(TrustedPhones.Contains(deviceId))return NotifyTrusted(deviceId);
-            var prompt=new Window{
-                Owner=this,Title="درخواست اتصال اندروید",SizeToContent=SizeToContent.Height,Width=420,
-                WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize
-            };
-            CenterChrome.Window(prompt,"remote");
-            var content=new StackPanel{Margin=new Thickness(16)};
-            content.Children.Add(new TextBlock{
-                Text="گوشی جدید",FontWeight=FontWeights.SemiBold
-            });
-            content.Children.Add(new TextBlock{
-                Text="شناسهٔ گوشی  "+deviceId[..16],TextWrapping=TextWrapping.Wrap
-            });
-            content.Children.Add(new TextBlock{
-                Text="فقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",
-                TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,4)
-            });
-            content.Children.Add(new TextBlock{
-                Text=mark,FontSize=26,FlowDirection=FlowDirection.LeftToRight,
-                TextAlignment=TextAlignment.Center,Margin=new Thickness(0,4,0,12)
-            });
-            var remember=new CheckBox{
-                Content=new TextBlock{Text="اعتماد به این گوشی و اتصال بعدی فقط با اعلان",TextWrapping=TextWrapping.Wrap},
-                Foreground=CenterChrome.Text,IsChecked=false,
-                Margin=new Thickness(0,0,0,12)
-            };
-            content.Children.Add(remember);
-            var approve=new Button{Content="تأیید اتصال"};
-            approve.Click+=(_,_)=>prompt.DialogResult=true;
-            content.Children.Add(approve);
-            content.Children.Add(new Button{Content="رد درخواست",IsCancel=true});
-            prompt.Content=CenterChrome.Card(content);
-            using var registration=disconnected.Register(() => prompt.Dispatcher.BeginInvoke(new Action(()=>{
-                if(prompt.IsVisible)prompt.Close();
-            })));
-            if(disconnected.IsCancellationRequested || prompt.ShowDialog()!=true ||
-                disconnected.IsCancellationRequested || server==null || life.IsCancellationRequested)return false;
-            if(remember.IsChecked==true){
+        return await Dispatcher.InvokeAsync(async ()=>{
+            var current=server;
+            if(current==null||life.IsCancellationRequested||disconnected.IsCancellationRequested)return false;
+            if(deviceId!=null&&TrustedPhones.Contains(deviceId))return NotifyTrusted(deviceId);
+            var answer=await AskInline("درخواست اتصال اندروید","نشان اتصال گوشی:
+"\u200e"+mark+"\u200e"+(deviceId==null?"":"
+شناسه: "+deviceId[..16])+"
+فقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",disconnected,canRemember:deviceId!=null,acceptText:"تأیید اتصال");
+            if(!answer.Approved||disconnected.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server))return false;
+            if(answer.Remember&&deviceId!=null){
                 try{TrustedPhones.Remember(deviceId);}
-                catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){
-                    MessageBox.Show(this,"شناسهٔ گوشی ذخیره نشد. تأیید این نشست برقرار است.",Title);
-                }
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="شناسهٔ گوشی ذخیره نشد؛ تأیید این نشست برقرار است.";}
             }
-            return true;
-        }).Task;
+            status.Text="گوشی متصل شد.";return true;
+        }).Task.Unwrap();
     }
     async Task<bool> ConfirmNativePair(){
-        // Single-use protocol: stop advertising as soon as a valid pairing code reaches us.
         await StopDiscovery();
-        return await Dispatcher.InvokeAsync(()=>server!=null&&!life.IsCancellationRequested&&MessageBox.Show(this,"به گوشی دارای این کد اجازهٔ اتصال به نشست را می‌دهید؟",Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes).Task;
+        return await Dispatcher.InvokeAsync(async ()=>{
+            var current=server;if(current==null||life.IsCancellationRequested)return false;
+            var answer=await AskInline("درخواست اتصال","به گوشی دارای این کد اجازهٔ اتصال به همین نشست را می‌دهید؟",acceptText:"تأیید اتصال");
+            return answer.Approved&&!life.IsCancellationRequested&&ReferenceEquals(current,server);
+        }).Task.Unwrap();
     }
     async Task StopDiscovery(){
         var current=Interlocked.Exchange(ref discovery,null);
@@ -454,13 +468,14 @@ public sealed class LinkWindow:Window
         catch(OperationCanceledException){}catch(Exception e){await Stop();status.Text=FriendlyError(e);}
     }
     async Task Stop(){
+        approval.Cancel();
         allowDownloadCenter.IsChecked=false;
         transferGeneration++;SetSharingEditable(true);
         if(mode=="remote"){
             trustedNotice?.Dispose();trustedNotice=null;
             allowRemoteFiles.IsChecked=false;
             allowRemoteClipboard.IsChecked=false;
-            allowPlaylist.IsChecked=false;
+            allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;
             remoteSelected=Array.Empty<string>();
             UpdateRemoteSelection();
         }
@@ -484,37 +499,37 @@ public sealed class LinkWindow:Window
             transferLabel.Text=(update.Direction=="send"?"ارسال":"دریافت")+" • "+update.Name+"\n"+phase+" • "+update.Bytes.ToString("N0")+" / "+update.Total.ToString("N0")+" بایت";
         });
     }
-    Task<string?> ApproveUpload(IncomingFile file)=>Dispatcher.InvokeAsync<string?>(()=>{
-        if(server==null||life.IsCancellationRequested)return null;
+    Task<string?> ApproveUpload(IncomingFile file)=>Dispatcher.InvokeAsync(async ()=>{
+        var current=server;if(current==null||life.IsCancellationRequested)return null;
         var prefs=receivePreferences;
-        if(!ReceiveFiles.SafeDirectory(prefs.Folder,false)){MessageBox.Show(this,"پوشهٔ پیش‌فرض دریافت معتبر نیست؛ تنظیمات را بررسی کنید.",Title);return null;}
+        if(!ReceiveFiles.SafeDirectory(prefs.Folder,false)){status.Text="پوشهٔ پیش‌فرض دریافت معتبر نیست؛ تنظیمات را بررسی کنید.";return null;}
         string name=ReceiveFiles.SafeName(file.Name);
         if(prefs.AskName){
-            try{Directory.CreateDirectory(prefs.Folder);}catch(Exception e) when(e is IOException or UnauthorizedAccessException){return null;}
+            if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) دریافت شود؟ پس از تأیید، محل ذخیره را انتخاب کنید.",acceptText:"انتخاب محل ذخیره")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
+            try{Directory.CreateDirectory(prefs.Folder);}catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text="پوشهٔ دریافت در دسترس نیست.";return null;}
             if(!ReceiveFiles.SafeDirectory(prefs.Folder,true))return null;
             var dlg=new Microsoft.Win32.SaveFileDialog{FileName=name,Title="ذخیرهٔ فایل دریافتی • "+file.Size.ToString("N0")+" بایت",OverwritePrompt=false,AddExtension=false};
             if(Directory.Exists(prefs.Folder))dlg.InitialDirectory=prefs.Folder;
             else {var parent=Path.GetDirectoryName(prefs.Folder);if(parent!=null&&Directory.Exists(parent))dlg.InitialDirectory=parent;}
-            if(dlg.ShowDialog(this)!=true)return null;
+            if(dlg.ShowDialog(this)!=true||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
             return ReceiveFiles.SafeTarget(dlg.FileName)?dlg.FileName:null;
         }
-        if(MessageBox.Show(this,"فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) در پوشهٔ پیش‌فرض ذخیره شود؟",Title,
-            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return null;
-        try{return ReceiveFiles.NextPath(prefs.Folder,name);}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return null;}
-    }).Task;
-    Task<string?> Approve(string action,string value)=>Dispatcher.InvokeAsync<string?>(()=>{
-        if(server==null || life.IsCancellationRequested)return null;
+        if(!(await AskInline("دریافت فایل","فایل «"+name+"» ("+file.Size.ToString("N0")+" بایت) در پوشهٔ پیش‌فرض ذخیره شود؟",acceptText:"دریافت فایل")).Approved||!ReferenceEquals(current,server)||life.IsCancellationRequested)return null;
+        try{return ReceiveFiles.NextPath(prefs.Folder,name);}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){status.Text="محل ذخیرهٔ فایل معتبر نیست.";return null;}
+    }).Task.Unwrap();
+    Task<string?> Approve(string action,string value)=>Dispatcher.InvokeAsync(async ()=>{
+        var current=server;if(current==null||life.IsCancellationRequested)return null;
+        bool Valid()=>ReferenceEquals(current,server)&&!life.IsCancellationRequested;
         if(action=="file"){
+            if(!(await AskInline("دریافت فایل","درخواست دریافت فایل "+value+" بایت؛ محل ذخیره را انتخاب کنید.",acceptText:"انتخاب محل ذخیره")).Approved||!Valid())return null;
             var save=new Microsoft.Win32.SaveFileDialog{FileName="received.bin",Title="ذخیرهٔ فایل دریافتی • "+value+" بایت",OverwritePrompt=true};
-            return save.ShowDialog(this)==true && !File.Exists(save.FileName)?save.FileName:null;
+            return save.ShowDialog(this)==true&&Valid()&&!File.Exists(save.FileName)?save.FileName:null;
         }
-        if(action=="download"){
-            return MessageBox.Show(this,"گوشی جفت‌شده می‌خواهد این دانلود کامل را دریافت کند:\n"+value+"\nاجازه می‌دهید؟",
-                Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes?"OK":null;
-        }
+        if(action=="download")
+            return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:
+"+value,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
         if(action.StartsWith("dc_",StringComparison.Ordinal)){
-            if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g && g.Active()
-                && action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
+            if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g&&g.Active()&&action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
             string? message=action switch{
                 "dc_enqueue"=>"این پیوند عمومی به صف دانلود رایانه اضافه و شروع شود؟",
                 "dc_remove"=>"فقط این ردیف از فهرست مدیر دانلود حذف شود؟ فایل رایانه باقی می‌ماند.",
@@ -523,32 +538,21 @@ public sealed class LinkWindow:Window
                 "dc_stream"=>"پخش ویدیو/صوت این فایل در همین نشست گوشی مجاز شود؟",
                 _=>null};
             if(message==null)return null;
-            return MessageBox.Show(this,message+"\n\n"+value,Title,
-                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes&&server!=null?"OK":null;
+            return (await AskInline("درخواست مرکز دانلود",message+"
+
+"+value,acceptText:action=="dc_delete"?"انتقال به سطل بازیافت":"تأیید عملیات")).Approved&&Valid()?"OK":null;
         }
-        if(action is not ("read" or "write") || (reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
+        if(action is not ("read" or "write")||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         bool read=action=="read";
         string text;
-        try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){return null;}
+        try{text=read?Clipboard.GetText():value;}catch(System.Runtime.InteropServices.ExternalException){status.Text="کلیپ‌بورد در دسترس نیست؛ دوباره تلاش کنید.";return null;}
         if(text.Length>8192)return null;
         string prompt=read?"این متن را به گوشی جفت‌شده ارسال می‌کنید؟":"متن کلیپ‌بورد رایانه جایگزین شود؟";
-        // Show the entire immutable text, not merely a truncated preview. Approval is per exchange.
-        var dialog=new Window{Owner=this,Title="تأیید اشتراک متن",Width=520,Height=380,MinWidth=340,MinHeight=280,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-        CenterChrome.Window(dialog,"clipboard");
-        var layout=new DockPanel{Margin=new Thickness(12),LastChildFill=true};
-        var heading=new TextBlock{Text=prompt+" ("+text.Length.ToString("N0")+" نویسه)",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};
-        DockPanel.SetDock(heading,Dock.Top);layout.Children.Add(heading);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
-        var deny=new Button{Content="لغو",IsCancel=true,MinWidth=94,Margin=new Thickness(4)};
-        var allow=new Button{Content=read?"ارسال همین متن":"جایگزینی متن",MinWidth=124,Margin=new Thickness(4)};
-        deny.Click+=(_,_)=>dialog.DialogResult=false;allow.Click+=(_,_)=>dialog.DialogResult=true;
-        actions.Children.Add(deny);actions.Children.Add(allow);DockPanel.SetDock(actions,Dock.Bottom);layout.Children.Add(actions);
-        var preview=new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8),AcceptsReturn=true};
-        layout.Children.Add(preview);dialog.Content=CenterChrome.Card(layout);dialog.Loaded+=(_,_)=>deny.Focus();
-        if(dialog.ShowDialog()!=true||server==null||life.IsCancellationRequested||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
-        try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){return null;}
+        var answer=await AskInline("تأیید اشتراک متن",prompt+" ("+text.Length.ToString("N0")+" نویسه)",fullText:text,acceptText:read?"ارسال همین متن":"جایگزینی متن");
+        if(!answer.Approved||!Valid()||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
+        try{if(!read)Clipboard.SetText(text);}catch(System.Runtime.InteropServices.ExternalException){status.Text="عملیات کلیپ‌بورد انجام نشد.";return null;}
         return read?text:"OK";
-    }).Task;
+    }).Task.Unwrap();
     internal static WebApplication Create(string mode,string[] files,string key,IPAddress ip,X509Certificate2? cert,Func<string,string,Task<string?>> confirm,Func<string>? snapshot=null,Func<Task<bool>>? confirmPair=null,SharedAudio? audio=null,int port=17484,bool remoteFilesEnabled=false,ManagedDownloadEntry[]? completedDownloads=null,string dropDirection="both",Func<IncomingFile,Task<string?>>? receiveApproval=null,Action<TransferUpdate>? progress=null,Func<string,string?,CancellationToken,Task<bool>>? confirmNearby=null,SharedAudio[]? playlist=null,bool remoteDownloadCenterEnabled=false,Func<DownloadCenterRequest,CancellationToken,Task<DownloadCenterReply?>>? downloadCenterExchange=null,bool remoteClipboardEnabled=false,
         Func<ReconnectGrant?>? reconnect=null,Func<string,Task<bool>>? trustedNotice=null,
         Func<string,string?,CancellationToken,Task<bool>>? enroll=null)

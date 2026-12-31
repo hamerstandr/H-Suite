@@ -98,6 +98,7 @@ internal static class TypographySmoke
             }
             finally{window.Close();}
         }
+        RemoteWizardSmoke.Run(app);
     }
     private static void ValidateTabChrome(TabControl tabs)
     {
