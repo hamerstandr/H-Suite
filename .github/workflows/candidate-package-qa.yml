@@ -1,0 +1,23 @@
+name: Candidate package-only QA
+on:
+  push:
+    branches: ['qa/release-1.2.20-20261231']
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify both candidate packages without publishing
+        shell: pwsh
+        run: ./HSuite/Test-DeveloperPackages.ps1 -Output (Join-Path $env:RUNNER_TEMP 'hsuite-dev-packages')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-1.2.20-development-libraries
+          path: ${{ runner.temp }}/hsuite-dev-packages/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
