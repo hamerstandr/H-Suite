@@ -18,9 +18,12 @@ public static class SuiteControls
     public static void ApplyPalette(ResourceDictionary resources,bool dark)
     {
         void Color(string key,string value)=>resources[key]=new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString(value));
-        Color("SuiteTabFill",dark?"#273B53":"#EAF0F8");Color("SuiteTabInk",dark?"#EDF5FF":"#23314A");
-        Color("SuiteTabRim",dark?"#536B85":"#B8C4DA");Color("SuiteTabHover",dark?"#344D67":"#DDE4FA");
-        Color("SuiteTabSelected",dark?"#245E65":"#5149A0");Color("SuiteTabSelectedInk","#FFFFFF");
+        Color("SuiteTabFill",dark?"#25394D":"#EEF2F8");Color("SuiteTabInk",dark?"#EDF5FF":"#23314A");
+        Color("SuiteTabRim",dark?"#4D6984":"#BCCAE0");Color("SuiteTabHover",dark?"#334B65":"#DFE8F8");
+        Color("SuiteTabSelected",dark?"#215B66":"#414397");Color("SuiteTabSelectedInk","#FFFFFF");
+        Color("SuiteTabRail",dark?"#182A3D":"#E4EBF5");Color("SuiteTabPanel",dark?"#17293C":"#F3F6FA");
+        Color("SuiteTabSelectedRim",dark?"#62C7C5":"#323578");Color("SuiteTabFocus",dark?"#9DE6ED":"#0951A4");
+        Color("SuiteTabMarker",dark?"#AAEFE5":"#C6E9FF");
         Color("SuiteScrollThumb",dark?"#8EA8C0":"#64758C");Color("SuiteScrollTrack",dark?"#284D6781":"#2090A4B5");
     }
 }

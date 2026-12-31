@@ -56,6 +56,16 @@ namespace ToDoHWork2
                 if(Math.Abs(w.TaskbarItemInfo.ProgressValue-2.0/3)>.01) throw new InvalidOperationException("Completion");
                 w.AddNewWork("فهرست دوم");
                 if(book.Works.Count!=2 || w.TaskbarItemInfo.ProgressState!=TaskbarItemProgressState.None)throw new InvalidOperationException("New list");
+                foreach(int index in new[]{0,1,0}){
+                    w.WorkList.SelectedIndex=index;w.UpdateLayout();
+                    foreach(TabItem tab in w.WorkList.Items){
+                        if(tab.Template.FindName("SelectedMarker",tab) is not Border marker || marker.Visibility!=(tab.IsSelected?Visibility.Visible:Visibility.Collapsed) ||
+                           tab.Header is not StackPanel labels || labels.Children[0] is not TextBlock title || labels.Children[1] is not TextBlock date ||
+                           !Equals((title.Foreground as SolidColorBrush)?.Color,(tab.Foreground as SolidColorBrush)?.Color) || !Equals((date.Foreground as SolidColorBrush)?.Color,(tab.Foreground as SolidColorBrush)?.Color))
+                            throw new InvalidOperationException("Shared tab selected/header style");
+                    }
+                }
+                report.WriteLine("PASS native tab selection and title/date foreground inheritance");
                 var dialog=new InputDialog("نام برنامه آزمایشی"){Owner=w,Opacity=0};
                 dialog.Show();dialog.UpdateLayout();
                 if(dialog.Icon==null || dialog.InputTextBox.ActualWidth<100)throw new InvalidOperationException("Dialog");
