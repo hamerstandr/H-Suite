@@ -1,0 +1,15 @@
+# Windows suite updates
+
+In H Studio select «شخصی‌سازی و به‌روزرسانی» and «بررسی به‌روزرسانی مجموعه». Startup checks are off until selected. Only public release metadata is read during a check. The app never polls Actions or requests a token. Download is a separate user action. Save work and pause transfers before accepting the final installation prompt. Inno Setup runs interactively, uses Restart Manager for normal closure, and offers to reopen Studio after setup. Cancel if another program has unsaved work. There is no forced termination or unattended restart.
+
+## Release contract
+
+- The installed Center assembly supplies the current numeric version. Keep its project version, the Build.ps1 production build number and the release tag aligned. Only a newer canonical vMAJOR.MINOR.PATCH from https://api.github.com/repos/hamerstandr/H-Suite/releases/latest qualifies. Draft and prerelease responses fail closed.
+- Attach one H-Suite-Setup.exe to the stable release. The uploaded asset needs a GitHub sha256 digest, binary MIME type and exact official download URL. The download accepts only HTTPS GitHub release asset redirects. The limit is 1 GiB. The complete file is hashed again under a read lock before the Windows signature and version checks.
+- Supply the independently reviewed SHA-256 fingerprint of the production leaf certificate (hex DER hash, public information) as HSuitePublisherSHA256 at Center build time. Build.ps1 requires the same hash on its production signing certificate. Protect the signing environment. A missing pin disables installation. Rotation requires a separately trusted transition build. No reviewed production pin is included here.
+- Only a valid Windows Authenticode signature from the pinned non-self-issued leaf, H Suite product, production description and matching numeric file version qualify. QA builds use a separate description. Never upload CI artifacts or QA installers as stable updates. A tag workflow creates a source prerelease only. Keep it a prerelease until public signing and upgrade validation are complete.
+- No installed-version marker is written at download or handoff. Failed checks discard the candidate. Setup cancellation and installation rollback use Inno Setup's own behavior. There is no independent snapshot or post-install downgrade agent. Retain the last known trusted installer for recovery. A successful handoff can leave the setup file in the user's temporary directory. User settings are outside the bundle.
+
+## Reproduction
+
+Run H.Center.exe --test-update with a fresh output directory as its next argument. It uses an in-memory HTTP handler and never starts a downloaded file. Optionally place a QA-only H-Suite-Setup.exe in that directory first to verify rejection. Run --test-center-layout with a second directory for the real home and secondary windows. Verify the two direction images, normal exit, and the result reports. Run DownloadManagerH.exe --test-layout and HSuite/DownloadBridgeTests for the separate download manager preference. Test a signed upgrade and cancellation on a disposable machine before enabling public distribution.

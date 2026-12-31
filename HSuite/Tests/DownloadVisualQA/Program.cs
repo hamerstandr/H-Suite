@@ -101,15 +101,18 @@ internal static class Program
       if(name=="MainWindow")
       {
        var queue=(DataGrid)window.FindName("dgDownloads");
+       foreach(var direction in new[]{FlowDirection.LeftToRight,FlowDirection.RightToLeft})
        foreach(var selected in new[]{false,true})
        {
+        window.FlowDirection=direction;
         queue.SelectedIndex=selected?0:-1;Layout(root,width,height);
         var group=Descendants<TextBlock>(queue).Single(t=>t.Text=="آزمایشی");
         if(group.Foreground is not SolidColorBrush ink || VisualTreeHelper.GetParent(group) is not Border badge || badge.Background is not SolidColorBrush surface || Ratio(ink.Color,surface.Color)<4.5 || group.ActualWidth<=0)throw new Exception("Unreadable group name");
-        Console.WriteLine($"PASS group contrast {theme} {width} selected={selected} {Ratio(ink.Color,surface.Color):F2}:1");
+        Render(root,Path.Combine(args[1],$"{theme}-{width}-{direction}-{selected}.png"),width-16,height-42);
+        Console.WriteLine($"PASS group contrast {direction} {theme} {width} selected={selected} {Ratio(ink.Color,surface.Color):F2}:1");
        }
 
-       queue.ItemsSource=new[]{DownloadStatus.Downloading,DownloadStatus.Paused,DownloadStatus.Failed,DownloadStatus.Completed}.Select(status=>new DownloadItem{FileName="fixture.zip",Status=status,Progress=status==DownloadStatus.Completed?100:48,Speed=status==DownloadStatus.Downloading?"128 KB/s":"—",TotalBytes=2048000,DownloadedBytes=983040}).ToList();
+       queue.ItemsSource=new[]{DownloadStatus.Downloading,DownloadStatus.Paused,DownloadStatus.Failed,DownloadStatus.Completed}.Select(status=>new DownloadItem{FileName="fixture.zip",Group="آزمایشی",Status=status,Progress=status==DownloadStatus.Completed?100:48,Speed=status==DownloadStatus.Downloading?"128 KB/s":"—",TotalBytes=2048000,DownloadedBytes=983040}).ToList();
        Layout(root,width,height);
        Render(root,Path.Combine(args[1],$"{theme}-{width}-failed.png"),width-16,height-42);
        queue.ItemsSource=null;
@@ -120,6 +123,17 @@ internal static class Program
       if(name=="SettingsWindow")
       {
        var scroll=Descendants<ScrollViewer>(root).FirstOrDefault();
+       var toggle=(CheckBox)window.FindName("rtlLayout");
+       foreach(var direction in new[]{FlowDirection.LeftToRight,FlowDirection.RightToLeft})
+       {
+        window.FlowDirection=direction;toggle.IsChecked=direction==FlowDirection.RightToLeft;
+        Layout(root,width,height);
+        if(scroll==null)throw new Exception("Missing settings scroll");
+        var offset=toggle.TranslatePoint(new Point(),scroll);
+        scroll.ScrollToVerticalOffset(Math.Max(0,scroll.VerticalOffset+offset.Y-100));
+        Layout(root,width,height);
+        Render(root,Path.Combine(args[1],$"{theme}-{width}-{direction}-preference.png"),width-16,height-42);
+       }
        var chrome=Descendants<Button>(root).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="پوشهٔ نصب Chrome");
        if(scroll!=null&&chrome!=null){var pos=chrome.TranslatePoint(new Point(0,0),scroll);scroll.ScrollToVerticalOffset(Math.Max(0,scroll.VerticalOffset+pos.Y-30));Layout(root,width,height);}
        Render(root,Path.Combine(args[1],theme+(large?"-wide-":"-")+name+"-browser.png"),width-16,height-42);

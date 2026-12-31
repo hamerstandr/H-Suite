@@ -1,7 +1,7 @@
 name: H Suite developer packages and source prerelease
 on:
   push:
-    tags: ['v1.2.11', 'v1.2.12', 'v1.2.13', 'v1.2.14']
+    tags: ['v1.2.11', 'v1.2.12', 'v1.2.13', 'v1.2.14', 'v1.2.15']
 permissions: {}
 concurrency:
   group: hsuite-publication-${{ github.ref_name }}
@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          case "$GITHUB_REF_NAME" in v1.2.11|v1.2.12|v1.2.13|v1.2.14) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF_NAME" in v1.2.11|v1.2.12|v1.2.13|v1.2.14|v1.2.15) ;; *) exit 1 ;; esac
           test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
           test -s "docs/releases/$GITHUB_REF_NAME.md"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

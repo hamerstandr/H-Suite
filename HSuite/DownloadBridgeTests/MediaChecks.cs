@@ -31,9 +31,12 @@ internal static class MediaChecks
         foreach (bool enabled in new[] { true, false })
         {
             Settings.MonitorClipboard = enabled;
+            Settings.RightToLeftLayout=enabled;
             Settings.Save();
+            Settings.RightToLeftLayout=!enabled;
             Settings.MonitorClipboard = !enabled;
             Settings.Load();
+            Check(Settings.GetFlowDirection()==(enabled?System.Windows.FlowDirection.RightToLeft:System.Windows.FlowDirection.LeftToRight),"direction persistence");
             Check(Settings.MonitorClipboard == enabled, "clipboard setting persistence");
             Settings.PluginApiToken = "";
         }

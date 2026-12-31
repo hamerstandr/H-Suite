@@ -42,6 +42,9 @@
         <ComboBoxItem Content="فارسی (Persian)" Tag="fa"/><ComboBoxItem Content="العربية (Arabic)" Tag="ar"/><ComboBoxItem Content="English (انگلیسی)" Tag="en"/>
        </ComboBox>
       </Grid>
+      <CheckBox Style="{StaticResource DmCheckBox}" x:Name="rtlLayout" Margin="0,6" Foreground="{DynamicResource DmText}">
+       <TextBlock Text="جهت پنجره از راست به چپ (RTL) · پیش‌فرض LTR" TextWrapping="Wrap"/>
+      </CheckBox>
      </StackPanel>
     </Border>
     <Border Background="{DynamicResource DmGlassPanel}" BorderBrush="{DynamicResource DmGlassRim}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,10">

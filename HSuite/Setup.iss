@@ -2,6 +2,14 @@
 AppId=hamerstandr.HSuite
 AppName=H Suite
 AppVersion=1.2.{#Build}
+VersionInfoVersion=1.2.{#Build}.0
+VersionInfoProductName=H Suite
+#ifdef HSuiteProduction
+VersionInfoDescription=H Suite Windows x64 Installer
+#else
+VersionInfoDescription=H Suite QA Only
+#endif
+RestartApplications=no
 DefaultDirName={localappdata}\Programs\H Suite
 DefaultGroupName=H Suite
 PrivilegesRequired=lowest
@@ -89,13 +97,22 @@ Name: "{userprograms}\H Suite\H.Storage"; Filename: "{app}\Center\H.Center.exe";
 Name: "{userdesktop}\H Suite"; Filename: "{app}\Center\H.Center.exe"; IconFilename: "{app}\Center\icons\center.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Center\H.Center.exe"; Parameters: "wizard"; Description: "باز کردن H Suite و راه‌اندازی مرحله‌ای گوشی"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Center\H.Center.exe"; Description: "باز کردن استودیو"; Flags: postinstall nowait skipifsilent; Check: IsSuiteUpdate
+Filename: "{app}\Center\H.Center.exe"; Parameters: "wizard"; Check: not IsSuiteUpdate; Description: "باز کردن H Suite و راه‌اندازی مرحله‌ای گوشی"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 ; Remove only this installation's own native-host registry mappings; do not touch browser profiles.
 Filename: "{app}\Downloads\NativeHost\H.BrowserHost.exe"; Parameters: "--unregister-owned"; Flags: runhidden waituntilterminated; RunOnceId: "HSuiteNativeHostCleanup"
 
 [Code]
+function IsSuiteUpdate(): Boolean;
+var I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/HSUITEUPDATE') = 0 then Result := True;
+end;
+
 var
   RequirementsPage: TWizardPage;
   RequirementsMemo: TNewMemo;

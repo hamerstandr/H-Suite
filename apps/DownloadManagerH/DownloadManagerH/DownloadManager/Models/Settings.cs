@@ -34,6 +34,7 @@ namespace DownloadManagerH.Models
         public static bool AddDownloadsDirectly { get; set; } = false; public static bool BrowserBridgeEnabled { get; set; } = false;
         public static bool EnableTrafficWatchIntegration { get; set; } = true;
         public static int TrafficWatchPort { get; set; } = 9090;
+        public static bool RightToLeftLayout { get; set; }
         public static string Language { get; set; } = "fa";
         public static string ThemeColor { get; set; } = "#4caf50";
         public static int CountConctionDownloads { get; set; } = 3;
@@ -151,9 +152,7 @@ namespace DownloadManagerH.Models
 
         public static FlowDirection GetFlowDirection()
         {
-            return Language.ToLower() == "en" 
-                ? FlowDirection.LeftToRight 
-                : FlowDirection.RightToLeft;
+            return RightToLeftLayout ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         }
 
         /// <summary>
@@ -242,6 +241,7 @@ namespace DownloadManagerH.Models
                         AddDownloadsDirectly = AddDownloadsDirectly, BrowserBridgeEnabled = BrowserBridgeEnabled,
                         EnableTrafficWatchIntegration = EnableTrafficWatchIntegration,
                         TrafficWatchPort = TrafficWatchPort,
+                        RightToLeftLayout = RightToLeftLayout,
                         Language = Language,
                         ThemeColor = ThemeColor,
                         CountConctionDownloads = CountConctionDownloads,
@@ -300,6 +300,7 @@ namespace DownloadManagerH.Models
                         AddDownloadsDirectly = settingsData.AddDownloadsDirectly; BrowserBridgeEnabled = settingsData.BrowserBridgeEnabled;
                         EnableTrafficWatchIntegration = settingsData.EnableTrafficWatchIntegration;
                         TrafficWatchPort = settingsData.TrafficWatchPort;
+                        RightToLeftLayout = settingsData.RightToLeftLayout;
                         Language = settingsData.Language;
                         ThemeColor = settingsData.ThemeColor;
                         CountConctionDownloads = settingsData.CountConctionDownloads;
@@ -346,6 +347,7 @@ namespace DownloadManagerH.Models
                 AddDownloadsDirectly = false; BrowserBridgeEnabled = false;
                 EnableTrafficWatchIntegration = true;
                 TrafficWatchPort = 9090;
+                RightToLeftLayout = false;
                 Language = "fa";
                 ThemeColor = "#4caf50";
                 CountConctionDownloads = 3;
@@ -392,6 +394,7 @@ namespace DownloadManagerH.Models
         public bool AddDownloadsDirectly { get; set; } = false; public bool BrowserBridgeEnabled { get; set; }
         public bool EnableTrafficWatchIntegration { get; set; } = true;
         public int TrafficWatchPort { get; set; } = 9090;
+        public bool RightToLeftLayout { get; set; }
         public string Language { get; set; } = "fa";
         public string ThemeColor { get; set; } = "#4caf50";
         public int CountConctionDownloads { get; set; } = 3;

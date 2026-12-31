@@ -75,7 +75,7 @@ internal static class CenterChrome
 
     internal static void Window(Window win,string icon)
     {
-        win.FlowDirection=FlowDirection.RightToLeft;
+        win.FlowDirection=StudioDirection.Current;
         win.Language=System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR");
         win.FontFamily=new FontFamily("Segoe UI, Tahoma");
         win.Foreground=Text;win.Background=Surface;

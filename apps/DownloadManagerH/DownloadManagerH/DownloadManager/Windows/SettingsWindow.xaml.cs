@@ -35,6 +35,7 @@ namespace DownloadManagerH.Windows
 
             
             // بارگذاری تنظیمات زبان
+            rtlLayout.IsChecked=Settings.RightToLeftLayout;
             LoadLanguageSettings();
         }
 
@@ -99,7 +100,9 @@ namespace DownloadManagerH.Windows
             Settings.DefaultDownloadPath = txtDefaultPath.Text;
             Settings.ThemeColor = colorPickerTheme.GetHexColor();
             Settings.AddDownloadsDirectly = toggleAddDirect.IsChecked == true;
+            Settings.RightToLeftLayout=rtlLayout.IsChecked==true;
             Settings.Save();
+            foreach(Window window in Application.Current.Windows)window.FlowDirection=Settings.GetFlowDirection();
             MainWindow.Me?.EnableClipboardMonitor(Settings.MonitorClipboard);
             DialogResult = true;
             StartupManager.SetStartup(Settings.EnableStartup);

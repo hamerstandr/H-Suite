@@ -66,7 +66,7 @@ internal static class VisualSmoke
             var view=(FrameworkElement)w.Content;
             var bitmap=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
             bitmap.Render(view);
-            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(new TransformedBitmap(bitmap,new ScaleTransform(-1,1))));
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(view.FlowDirection==FlowDirection.RightToLeft ? new TransformedBitmap(bitmap,new ScaleTransform(-1,1)) : (BitmapSource)bitmap));
             using(var f=File.Create(Path.Combine(output,name+".png")))png.Save(f);
             lines.Add($"PASS {name} {w.ActualWidth}x{w.ActualHeight}: {buttons.Length} labeled icon actions");
             w.Hide();
@@ -74,6 +74,8 @@ internal static class VisualSmoke
         try{
             Test(home,"home-narrow",420,540);
             Test(home,"home-wide",780,730);
+            home.FlowDirection=FlowDirection.RightToLeft;
+            Test(home,"home-rtl",420,540);
             home.Close();
             var wizard=new ConnectionWizard(output,_=>throw new InvalidOperationException("Unexpected launch"));
             Test(wizard,"wizard",430,510);wizard.Close();

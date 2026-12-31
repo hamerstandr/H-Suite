@@ -2,7 +2,8 @@
 param([string]$AndroidApk=$env:HSUITE_ANDROID_APK,[switch]$RequireAndroid,[switch]$SkipInstallTest,[string]$InnoCompiler=$env:HSUITE_INNO_COMPILER,[string]$BuildNumber=$env:GITHUB_RUN_NUMBER,[string]$BuildId=$env:GITHUB_RUN_ID,[switch]$UseLocalQaSigning)
 $ErrorActionPreference='Stop'
 if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -match '^v1\.2\.(\d+)$'){$BuildNumber=$Matches[1]}
-if(!$BuildNumber){$BuildNumber='0'}
+if(!$PSBoundParameters.ContainsKey('BuildNumber') -and $env:GITHUB_REF_NAME -notmatch '^v1\.2\.(\d+)$'){$BuildNumber='15'}
+if(!$BuildNumber){$BuildNumber='15'}
 if(!$BuildId){$BuildId='0'}
 if($BuildNumber -notmatch '^\d+$' -or $BuildId -notmatch '^\d+$'){throw 'Invalid build identifiers'}
 if($RequireAndroid -and !$AndroidApk){throw 'Supply a locally signed companion via -AndroidApk for a complete release'}
@@ -39,11 +40,11 @@ if(Test-Path -LiteralPath $extensionOutput){
   Remove-Item -LiteralPath $resolved -Recurse -Force
 }
 foreach ($entry in $targets.GetEnumerator()) {
-  dotnet publish $entry.Value -c Release -r win-x64 --self-contained true -o "bundle/$($entry.Key)" -p:DebugType=None
+  dotnet publish $entry.Value -m:1 -c Release -r win-x64 --self-contained true -o "bundle/$($entry.Key)" -p:DebugType=None
   if ($LASTEXITCODE) {throw "Publish failed for $($entry.Key)"}
 }
 # Native Messaging is an explicit, per-browser user opt-in. Bundle a standalone stdio host, not a second GUI process.
-dotnet publish HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -o "bundle/Downloads/NativeHost" -p:DebugType=None
+dotnet publish -m:1 HSuite/BrowserHost/H.BrowserHost.csproj -c Release -r win-x64 --self-contained true -o "bundle/Downloads/NativeHost" -p:DebugType=None
 if ($LASTEXITCODE) {throw 'Publish failed for BrowserHost'}
 & ./HSuite/Test-DownloadBundle.ps1 -Downloads (Join-Path $PWD 'bundle/Downloads')
 # The APK must be supplied by the release owner. No signing key is exported to CI.
@@ -90,11 +91,26 @@ if(!$compiler){
  if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
 }
 if(!(Test-Path -LiteralPath $compiler -PathType Leaf)){throw 'Inno Setup compiler required; use -InnoCompiler for verified portable tools'}
-if($androidFlag -eq '1'){& $compiler "/DBuild=$BuildNumber" "/DHSuiteAndroidIncluded" HSuite/Setup.iss}
-else{& $compiler "/DBuild=$BuildNumber" HSuite/Setup.iss}
+$productionFlags=@()
+if(!$UseLocalQaSigning -and $env:HSUITE_SIGNING_THUMBPRINT){
+ $leaf=$cert.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)
+ if($env:HSuitePublisherSHA256 -ne $leaf){throw 'Expected a reviewed HSuitePublisherSHA256 pin matching the signing certificate'}
+ if($BuildNumber -ne '15'){throw 'Installer and Center versions must match'}
+ $productionFlags=@('/DHSuiteProduction')
+}
+if($androidFlag -eq '1'){& $compiler @productionFlags "/DBuild=$BuildNumber" "/DHSuiteAndroidIncluded" HSuite/Setup.iss}
+else{& $compiler @productionFlags "/DBuild=$BuildNumber" HSuite/Setup.iss}
 if ($LASTEXITCODE) {throw 'Inno Setup failed'}
 $setup=(Resolve-Path installer/H-Suite-Setup.exe).Path
 Set-SuiteSignature $setup
+if($productionFlags.Count){
+ $verified=Get-AuthenticodeSignature -LiteralPath $setup
+ if($verified.Status -ne 'Valid' -or $verified.SignatureType -ne 'Authenticode' -or
+    $verified.SignerCertificate.Subject -eq $verified.SignerCertificate.Issuer -or
+    $verified.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256) -ne $leaf){
+    throw 'Public installer requires a trusted pinned Authenticode signer'
+ }
+}
 if($qaFallback){Assert-LocalQaSignature -File $setup -Certificate $cert -ExpectedSha256 $signedHashes[$setup] | Out-Null}
 $key=[System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 $stream=[System.IO.File]::OpenRead($setup)

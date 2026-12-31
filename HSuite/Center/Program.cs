@@ -46,6 +46,10 @@ public static class Program
         H.UI.Glass.Install(true);
         CenterChrome.Install(app);
         if(args.Length==2 && args[0]=="--test-center-layout") { app.ShutdownMode=ShutdownMode.OnExplicitShutdown; VisualSmoke.Run(BuildWindow(app,"home",false), args[1]); return; }
+        if(args.Length==2 && args[0]=="--test-update"){
+            app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            UpdateSmoke.Run(args[1]);return;
+        }
         var firstRun=args.Length==1 && args[0]=="wizard";
         bool background=args.Length==1 && args[0]=="--background";
         var mode=args.Length==0||firstRun||background?"home":args[0];
@@ -74,7 +78,7 @@ public static class Program
         var panel=new StackPanel{Margin=new Thickness(18)};
         Panel section=panel;
         var scroll=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        var win=new Window{Title="H Suite",Content=scroll,Width=mode=="home"?760:535,Height=730,MinWidth=405,MinHeight=450,FlowDirection=FlowDirection.RightToLeft,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var win=new Window{Title="H Suite",Content=scroll,Width=mode=="home"?760:535,Height=730,MinWidth=405,MinHeight=450,FlowDirection=StudioDirection.Current,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         CenterChrome.Window(win,mode=="home"?"center":mode);
         void Group(string title,string icon,bool tiles=false)
         {
@@ -244,22 +248,8 @@ public static class Program
             Add("کنترل موسیقی، دانلود و فایل • H.Remote",()=>Launch(@"Center\H.Center.exe","remote"),"remote");
             Group("\u0634\u062e\u0635\u06cc\u200c\u0633\u0627\u0632\u06cc \u0648 \u0628\u0647\u200c\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06cc","theme");
             Add("تغییر رنگ منو",()=>H.Core.Bus.SetViolet(!H.Core.Bus.Violet),"theme");
-            var status=Text("به‌روزرسانی با تأیید شما",13);
-            async void Update(){
-                try{
-                    using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("HSuite/1.0");
-                    using var response=JsonDocument.Parse(await client.GetStringAsync("https://api.github.com/repos/hamerstandr/H-Suite/actions/workflows/h-suite.yml/runs?branch=main&event=push&status=success&per_page=1"));
-                    long run=response.RootElement.GetProperty("workflow_runs")[0].GetProperty("id").GetInt64();
-                    if(run<=long.Parse(File.ReadAllText(Path.Combine(root,"build.txt")))){status.Text="نسخه به‌روز است";return;}
-                    if(MessageBox.Show("دریافت بسته از گیت‌هاب و نصب خودکار پس از بررسی امضا؟ ابتدا برنامه‌های مجموعه را ببندید.","H Suite",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
-                        status.Text="در انتظار دریافت بسته در مرورگر…";
-                        await Updater.Apply(client,run);
-                        app.Shutdown();
-                    }
-                }catch(Exception e){status.Text=e.Message;}
-            }
-            Add("بررسی به‌روزرسانی مجموعه",Update,"update");
+            StudioDirection.AddPicker(section);
+            UpdatePanel.Attach(win,section);
         }
         return win;
     }

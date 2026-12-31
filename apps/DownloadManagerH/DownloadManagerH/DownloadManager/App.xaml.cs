@@ -28,6 +28,11 @@ namespace DownloadManagerH
         //private DownloadManager? _downloadManager;
         protected override void OnStartup(StartupEventArgs e)
         {
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender,args) =>
+            {
+                if (sender is Window window && ReferenceEquals(args.OriginalSource,window))
+                    window.FlowDirection=Settings.GetFlowDirection();
+            }));
             if (e.Args is ["--test-layout"])
             {
                 // Exercise the published WPF entry point without connecting to a user's queue or shell.
@@ -44,7 +49,7 @@ namespace DownloadManagerH
                 };
                 probe.Show();
                 probe.UpdateLayout();
-                bool valid = probe.Icon != null && probe.TaskbarItemInfo?.ThumbButtonInfos.Count == 3
+                bool valid = probe.FlowDirection==FlowDirection.LeftToRight && probe.Icon != null && probe.TaskbarItemInfo?.ThumbButtonInfos.Count == 3
                     && probe.EmptyQueue.IsVisible && probe.btnAdd.ActualHeight >= 32;
                 probe.Close();
                 Shutdown(valid ? 0 : 1);
