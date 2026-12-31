@@ -87,14 +87,17 @@ internal static class VisualSmoke
             home.FlowDirection=FlowDirection.RightToLeft;
             Test(home,"home-rtl",420,540);
             home.Show(); home.UpdateLayout();
-            var support = Descendants<Expander>(home).Single(e=>Equals(e.Header,SupportPanel.Title));
-            if(support.IsExpanded) throw new InvalidOperationException("Support panel must start collapsed.");
+            var support = Descendants<Expander>(home).Single(e=>System.Windows.Automation.AutomationProperties.GetName(e)==SupportPanel.Title);
+            if(support.IsExpanded || support.Header is not TextBlock heading || !Equals(heading.Foreground.ToString(),CenterChrome.Text.ToString())) throw new InvalidOperationException("Support panel default/heading contrast.");
             support.IsExpanded=true;
             home.UpdateLayout();
             ((ScrollViewer)home.Content).ScrollToBottom();
             home.UpdateLayout();
             var card=Descendants<TextBox>(support).Single();
-            if(card.ActualWidth<220 || card.ActualHeight<32 || card.Text.Replace(" ","")!=SupportPanel.CardNumber)
+            var ft=new FormattedText(card.Text,System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+                new Typeface(card.FontFamily,card.FontStyle,card.FontWeight,card.FontStretch),card.FontSize,card.Foreground,VisualTreeHelper.GetDpi(card).PixelsPerDip);
+            var available=card.ActualWidth-card.Padding.Left-card.Padding.Right-card.BorderThickness.Left-card.BorderThickness.Right;
+            if(available<ft.WidthIncludingTrailingWhitespace || card.ActualHeight<44 || card.Text!=SupportPanel.DisplayNumber)
                 throw new InvalidOperationException("Support card not readable in compact RTL layout.");
             Test(home,"home-support-rtl",420,540);
             home.Close();
