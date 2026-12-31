@@ -36,8 +36,7 @@
       <DataGrid CellStyle="{StaticResource DmGridCellStyle}" x:Name="dgParts" Margin="0,10,0,0" AutoGenerateColumns="False" MinHeight="130" MaxHeight="220" IsReadOnly="True" ColumnHeaderStyle="{StaticResource DmGridHeaderStyle}" Foreground="{DynamicResource DmText}"
                               AlternationCount="2"
                               AlternatingRowBackground="{DynamicResource DmAlternateRow}"
-                              RowBackground="{DynamicResource DmRow}"
-                              CellStyle="{DynamicResource CenteredCellStyle}">
+                              RowBackground="{DynamicResource DmRow}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="بخش" Binding="{Binding Index}" Width="60" ElementStyle="{StaticResource DmGridLtrText}"/>
                             <DataGridTextColumn Header="شروع" Binding="{Binding Start}" Width="*" ElementStyle="{StaticResource DmGridLtrText}"/>
