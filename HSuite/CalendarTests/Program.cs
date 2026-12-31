@@ -173,6 +173,8 @@ var ui = new System.Threading.Thread(()=>
         if(!widget.Topmost||widget.ShowInTaskbar||widgetContent.ActualWidth>324||widgetContent.ActualHeight<=0||widgetContent.ActualHeight>700)throw new Exception("Widget layout or pin invalid");
         var widgetText=typeof(PrayerWidgetWindow).GetField("city",flags)!.GetValue(widget) as System.Windows.Controls.TextBlock;
         if(widgetText==null||!widgetText.Text.Contains("تهران"))throw new Exception("Widget city did not update");
+        // The fixture intentionally generated an unsaved draft above. Clear the synthetic editor before teardown so no interactive confirmation can block CI.
+        typeof(CalendarWindow).GetMethod("Clear",flags)!.Invoke(win,null);
         widget.Close();win.Close(); app.Shutdown();
     }
     catch(Exception ex){layoutError=ex;}
