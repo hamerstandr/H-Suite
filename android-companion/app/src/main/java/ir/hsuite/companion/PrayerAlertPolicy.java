@@ -15,6 +15,8 @@ final class PrayerAlertPolicy {
    if(dndBlocksAlarm)return "در تنظیم مزاحم نشوید، صدای هشدار مجاز نیست";
    return "";
  }
+ static int volumePercent(int configured){return Math.max(0,Math.min(100,configured));}
+ static float volumeGain(int configured){return volumePercent(configured)/100f;}
  static boolean timely(long scheduled,long now){return scheduled>0&&now>=scheduled-30000&&now<=scheduled+15*60*1000L;}
  static boolean showFullScreen(boolean prayer,boolean optedIn,boolean permitted,boolean fallback){
    return prayer&&optedIn&&permitted&&!fallback;

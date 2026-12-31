@@ -18,6 +18,10 @@ public class PrayerAlertPolicyTest {
    assertTrue(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.TOTAL_SILENCE,null));
    assertFalse(PrayerAlertPolicy.dndBlocksAlarm(PrayerAlertPolicy.DndMode.PRIORITY,null)); // actual OS still enforces audio routing
  }
+ @Test public void playbackVolumeIsLocalAndBounded(){
+   assertEquals(0,PrayerAlertPolicy.volumePercent(-20));assertEquals(100,PrayerAlertPolicy.volumePercent(140));
+   assertEquals(0f,PrayerAlertPolicy.volumeGain(0),0.001f);assertEquals(0.35f,PrayerAlertPolicy.volumeGain(35),0.001f);assertEquals(1f,PrayerAlertPolicy.volumeGain(100),0.001f);
+ }
  @Test public void fullScreenRespectsEveryGate(){
    for(int n=0;n<16;n++){
      boolean p=(n&1)!=0,o=(n&2)!=0,a=(n&4)!=0,f=(n&8)!=0;

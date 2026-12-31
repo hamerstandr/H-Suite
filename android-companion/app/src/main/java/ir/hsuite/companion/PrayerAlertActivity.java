@@ -65,14 +65,14 @@ public final class PrayerAlertActivity extends Activity {
    add(panel,label(PrayerTimes.time(Instant.ofEpochMilli(when),zone),43,ink,true));
    if(prayer.audioPrayer())add(panel,label("حَیَّ عَلَی الصَّلَاة",22,accent,true));
    if(city.name.equals(cityName)&&city.zone.equals(zone)){
-     Map<PrayerTimes.Prayer,Instant> times=PrayerTimes.calculate(Instant.ofEpochMilli(when).atZone(zone).toLocalDate(),city,prefs.method());
+     Map<PrayerTimes.Prayer,Instant> times=prefs.prayerTimes(Instant.ofEpochMilli(when).atZone(zone).toLocalDate());
      LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);row.setOrientation(LinearLayout.HORIZONTAL);
      for(PrayerTimes.Prayer p:new PrayerTimes.Prayer[]{PrayerTimes.Prayer.FAJR,PrayerTimes.Prayer.DHUHR,PrayerTimes.Prayer.MAGHRIB}){
        LinearLayout cell=vertical();cell.setPadding(dp(2),dp(5),dp(2),dp(5));if(p==prayer)cell.setBackground(glass(card,base,accent,12));
        add(cell,label(p.shortLabel(),13,p==prayer?accent:muted,true));add(cell,label(PrayerTimes.time(times.get(p),zone),17,ink,true));row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
      }add(panel,row);
    }
-   add(panel,label("اوقات محاسباتی تقریبی • بر اساس شهر انتخابی",12,muted,false));
+   add(panel,label(city.name.equals(cityName)&&city.zone.equals(zone)?prefs.prayerSourceLabel(Instant.ofEpochMilli(when).atZone(zone).toLocalDate()):"زمان ثبت‌شده در اعلان • مکان قبلی",12,muted,false));
    if(!preview)add(content,button("توقف صدا و بستن",true,()->{stopService(new Intent(this,PrayerAudioService.class));getSystemService(NotificationManager.class).cancel(615+prayer.ordinal());finish();}));
    add(content,button(preview?"بستن پیش‌نمایش":"نمایش اوقات شرعی",preview,()->{
      if(!preview)startActivity(new Intent(this,CalendarActivity.class).putExtra("prayers",true));finish();

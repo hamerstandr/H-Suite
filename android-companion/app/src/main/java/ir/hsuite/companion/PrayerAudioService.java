@@ -12,6 +12,7 @@ public final class PrayerAudioService extends Service {
  private final Runnable timeout=this::stopSelf;
  private Intent request;private boolean started;
  static String blockReason(Context c){
+   if(PrayerAlertPolicy.volumePercent(new CalendarPrefs(c).prefs.getInt("prayerVolumePercent",100))==0)return "بلندی صدای اذان‌گو صفر است";
    AudioManager am=c.getSystemService(AudioManager.class);NotificationManager nm=c.getSystemService(NotificationManager.class);
    int filter=nm.getCurrentInterruptionFilter();
    PrayerAlertPolicy.DndMode dnd=switch(filter){
@@ -60,7 +61,7 @@ public final class PrayerAudioService extends Service {
        String blocked=blockReason(this);
        if(!blocked.isEmpty()){fail(blocked);return;}
        if(!preview&&!new CalendarPrefs(this).audioEnabled()){stopSelf();return;}
-       try{x.start();started=true;handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);PrayerAlarm.recordStatus(this,preview?"پیش‌شنوی صدای انتخابی آغاز شد":"پخش صدای انتخابی آغاز شد");handler.postDelayed(timeout,preview?30000:180000);handler.postDelayed(playbackMonitor,500);}
+       try{float volume=PrayerAlertPolicy.volumeGain(new CalendarPrefs(this).prefs.getInt("prayerVolumePercent",100));x.setVolume(volume,volume);x.start();started=true;handler.removeCallbacks(timeout);handler.removeCallbacks(prepareTimeout);PrayerAlarm.recordStatus(this,preview?"پیش‌شنوی صدای انتخابی آغاز شد":"پخش صدای انتخابی آغاز شد");handler.postDelayed(timeout,preview?30000:180000);handler.postDelayed(playbackMonitor,500);}
        catch(RuntimeException ex){fail("پخش فایل صوتی آغاز نشد");}
      });
      player.prepareAsync();handler.postDelayed(prepareTimeout,12000);
@@ -72,6 +73,8 @@ public final class PrayerAudioService extends Service {
    if(!started||player==null)return;
    String blocked=blockReason(PrayerAudioService.this);
    if(!blocked.isEmpty()){PrayerAlarm.recordStatus(PrayerAudioService.this,"پخش متوقف شد: "+blocked);stopSelf();return;}
+   float volume=PrayerAlertPolicy.volumeGain(new CalendarPrefs(PrayerAudioService.this).prefs.getInt("prayerVolumePercent",100));
+   try{player.setVolume(volume,volume);}catch(RuntimeException ignored){stopSelf();return;}
    handler.postDelayed(this,500);
  }};
  private void fail(String reason){if(!started)PrayerAlarm.fallback(this,request,reason);else PrayerAlarm.recordStatus(this,reason);stopSelf();}
