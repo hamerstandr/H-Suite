@@ -7,5 +7,14 @@ public class WidgetStyleTest {
  private static double ratio(int a,int b){double x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
  @Test public void paletteTextContrast(){for(int i=0;i<4;i++)for(boolean light:new boolean[]{true,false}){WidgetStyle.Colors c=new WidgetStyle(i,0,false).colors(light);for(int text:new int[]{c.ink,c.muted,c.accent})for(int bg:new int[]{c.top,c.bottom})assertTrue("palette "+i+", contrast "+ratio(text,bg),ratio(text,bg)>=4.5);}}
  @Test public void boundsAndCompactRules(){WidgetStyle s=new WidgetStyle(999,-1,false);assertEquals(0,s.palette);assertEquals(0,s.font);assertTrue(s.compactPrayer(150));assertFalse(s.compactPrayer(206));assertFalse(s.showSecondary(false,100));assertTrue(s.showSecondary(false,180));for(int i=0;i<4;i++){WidgetStyle dense=new WidgetStyle(i,i,true);assertTrue(dense.compactPrayer(500));assertFalse(dense.showSecondary(true,500));assertTrue(dense.fontSize(14)>=13);}}
+ @Test public void contentSizeAndClockAreIndependentAndBounded(){
+   WidgetStyle old=new WidgetStyle(1,2,false);assertEquals(1,old.size);assertEquals(0,old.clock);
+   WidgetStyle large=new WidgetStyle(3,1,false,2,2);assertTrue(large.fontSize(30)>old.fontSize(30));
+   assertEquals(0,large.fit(false,100,140).size);assertEquals(2,large.fit(true,260,370).size);
+   assertEquals(1,large.fit(true,205,300).size);assertFalse(large.analog(30));assertTrue(large.analog(31));
+   assertTrue(large.fit(true,140,290).analogDp(true,true,140)<=40);
+   assertEquals("h:mm a",new WidgetStyle(0,0,false,1,1).clockFormat());
+   WidgetStyle invalid=new WidgetStyle(0,0,false,-1,999);assertEquals(1,invalid.size);assertEquals(0,invalid.clock);
+ }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
 }

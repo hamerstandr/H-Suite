@@ -188,7 +188,7 @@ public final class CalendarActivity extends Activity {
    fullButton(sync,"به‌روزرسانی همهٔ ابزارک‌های فعال",true,()->{CalendarWidget.updateAll(this);toast("درخواست به‌روزرسانی ابزارک‌ها انجام شد");render();});
    if(data.officialEnabled()){
      text(sync,"اوقات شرعی: "+data.prayerSourceLabel(LocalDate.now(data.city().zone)),13,accent,true);
-     fullButton(sync,"بازبینی جدول رسمی اوقات شرعی",false,()->{toast("بررسی منبع رسمی…");syncOfficial();});
+     fullButton(sync,"بازبینی جدول رسمی اوقات شرعی",false,this::requestOfficial);
    }else fullButton(sync,"انتخاب منبع اوقات شرعی",false,()->{prayers=true;prayerSettings=true;prayerPage=0;render();});
  }
  private void buildWidgetCard(AppWidgetManager manager,int index){
@@ -272,7 +272,8 @@ public final class CalendarActivity extends Activity {
    }
  }
  private void selectPrayerPage(int page){prayerPage=page;render();}
- private void syncOfficial(){if(data.officialEnabled())data.refreshOfficial(()->{if(!isFinishing()&&!isDestroyed()&&(prayers||calendarAgenda||calendarTools))render();});}
+ private boolean syncOfficial(){return data.officialEnabled()&&data.refreshOfficial(()->{if(!isFinishing()&&!isDestroyed()&&(prayers||calendarAgenda||calendarTools))render();});}
+ private void requestOfficial(){boolean started=syncOfficial();render();toast(started?"در حال بررسی جدول رسمی…":data.prayerSourceLabel(LocalDate.now(data.city().zone)));}
  private void buildPrayerMethod(LinearLayout preferences){
    text(preferences,"مکان و منبع اوقات شرعی",18,ink,true);
    text(preferences,"حالت مکان",15,ink,true);LinearLayout modes=row();preferences.addView(modes);addButton(modes,"ثابت",!data.travelMode(),location::fixed);addButton(modes,"مسافرت",data.travelMode(),location::travel);
@@ -292,7 +293,7 @@ public final class CalendarActivity extends Activity {
    if(data.officialEnabled()){
      text(preferences,data.prayerSourceLabel(LocalDate.now(data.city().zone)),14,accent,true);
      text(preferences,"منبع رسمی، فایل سالانهٔ مراکز استان‌ها است. در نسخه‌های ۱۵ و جدیدتر سیستم‌عامل، برنامه پس از دریافت معتبر برای شهر و روز انتخابی، بدون اینترنت نیز از همان جدول استفاده می‌کند. در مکان پشتیبانی‌نشده یا جدول ناموجود، محاسبهٔ تقریبی به‌وضوح مشخص است. وقت عصر و عشا در جدول رسمی نیستند.",12,muted,false);
-     fullButton(preferences,"دریافت یا بازبینی جدول رسمی",true,()->{toast("بررسی منبع رسمی…");syncOfficial();});
+     fullButton(preferences,"دریافت یا بازبینی جدول رسمی",true,this::requestOfficial);
    }
    fullButton(preferences,"منبع رسمی مرکز تقویم",false,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://calendar.ut.ac.ir/")));}catch(ActivityNotFoundException ex){toast("مرورگر در دسترس نیست");}});
    text(preferences,"حالت ثابت با محاسبهٔ محلی بدون مجوز مکان، اینترنت یا رایانه کار می‌کند. حالت مسافرت فقط با درخواست شما موقعیت گوشی را می‌خواند و روی خود گوشی به‌روزرسانی می‌کند؛ هیچ ردیابی پس‌زمینه‌ای ندارد. زمان‌های ناموجود در عرض‌های جغرافیایی بالا با خط تیره نمایش می‌یابند.",12,muted,false);

@@ -32,7 +32,7 @@ public class CalendarWidget extends AppWidgetProvider {
    Instant prayerMidnight=now.atZone(p.city().zone).toLocalDate().plusDays(1).atStartOfDay(p.city().zone).toInstant();
    if(prayerMidnight.isBefore(midnight))midnight=prayerMidnight;
    if(p.travelAvailable()){Instant expiry=Instant.ofEpochMilli(p.travelMeasured()+PrayerLocationPolicy.MAX_AGE_MS+1);if(expiry.isBefore(midnight))midnight=expiry;}
-   Instant next=PrayerTimes.nextDisplay(now,p.city(),p.method()).map(n->n.instant).orElse(midnight);
+   Instant next=p.nextPrayerDisplay(now).map(n->n.instant).orElse(midnight);
    long when=(next.isBefore(midnight)?next:midnight).toEpochMilli()+1000;
    alarms.set(AlarmManager.RTC,when,refresh);
  }
@@ -50,6 +50,8 @@ public class CalendarWidget extends AppWidgetProvider {
    boolean light=c.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).getBoolean("light",false);
    WidgetStyle style=new WidgetStylePrefs(c).get(id);WidgetStyle.Colors colors=style.colors(light);int ink=colors.ink,muted=colors.muted,accent=colors.accent;
    int height=m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,206);
+   int width=m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,full?290:140);
+   style=style.fit(full,height,width);
    boolean compact=full&&style.compactPrayer(height);
    RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,occasionOnly,style.font));
    v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
@@ -57,6 +59,8 @@ public class CalendarWidget extends AppWidgetProvider {
    if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?16:14));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
 
    v.setTextViewText(R.id.widget_date,d.label());v.setTextColor(R.id.widget_date,ink);
+   v.setTextViewTextSize(R.id.widget_occasion,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(occasionOnly?15:11));
+   v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(full?13:12));
    List<OccasionTable.Item> events=new OccasionTable(c).forDate(d);
    v.setTextViewText(R.id.widget_occasion,events.isEmpty()?"امروز":events.get(0).title);v.setTextColor(R.id.widget_occasion,muted);
    if(occasionOnly){
@@ -64,19 +68,30 @@ public class CalendarWidget extends AppWidgetProvider {
      v.setTextViewText(R.id.widget_prayer,count==0?"بدون یادداشت شخصی":LocalCalendar.fa(count)+" رویداد شخصی");v.setTextColor(R.id.widget_prayer,accent);
    }else{
      Instant now=Instant.now();
-     Optional<PrayerTimes.Next> next=PrayerTimes.nextDisplay(now,p.city(),p.method());
-     v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name).orElse(p.city().name+" • اوقات شرعی"));
+     Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);
+     v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
      v.setTextColor(R.id.widget_prayer,accent);
      v.setTextColor(R.id.widget_clock,ink);
+     String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
+     v.setString(R.id.widget_clock,"setTimeZone",zone);
+     v.setCharSequence(R.id.widget_clock,"setFormat12Hour",style.clockFormat());v.setCharSequence(R.id.widget_clock,"setFormat24Hour",style.clockFormat());
+     boolean analog=style.analog(android.os.Build.VERSION.SDK_INT);
+     v.setViewVisibility(R.id.widget_clock,analog?android.view.View.GONE:android.view.View.VISIBLE);
+     v.setViewVisibility(R.id.widget_analog_clock,analog?android.view.View.VISIBLE:android.view.View.GONE);
+     if(android.os.Build.VERSION.SDK_INT>=31&&analog){
+       int size=style.analogDp(full,compact,height);v.setString(R.id.widget_analog_clock,"setTimeZone",zone);
+       v.setViewLayoutWidth(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);v.setViewLayoutHeight(R.id.widget_analog_clock,size,android.util.TypedValue.COMPLEX_UNIT_DIP);
+     }
+     if(!full)v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(style.clock==1?22:30));
      if(full){
        v.setString(R.id.widget_clock,"setTimeZone",p.city().zone.getId());
-       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?26:38));
+       v.setTextViewTextSize(R.id.widget_clock,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(style.clock==1?(compact?21:30):(compact?26:38)));
        v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.fontSize(compact?12:16));
        v.setViewVisibility(R.id.widget_occasion,compact?android.view.View.GONE:android.view.View.VISIBLE);
        v.setViewVisibility(R.id.widget_status,compact?android.view.View.GONE:android.view.View.VISIBLE);
        int[] cells={R.id.widget_fajr,R.id.widget_sunrise,R.id.widget_noon,R.id.widget_sunset,R.id.widget_maghrib,R.id.widget_midnight};
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
-       Map<PrayerTimes.Prayer,Instant> times=PrayerTimes.calculate(LocalDate.now(p.city().zone),p.city(),p.method());
+       Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));
        for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
          v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k),p.city().zone));v.setTextColor(cells[i],selected?accent:ink);}
        long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);

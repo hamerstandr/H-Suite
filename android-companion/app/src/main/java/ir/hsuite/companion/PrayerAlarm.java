@@ -34,7 +34,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
    PendingIntent old=alarmIntent(c,false);if(old!=null){manager.cancel(old);old.cancel();}
    p.prefs.edit().remove("scheduledPrayer").remove("scheduledAt").remove("scheduledLocation").apply();
    if(!notificationAllowed(c)||p.enabled().isEmpty())return;
-   PrayerTimes.City city=p.city();Instant now=Instant.now();Optional<PrayerTimes.Next> next=PrayerTimes.next(now,city,p.method(),p.enabled());
+   PrayerTimes.City city=p.city();Instant now=Instant.now();Optional<PrayerTimes.Next> next=p.nextPrayer(now,p.enabled());
    long when=next.map(n->n.instant.toEpochMilli()).orElse(Long.MAX_VALUE);
    long refresh=now.atZone(city.zone).toLocalDate().plusDays(1).atStartOfDay(city.zone).toInstant().toEpochMilli()+1000;
    if(p.travelAvailable())refresh=Math.min(refresh,p.travelMeasured()+PrayerLocationPolicy.MAX_AGE_MS+1);
@@ -44,12 +44,19 @@ public final class PrayerAlarm extends BroadcastReceiver {
    try{if(exactAllowed(c))manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
    catch(SecurityException denied){manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending);}
  }
+ private static boolean matchesScheduled(CalendarPrefs p,PrayerTimes.Prayer prayer,long when){
+   Instant scheduled=Instant.ofEpochMilli(when);LocalDate day=scheduled.atZone(p.city().zone).toLocalDate();
+   return scheduled.equals(p.prayerTimes(day).get(prayer))||scheduled.equals(p.prayerTimes(day.minusDays(1)).get(prayer));
+ }
  static boolean timely(long scheduled,long now){return PrayerAlertPolicy.timely(scheduled,now);}
  static void recordStatus(Context c,String message){
    new CalendarPrefs(c).prefs.edit().putString("lastPrayerAudioStatus",message)
        .putLong("lastPrayerAudioAt",System.currentTimeMillis()).apply();
  }
  static boolean fullScreenAllowed(Context c){return Build.VERSION.SDK_INT<34||c.getSystemService(NotificationManager.class).canUseFullScreenIntent();}
+ private static String source(CalendarPrefs p,PrayerTimes.Prayer prayer,long when){
+   return p.prayerIsOfficialAt(Instant.ofEpochMilli(when),prayer)?"جدول رسمی":"محاسبه تقریبی";
+ }
  static void publish(Context c,PrayerTimes.Prayer prayer,long when,boolean custom,String message){
    if(!notificationAllowed(c))return;
    NotificationManager manager=c.getSystemService(NotificationManager.class);
@@ -62,11 +69,12 @@ public final class PrayerAlarm extends BroadcastReceiver {
    manager.createNotificationChannel(sound);manager.createNotificationChannel(silent);
    CalendarPrefs p=new CalendarPrefs(c);
    Intent target=new Intent(c,PrayerAlertActivity.class).putExtra("prayer",prayer.name()).putExtra("when",when)
-       .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId());
+       .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId())
+       .putExtra("prayerSource",source(p,prayer,when)).putExtra("prayerWasOfficial",p.prayerIsOfficialAt(Instant.ofEpochMilli(when),prayer));
    PendingIntent open=PendingIntent.getActivity(c,640+prayer.ordinal(),target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
    Notification.Builder builder=new Notification.Builder(c,custom?SILENT_CHANNEL:CHANNEL)
        .setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
-       .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+(message.isEmpty()?"":" • "+message))
+       .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+" • "+source(p,prayer,when)+(message.isEmpty()?"":" • "+message))
        .setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
        .setVisibility(Notification.VISIBILITY_PRIVATE);
    if(PrayerAlertPolicy.showFullScreen(prayer.audioPrayer(),p.prefs.getBoolean("prayerFullScreen",true),fullScreenAllowed(c),!message.isEmpty()))builder.setFullScreenIntent(open,true);
@@ -89,7 +97,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
    if(ACTION.equals(intent.getAction())){
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
-     if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))){
+     if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))&&matchesScheduled(p,prayer,when)){
        boolean customStarted=false,policyBlocked=false;
        if(prayer.audioPrayer()&&p.audioEnabled()){
          String reason=PrayerAudioService.blockReason(c);

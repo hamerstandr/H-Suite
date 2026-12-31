@@ -72,6 +72,8 @@ public final class PrayerAlertActivity extends Activity {
        add(cell,label(p.shortLabel(),13,p==prayer?accent:muted,true));add(cell,label(PrayerTimes.time(times.get(p),zone),17,ink,true));row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
      }add(panel,row);
    }
+   String captured=intent.getStringExtra("prayerSource");
+   if(!preview&&captured!=null&&!captured.isEmpty())add(panel,label("منبع زمان این اعلان: "+captured,12,muted,true));
    add(panel,label(city.name.equals(cityName)&&city.zone.equals(zone)?prefs.prayerSourceLabel(Instant.ofEpochMilli(when).atZone(zone).toLocalDate()):"زمان ثبت‌شده در اعلان • مکان قبلی",12,muted,false));
    if(!preview)add(content,button("توقف صدا و بستن",true,()->{stopService(new Intent(this,PrayerAudioService.class));getSystemService(NotificationManager.class).cancel(615+prayer.ordinal());finish();}));
    add(content,button(preview?"بستن پیش‌نمایش":"نمایش اوقات شرعی",preview,()->{
