@@ -24,7 +24,7 @@ public static class CalendarVisuals
     {
         var art=new Grid{Width=48,Height=48,Margin=new Thickness(0,0,10,0),FlowDirection=FlowDirection.LeftToRight};
         var frame=new Border{CornerRadius=new CornerRadius(13),BorderThickness=new Thickness(1),Background=new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#247F89"),(Color)ColorConverter.ConvertFromString("#243E69"),45)};
-        frame.SetResourceReference(Border.BorderBrushProperty,"SuiteRim");art.Children.Add(frame);
+        frame.SetResourceReference(Border.BorderBrushProperty,"CalendarRim");art.Children.Add(frame);
         var icon=new System.Windows.Shapes.Path{Width=30,Height=30,Stretch=Stretch.Uniform,Stroke=Brushes.White,StrokeThickness=1.8,StrokeLineJoin=PenLineJoin.Round,Data=Geometry.Parse("M3 5 H21 V22 H3 Z M3 10 H21 M7 2 V8 M17 2 V8 M7 14 H9 M12 14 H14 M17 14 H19 M7 18 H9 M12 18 H14 M17 18 H19")};
         art.Children.Add(icon);return art;
     }
@@ -35,6 +35,7 @@ public static class CalendarVisuals
         resources["CalendarMuted"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?Muted:"#36546A");
         resources["CalendarDeepInk"]=SystemParameters.HighContrast?SystemColors.HighlightTextBrush:ColorBrush(DeepInk);
         resources["CalendarHolidayInk"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?HolidayInk:"#922447");
+        resources["CalendarRim"]=SystemParameters.HighContrast?SystemColors.WindowTextBrush:ColorBrush(Dark?"#729EBCCD":"#819CB1");
         resources["CalendarControl"]=SystemParameters.HighContrast?SystemColors.WindowBrush:ColorBrush(Dark?"#A3132637":"#E5F6FDFF");
         resources["CalendarHover"]=SystemParameters.HighContrast?SystemColors.HighlightBrush:ColorBrush(Dark?"#25FFFFFF":"#2500695F");
         resources["CalendarPressed"]=SystemParameters.HighContrast?SystemColors.HighlightBrush:ColorBrush("#25000000");
@@ -48,7 +49,7 @@ public static class CalendarVisuals
   <Style x:Key="CalendarSecondary" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource CalendarMuted}"/></Style>
   <Style x:Key="CalendarButton" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource CalendarControl}"/><Setter Property="Foreground" Value="{DynamicResource CalendarInk}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SuiteRim}"/><Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource CalendarRim}"/><Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Padding" Value="11,6"/><Setter Property="MinHeight" Value="40"/><Setter Property="Margin" Value="3"/>
     <Setter Property="FontSize" Value="14"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
@@ -76,19 +77,19 @@ public static class CalendarVisuals
   </Style>
   <Style x:Key="CalendarInput" TargetType="TextBox">
     <Setter Property="Background" Value="{DynamicResource CalendarControl}"/><Setter Property="Foreground" Value="{DynamicResource CalendarInk}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SuiteRim}"/><Setter Property="Padding" Value="9,6"/><Setter Property="CaretBrush" Value="{DynamicResource CalendarInk}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource CalendarRim}"/><Setter Property="Padding" Value="9,6"/><Setter Property="CaretBrush" Value="{DynamicResource CalendarInk}"/>
     <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/></Trigger></Style.Triggers>
   </Style>
   <Style x:Key="CalendarList" TargetType="ListBox">
     <Setter Property="Foreground" Value="{DynamicResource CalendarInk}"/><Setter Property="Background" Value="{DynamicResource CalendarControl}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SuiteRim}"/><Setter Property="Padding" Value="5"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource CalendarRim}"/><Setter Property="Padding" Value="5"/>
   </Style>
 </ResourceDictionary>
 """);
         resources.MergedDictionaries.Add(dict);
         if(SystemParameters.HighContrast)
         {
-            resources["SuiteCard"]=SystemColors.WindowBrush;resources["SuiteRim"]=SystemColors.WindowTextBrush;
+            resources["SuiteCard"]=SystemColors.WindowBrush;resources["CalendarRim"]=SystemColors.WindowTextBrush;
             resources["PrimaryBrush"]=SystemColors.HighlightBrush;
         }
     }

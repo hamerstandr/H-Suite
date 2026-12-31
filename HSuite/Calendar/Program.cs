@@ -63,7 +63,7 @@ public sealed class CalendarWindow : Window
     static Border Card(UIElement child)
     {
         var box=new Border{CornerRadius=new CornerRadius(20),BorderThickness=new Thickness(1),Padding=new Thickness(14),Margin=new Thickness(4),Child=child};
-        box.SetResourceReference(Border.BackgroundProperty,"CalendarSurface");box.SetResourceReference(Border.BorderBrushProperty,"SuiteRim");return box;
+        box.SetResourceReference(Border.BackgroundProperty,"CalendarSurface");box.SetResourceReference(Border.BorderBrushProperty,"CalendarRim");return box;
     }
     static void StyleText(TextBlock text,bool secondary=false)=>text.SetResourceReference(FrameworkElement.StyleProperty,secondary?"CalendarSecondary":"CalendarText");
     static void StyleCheck(CheckBox check){check.SetResourceReference(Control.ForegroundProperty,"CalendarInk");check.Margin=new Thickness(6,5,6,4);check.VerticalAlignment=VerticalAlignment.Center;}
