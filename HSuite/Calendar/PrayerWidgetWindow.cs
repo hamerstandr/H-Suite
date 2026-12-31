@@ -73,7 +73,7 @@ public sealed class PrayerWidgetWindow : Window
     }
     static Button Button(string text,Action click,string? name=null)
     {
-        var b=new Button{Content=text,MinHeight=34,Padding=new Thickness(7,4)};b.SetResourceReference(FrameworkElement.StyleProperty,"CalendarButton");b.Click+=(_,_)=>click();AutomationProperties.SetName(b,name??text);return b;
+        var b=new Button{Content=text,MinHeight=34,Padding=new Thickness(7,4,7,4)};b.SetResourceReference(FrameworkElement.StyleProperty,"CalendarButton");b.Click+=(_,_)=>click();AutomationProperties.SetName(b,name??text);return b;
     }
     public void Update(DateTimeOffset utc,CalendarPrayerTimes.City selected)
     {
