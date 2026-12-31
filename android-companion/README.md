@@ -2,7 +2,7 @@
 
 ## Current integrated build
 
-Android 1.0.14 (versionCode 15) contains the offline Persian calendar, native widgets and optional local prayer reminders, and the browser independent of PC pairing. Bookmark/history access works offline; new web pages need a network. The locally signed QA APK is not a public-store release. 62 unit tests and Gradle release/lint passed; phone installation, widgets and background delivery remain separate physical checks. See [calendar](CALENDAR.fa.md) and [product status](../docs/PRODUCT-STATUS.fa.md).
+Android 1.0.20 (versionCode 21) contains the independently launchable offline Persian calendar, configurable native widgets, separate prayer settings, fixed/travel city selection and dedicated optional local prayer alerts, and a browser independent of PC pairing. Bookmark/history access works offline; new web pages need a network. The locally signed QA APK is not a public-store release. 84 unit tests and Gradle release/lint passed (0 lint errors, 84 warnings); the locally signed QA APK is v2/v3 verified using its existing private signing lineage. Phone installation, widgets and background delivery remain separate physical checks. See [calendar](CALENDAR.fa.md) and [product status](../docs/PRODUCT-STATUS.fa.md).
 
 
 ## راهنمای سه‌گامی

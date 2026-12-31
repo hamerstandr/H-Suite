@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
     <PackageId>hamerstandr.HSuite.Core</PackageId>
-    <Version>1.2.13</Version>
+    <Version>1.2.20</Version>
     <Authors>Hamed Momen</Authors>
     <Description>Shared Windows account-local command bus, suite status and completed-download manifest APIs for H Suite development.</Description>
     <RepositoryUrl>https://github.com/hamerstandr/H-Suite</RepositoryUrl>

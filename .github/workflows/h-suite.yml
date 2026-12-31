@@ -36,6 +36,12 @@ jobs:
               if ($LASTEXITCODE) { throw "TrafficWatch visual fixture failed: $theme/$direction" }
             }
           }
+      - name: DownloadManager native visual regression matrix
+        shell: pwsh
+        run: dotnet run --project HSuite/Tests/DownloadVisualQA/DownloadVisualQA.csproj -c Release -- "apps/DownloadManagerH/DownloadManagerH/DownloadManager" "$env:RUNNER_TEMP/download-visual-qa"
+      - name: Verify developer packages and package-only consumer
+        shell: pwsh
+        run: ./HSuite/Test-DeveloperPackages.ps1 -Output (Join-Path $env:RUNNER_TEMP 'hsuite-dev-packages')
       - run: ./HSuite/Build.ps1
       - name: Verify published TrafficWatch tray icon resource
         shell: pwsh
@@ -43,11 +49,14 @@ jobs:
           $resource = Get-ChildItem 'apps/TrafficWatch/TrafficWatch/obj/Release' -Recurse -Filter 'TrafficWatch.g.resources' | Where-Object FullName -Match '[\\/]win-x64[\\/]' | Select-Object -First 1
           if (!$resource) { throw 'Published TrafficWatch WPF resource file not found' }
           ./apps/TrafficWatch/tests/StartupDeadline/Verify-TrayResource.ps1 -ResourceFile $resource.FullName
+      # Untrusted installer remains an expiring QA artifact on development runs only; never attached to Releases.
       - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
         with:
-          name: H-Suite-Windows-x64
+          name: H-Suite-Windows-x64-QA
           path: installer/
           if-no-files-found: error
+          retention-days: 7
 
   android-qa:
     runs-on: ubuntu-latest
@@ -66,6 +75,7 @@ jobs:
           packages: 'platform-tools platforms;android-36'
       - run: gradle -p android-companion :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest --no-daemon
       - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
         with:
           name: H-Suite-Android-unsigned-QA
           path: android-companion/app/build/outputs/apk/release/app-release-unsigned.apk
