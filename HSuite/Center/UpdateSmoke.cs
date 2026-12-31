@@ -16,6 +16,14 @@ using System.Windows.Media.Imaging;
 namespace H.Center;
 internal sealed class UpdateSmoke : HttpMessageHandler
 {
+    sealed class SilentStream : MemoryStream
+    {
+        internal bool ReadStarted;
+        public override bool CanSeek=>false;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default)
+        { ReadStarted=true; await Task.Delay(Timeout.InfiniteTimeSpan,token); return 0; }
+    }
+    SilentStream? silent;
     readonly byte[] payload="invalid installer"u8.ToArray();
     string version=new Version(Updater.Current.Major,Updater.Current.Minor,Updater.Current.Build+1).ToString(),mode="ok";
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
@@ -23,13 +31,17 @@ internal sealed class UpdateSmoke : HttpMessageHandler
         if(mode=="offline")throw new HttpRequestException();
         if(request.RequestUri!.Host=="api.github.com"){
             if(request.RequestUri.AbsolutePath!="/repos/hamerstandr/H-Suite/releases/latest")throw new Exception("endpoint");
+            if(mode=="notfound")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            if(mode=="rate")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
             string name=mode=="qa"?"QA.exe":"H-Suite-Setup.exe";
             var asset=new{name,size=payload.Length,state="uploaded",content_type="application/octet-stream",
-                digest="sha256:"+Convert.ToHexString(SHA256.HashData(payload)),
+                digest=mode=="nodigest"?null:"sha256:"+Convert.ToHexString(SHA256.HashData(payload)),
                 browser_download_url=mode=="url"?"https://example.invalid/a":$"https://github.com/hamerstandr/H-Suite/releases/download/v{version}/{name}"};
             return Task.FromResult(new HttpResponseMessage{Content=new StringContent(JsonSerializer.Serialize(new{
-                tag_name="v"+version,body="آزمون نسخهٔ پایدار و نمایش تغییرات",prerelease=mode=="preview",draft=mode=="draft",assets=new[]{asset}}))});
+                tag_name="v"+version,body="آزمون نسخهٔ پایدار و نمایش تغییرات",prerelease=mode=="preview",draft=mode=="draft",assets=mode=="duplicate"?new[]{asset,asset}:new[]{asset}}))});
         }
+        if(mode=="stall")return Task.FromResult(new HttpResponseMessage{Content=new StreamContent(silent=new SilentStream())});
+        if(mode=="approved-redirect" && request.RequestUri.Host=="github.com")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TemporaryRedirect){Headers={Location=new Uri("https://release-assets.githubusercontent.com/fixture")}});
         if(mode=="redirect")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found){Headers={Location=new Uri("https://example.invalid/file")}});
         return Task.FromResult(new HttpResponseMessage{Content=new ByteArrayContent(mode=="tamper"?new byte[payload.Length]:payload)});
     }
@@ -52,10 +64,10 @@ internal sealed class UpdateSmoke : HttpMessageHandler
         app.Dispatcher.InvokeAsync(new Action(async ()=>{
             try{
                 async Task Reject(Func<Task> action){
-                    try{await action();}catch(InvalidDataException){return;}catch(InvalidOperationException){return;}catch(HttpRequestException){return;}
+                    try{await action();}catch(UpdateUnavailableException){return;}catch(InvalidDataException){return;}catch(InvalidOperationException){return;}catch(HttpRequestException){return;}
                     throw new Exception("accepted "+fixture.mode);
                 }
-                foreach(var test in new[]{"draft","preview","url","qa","offline"}){
+                foreach(var test in new[]{"draft","preview","url","qa","offline","notfound","rate","duplicate","nodigest"}){
                     fixture.mode=test;await Reject(()=>Updater.Check(client,default));
                 }
                 fixture.mode="ok";
@@ -65,6 +77,18 @@ internal sealed class UpdateSmoke : HttpMessageHandler
                 fixture.version=new Version(Updater.Current.Major,Updater.Current.Minor,Updater.Current.Build+1).ToString();
                 var release=await Updater.Check(client,default)??throw new Exception("no update");
                 await Updater.Fetch(client,release,Stream.Null,new Progress<int>(),default);
+                fixture.mode="approved-redirect";
+                using(var outputBytes=new MemoryStream()){
+                    await Updater.Fetch(client,release,outputBytes,new Progress<int>(),default);
+                    if(!outputBytes.ToArray().SequenceEqual(fixture.payload))throw new Exception("redirect payload");
+                }
+                fixture.mode="ok";
+                await Reject(()=>Updater.Fetch(client,release with {Url=new Uri("https://example.invalid/file")},Stream.Null,new Progress<int>(),default));
+                if(!Updater.Configured)await Reject(()=>Updater.Install(client,release,new Progress<int>(),()=>throw new Exception("consent reached"),default));
+                fixture.mode="stall";
+                var clock=Stopwatch.StartNew();
+                await Reject(()=>Updater.Fetch(client,release,Stream.Null,new Progress<int>(),default,TimeSpan.FromMilliseconds(100)));
+                if(fixture.silent?.ReadStarted!=true || clock.Elapsed<TimeSpan.FromMilliseconds(50) || clock.Elapsed>TimeSpan.FromSeconds(3))throw new Exception("idle deadline");
                 foreach(var test in new[]{"tamper","redirect"}){
                     fixture.mode=test;await Reject(()=>Updater.Fetch(client,release,Stream.Null,new Progress<int>(),default));
                 }
@@ -89,12 +113,12 @@ internal sealed class UpdateSmoke : HttpMessageHandler
                     if(win.FlowDirection!=(rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight))throw new Exception("direction change");
                 }
                 var check=panel.Children.OfType<Button>().First();
-                foreach(var test in new[]{"offline","ok"}){
+                foreach(var test in new[]{"offline","notfound","qa","rate","ok"}){
                     fixture.mode=test;
                     check.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     for(int i=0;!check.IsEnabled&&i<100;i++)await Task.Delay(20);
                     var text=panel.Children.OfType<TextBlock>().Single().Text;
-                    if(!check.IsEnabled || !text.Contains(test=="offline"?"اتصال":fixture.version))throw new Exception(text);
+                    if(!check.IsEnabled || !text.Contains(test switch {"offline"=>"اتصال","notfound"=>"انتشار پایدار عمومی","qa"=>"بستهٔ نصب رسمی","rate"=>"موقتاً",_=>fixture.version}))throw new Exception(text);
                 }
                 foreach(var flow in new[]{FlowDirection.LeftToRight,FlowDirection.RightToLeft}){
                 panel.FlowDirection=flow;
@@ -104,7 +128,7 @@ internal sealed class UpdateSmoke : HttpMessageHandler
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
                 using(var stream=File.Create(Path.Combine(output,flow+".png")))png.Save(stream);
                 }
-                File.WriteAllText(Path.Combine(output,"result.txt"),"PASS stable/equal/replay, preview/draft, QA, origin, redirect, digest, unsigned, identity, network failure and WPF retry");
+                File.WriteAllText(Path.Combine(output,"result.txt"),"PASS stable/equal/replay, preview/draft, QA/missing asset, rate-limit/404, duplicate/missing digest, origin/approved redirect, digest, blocked body timeout, unsigned, identity, no-pin install, network failure and WPF retry");
                 result=0;
             }catch(Exception ex){File.WriteAllText(Path.Combine(output,"result.txt"),ex.ToString());}
             finally{app.Shutdown(result);}

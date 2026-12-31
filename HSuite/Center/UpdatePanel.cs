@@ -55,7 +55,7 @@ internal static class UpdatePanel
                 if(!download){
                     available=null;notes.Text="";
                     available=await Updater.Check(client,timeout.Token);
-                    if(available==null){status.Text=$"نسخهٔ {Updater.Current} به‌روز است.";return;}
+                    if(available==null){status.Text=$"برای نسخهٔ فعلی {Updater.Current} انتشار پایدار جدیدتری پیدا نشد.";return;}
                     notes.Text=available.Notes;
                     status.Text=$"نسخهٔ فعلی {Updater.Current} · نسخهٔ جدید {available.Version} · {Math.Max(1,Math.Ceiling(available.Size/1048576d))} مگابایت";
                     if(!Updater.Configured)status.Text+="\nگواهی ناشر در این ساخت تعیین نشده است. نصب غیرفعال است.";
@@ -65,12 +65,13 @@ internal static class UpdatePanel
                         if(active!=timeout)return;
                         meter.Value=value;status.Text=value==100?"بررسی امضا و نسخه…":$"دریافت بسته · {value}%";
                     });
-                    await Updater.Install(client,available,progress,()=>MessageBox.Show(owner,
+                    var started=await Updater.Install(client,available,progress,()=>MessageBox.Show(owner,
                         $"نسخهٔ {available.Version} تأیید شد. کارتان را ذخیره کنید و دانلودها را متوقف کنید. استودیو بسته می‌شود و نصب‌کننده برای خروج عادی برنامه‌های باز اجازه می‌گیرد. ادامه می‌دهید؟",
                         "نصب به‌روزرسانی مجموعه",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes,timeout.Token);
-                    status.Text="برای نصب دوباره نسخه را بررسی کنید.";
+                    if(!started)status.Text="نصب لغو شد؛ هیچ تغییری اعمال نشد. برای تلاش دوباره نسخه را بررسی کنید.";
                 }
             }catch(OperationCanceledException){status.Text="عملیات لغو شد یا زمان انتظار پایان یافت. دوباره بررسی کنید.";}
+            catch(UpdateUnavailableException ex){status.Text=ex.Message;}
             catch(HttpRequestException){status.Text="دریافت انتشار پایدار ممکن نشد. اتصال و دسترسی به گیت‌هاب را بررسی و دوباره تلاش کنید.";}
             catch{status.Text="اعتبار انتشار، امضای ناشر یا فایل نصب تأیید نشد. نصب انجام نشد. دوباره بررسی کنید.";}
             finally{active=null;check.IsEnabled=true;meter.Visibility=cancel.Visibility=Visibility.Collapsed;}

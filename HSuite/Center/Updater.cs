@@ -14,11 +14,13 @@ using System.Threading.Tasks;
 namespace H.Center;
 
 internal sealed record Release(Version Version,string Notes,Uri Url,long Size,string Hash);
+internal sealed class UpdateUnavailableException(string message) : IOException(message) { }
 internal static class Updater
 {
     const string Repo="hamerstandr/H-Suite";
     const string Name="H-Suite-Setup.exe";
     const long Limit=1024L*1024*1024;
+    static readonly TimeSpan BodyIdleTimeout=TimeSpan.FromSeconds(45);
     internal static readonly Version Current=Version.Parse(typeof(Updater).Assembly.GetName().Version!.ToString(3));
     internal static readonly string? Pin=typeof(Updater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .SingleOrDefault(x=>x.Key=="UpdateCertificateSHA256")?.Value;
@@ -34,6 +36,9 @@ internal static class Updater
     internal static async Task<Release?> Check(HttpClient client,CancellationToken token)
     {
         using var response=await client.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest",token);
+        if(response.StatusCode==HttpStatusCode.NotFound)throw new UpdateUnavailableException("هنوز انتشار پایدار عمومی در گیت‌هاب موجود نیست.");
+        if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            throw new UpdateUnavailableException("گیت‌هاب موقتاً درخواست بررسی را نپذیرفت. بعداً دوباره تلاش کنید.");
         response.EnsureSuccessStatusCode();
         using var json=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
         var root=json.RootElement;
@@ -43,7 +48,10 @@ internal static class Updater
            !Version.TryParse(tag[1..],out var v) || "v"+v!=tag || v.Major>65534 || v.Minor>65534 || v.Build>65534)
             throw new InvalidDataException();
         if(v<=Current)return null;
-        var asset=root.GetProperty("assets").EnumerateArray().Single(a=>a.GetProperty("name").GetString()==Name);
+        var matching=root.GetProperty("assets").EnumerateArray().Where(a=>a.GetProperty("name").GetString()==Name).ToArray();
+        if(matching.Length==0)throw new UpdateUnavailableException("نسخهٔ جدید منتشر شده، اما بستهٔ نصب رسمی هنوز آماده نیست.");
+        if(matching.Length!=1)throw new InvalidDataException();
+        var asset=matching[0];
         var url=$"https://github.com/{Repo}/releases/download/{tag}/{Name}";
         var size=asset.GetProperty("size").GetInt64();
         var digest=asset.GetProperty("digest").GetString()??"";
@@ -55,13 +63,16 @@ internal static class Updater
         return new(v,notes[..Math.Min(12000,notes.Length)],new Uri(url),size,digest[7..]);
     }
 
-    internal static async Task Fetch(HttpClient client,Release release,Stream output,IProgress<int> progress,CancellationToken token)
+    internal static async Task Fetch(HttpClient client,Release release,Stream output,IProgress<int> progress,CancellationToken token,TimeSpan? idleTimeout=null)
     {
+        if(release.Version<=Current || release.Size is <=0 or >Limit || !Regex.IsMatch(release.Hash,@"\A[0-9a-fA-F]{64}\z") ||
+           release.Url.AbsoluteUri!=$"https://github.com/{Repo}/releases/download/v{release.Version}/{Name}")throw new InvalidDataException();
         var url=release.Url;
+        using var readTimeout=CancellationTokenSource.CreateLinkedTokenSource(token);
         for(int i=0;i<4;i++)
         {
             using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
-            if(response.StatusCode is HttpStatusCode.Found or HttpStatusCode.TemporaryRedirect or HttpStatusCode.MovedPermanently)
+            if(response.StatusCode is HttpStatusCode.Found or HttpStatusCode.TemporaryRedirect or HttpStatusCode.MovedPermanently or HttpStatusCode.SeeOther or HttpStatusCode.PermanentRedirect)
             {
                 url=response.Headers.Location??throw new InvalidDataException();
                 if(!url.IsAbsoluteUri || url.Scheme!="https" || !url.IsDefaultPort || url.UserInfo!="" || url.Fragment!="" ||
@@ -75,7 +86,11 @@ internal static class Updater
             var buffer=new byte[131072];long count=0;int last=-1;
             while(true)
             {
-                int n=await source.ReadAsync(buffer,token).ConfigureAwait(false);
+                readTimeout.CancelAfter(idleTimeout??BodyIdleTimeout);
+                int n;
+                try { n=await source.ReadAsync(buffer.AsMemory(),readTimeout.Token).ConfigureAwait(false); }
+                catch(OperationCanceledException) when(!token.IsCancellationRequested) { throw new HttpRequestException("Download body timed out."); }
+                finally { readTimeout.CancelAfter(Timeout.InfiniteTimeSpan); }
                 if(n==0)break;
                 count+=n;
                 if(count>release.Size)throw new InvalidDataException();
@@ -104,9 +119,14 @@ internal static class Updater
             "[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($s.SignerCertificate.RawData)).Replace('-','')"})
             info.ArgumentList.Add(arg);
         using var process=Process.Start(info)??throw new InvalidDataException();
-        await process.WaitForExitAsync(token);
+        var signer=process.StandardOutput.ReadToEndAsync(token);
+        try { await process.WaitForExitAsync(token); }
+        catch(OperationCanceledException) {
+            try { if(!process.HasExited)process.Kill(); } catch(InvalidOperationException) { } catch(System.ComponentModel.Win32Exception) { }
+            throw;
+        }
         if(process.ExitCode!=0 || !Regex.IsMatch(pin,@"\A[0-9A-Fa-f]{64}\z") ||
-           !string.Equals((await process.StandardOutput.ReadToEndAsync(token)).Trim(),pin,StringComparison.OrdinalIgnoreCase))
+           !string.Equals((await signer).Trim(),pin,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
     }
 
@@ -118,7 +138,7 @@ internal static class Updater
             throw new InvalidDataException();
     }
 
-    internal static async Task Install(HttpClient client,Release release,IProgress<int> progress,
+    internal static async Task<bool> Install(HttpClient client,Release release,IProgress<int> progress,
         Func<bool> consent,CancellationToken token)
     {
         if(!Configured || release.Version<=Current)throw new InvalidDataException();
@@ -135,7 +155,7 @@ internal static class Updater
             await VerifyPublisher(path,Pin!,token);
             VerifyIdentity(FileVersionInfo.GetVersionInfo(path),release.Version);
             token.ThrowIfCancellationRequested();
-            if(!consent())return;
+            if(!consent())return false;
             token.ThrowIfCancellationRequested();
             var root=Directory.GetParent(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!.FullName;
             var start=new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=folder.FullName};
@@ -145,6 +165,7 @@ internal static class Updater
             using var installer=Process.Start(start)??throw new InvalidDataException();
             started=true;
             System.Windows.Application.Current.Shutdown();
+            return true;
         }
         finally
         {
