@@ -23,6 +23,7 @@ jobs:
       - run: node HSuite/Tests/browser-candidate.cjs
       - run: node HSuite/Tests/browser-panel.cjs
       - run: node HSuite/Tests/browser-video-discovery.cjs
+      - run: dotnet run --project HSuite/BrowserHostTests -c Release
       - run: dotnet run --project HSuite/DownloadBridgeTests -c Release
       - run: dotnet run --project HSuite/DownloadEngineTests -c Release
       - run: dotnet run --project apps/TrafficWatch/tests/StartupDeadline/StartupDeadline.Tests.csproj -c Release

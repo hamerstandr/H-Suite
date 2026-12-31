@@ -95,8 +95,17 @@ public sealed class DesktopBridge : IDisposable
 
     private static bool IsDesktopRunning()
     {
-        try { using var processes=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH")); return processes.Items.Length>0; }
+        try {
+            using var current=Process.GetCurrentProcess();
+            using var processes=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH"));
+            return processes.Items.Any(p=>InSession(p,current.SessionId));
+        }
         catch {return true;}
+    }
+    private static bool InSession(Process process,int session)
+    {
+        try{return process.SessionId==session;}
+        catch(InvalidOperationException){return false;}
     }
     public static void LaunchDesktop()
     {
@@ -108,8 +117,9 @@ public sealed class DesktopBridge : IDisposable
                 try { entered=gate.WaitOne(TimeSpan.FromSeconds(2)); }
                 catch(AbandonedMutexException){entered=true;}
                 if(!entered)return;
-                using var running=new ProcessCollection(Process.GetProcessesByName("DownloadManagerH"));
-                if(running.Items.Length>0)return;
+                // A process name alone is not an ownership check. The desktop's
+                // per-user/session gate handles the race and activates the existing UI.
+                // This path is reached only for an explicit authorized review.
                 var executable=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","DownloadManagerH.exe"));
                 if(!File.Exists(executable))return;
                 Process.Start(new ProcessStartInfo(executable){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(executable)!})?.Dispose();
