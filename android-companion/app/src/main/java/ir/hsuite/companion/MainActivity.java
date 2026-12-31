@@ -33,6 +33,10 @@ public final class MainActivity extends Activity {
  private String scanHost;
  private final Handler connectionHandler=new Handler(Looper.getMainLooper());
  private final Runnable checkExpiry=this::checkSessionExpiry;
+ private final Runnable checkHealth=this::probeSession;
+ private final ExecutorService healthWorker=Executors.newSingleThreadExecutor();
+ private boolean probing; private int healthLifecycle;
+ private SessionHealth.Result health=SessionHealth.Result.OK;
  private JSONObject audioInfo;
  private TextView audioTitle;
  private final PlaybackService.Observer playbackObserver=this::renderAudioState;
@@ -106,7 +110,7 @@ public final class MainActivity extends Activity {
    boolean selectedLight=getPreferences(MODE_PRIVATE).getBoolean("light",false);
    if(selectedLight!=light&&!busy){light=selectedLight;setTheme(light?R.style.HSuiteAppLight:R.style.HSuiteAppDark);if(page==Page.BROWSER&&browserChromeRoot!=null)refreshBrowserTheme();else if(session!=null&&!session.isClosed()&&connectedInfo!=null)showPage(page);else if(session==null||session.isClosed()){String value=qr==null?"":qr.getText().toString();home();if(qr!=null)qr.setText(value);}}
    if(secureBrowser!=null){secureBrowser.resume();renderBrowserTab();}
-   checkSessionExpiry();scheduleDownloads();
+   checkSessionExpiry();scheduleHealth(0);scheduleDownloads();
    if(page==Page.BROWSER&&browserWebHost!=null)allowBrowserScreenshot();
  }
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);consumeShare(intent);}
@@ -139,7 +143,7 @@ public final class MainActivity extends Activity {
    if(session!=null)iconButton(c,"بررسی و ارسال","send",true,()->{shareOffered=false;offerPendingShare();});
    iconButton(c,"پاک کردن اشتراک","clear",false,()->{pendingShare=null;shareOffered=false;if(session==null)home();else showPage(page);});
  }
- @Override protected void onPause(){protectScreen();if(secureBrowser!=null)secureBrowser.pause();visible=false;connectionHandler.removeCallbacks(autoDownloads);super.onPause();}
+ @Override protected void onPause(){protectScreen();if(secureBrowser!=null)secureBrowser.pause();visible=false;healthLifecycle++;connectionHandler.removeCallbacks(autoDownloads);connectionHandler.removeCallbacks(checkHealth);super.onPause();}
  @Override protected void onStop(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}super.onStop();}
  private int panelWidth(int widthDp){return widthDp>720?dp(660):-1;}
  private void checkSessionExpiry(){
@@ -152,6 +156,34 @@ public final class MainActivity extends Activity {
      if(visible&&savedPc()!=null){final int id=epoch;connectionHandler.postDelayed(()->{if(visible&&id==epoch&&page!=Page.BROWSER)resumeTrusted();},3000);}
      else state("نشست پایان یافت","برای ادامه، نشست تازه‌ای در رایانه آغاز کن.",true,false);
    }else connectionHandler.postDelayed(checkExpiry,remaining);
+ }
+ private void scheduleHealth(long delay){
+   connectionHandler.removeCallbacks(checkHealth);
+   if(visible&&session!=null&&!session.isClosed())connectionHandler.postDelayed(checkHealth,delay);
+ }
+ private void probeSession(){
+   if(!visible||session==null||session.isClosed())return;
+   if(probing){scheduleHealth(2000);return;}
+   final Session current=session;final int requestEpoch=epoch,requestLifecycle=healthLifecycle;probing=true;
+   healthWorker.execute(()->{
+     SessionHealth.Result result=current.probe();
+     ui(()->{
+       probing=false;
+       if(!visible||session!=current||epoch!=requestEpoch||healthLifecycle!=requestLifecycle){scheduleHealth(0);return;}
+       if(result==SessionHealth.Result.ENDED||result==SessionHealth.Result.SECURITY){
+         String message=result==SessionHealth.Result.SECURITY?"هویت رایانه تأیید نشد؛ در رایانه یک نشست امن تازه بساز.":"نشست رایانه پایان یافته؛ برای اتصال موقت تازه در رایانه جفت‌سازی را باز کن.";
+         if(page==Page.BROWSER){browserPcLost(message);return;}
+         home();state("اتصال پایان یافت",message,true,false);return;
+       }
+       boolean changed=health!=result;health=result;
+       if(!busy&&(changed||result==SessionHealth.Result.UNREACHABLE)){
+         if(result==SessionHealth.Result.UNREACHABLE)state("ارتباط موقتاً قطع است","در حال تلاش برای بازیابی همین نشست امن؛ برای نشست تازه از صفحهٔ اتصال استفاده کن.",true,false);
+         else state("متصل","ارتباط امن با رایانه دوباره برقرار شد.",false,false);
+       }
+       if(page==Page.BROWSER)renderBrowserTab();
+       scheduleHealth(10000);
+     });
+   });
  }
  private VisualTheme theme;
  private void palette(){
@@ -500,9 +532,9 @@ public final class MainActivity extends Activity {
    });
  }
  private void tools(JSONObject info){
-   connectedInfo=info;shareOffered=false;
+   connectedInfo=info;shareOffered=false;health=SessionHealth.Result.OK;
    showPage(Page.DASHBOARD);
-   checkSessionExpiry();
+   checkSessionExpiry();scheduleHealth(0);
  }
  private LinearLayout dashboardGridRow;private int dashboardGridCount;
  private void destination(LinearLayout host,Page target,String icon,String title,String description){
@@ -552,7 +584,7 @@ public final class MainActivity extends Activity {
    };
    audioState=null;audioToggle=null;
    initialDownloads=null;
-   layout(false,title,session.pairing.ip);state("جفت‌سازی موفق","فقط ابزار انتخاب‌شده در رایانه فعال است. مدت نشست حداکثر ۱۵ دقیقه.",false,false);
+   layout(false,title,session.pairing.ip);if(health==SessionHealth.Result.UNREACHABLE)state("ارتباط موقتاً قطع است","در انتظار بازیابی نشست امن.",true,false);else state("جفت‌سازی موفق","فقط ابزارهای مجاز در رایانه فعال‌اند. مدت نشست حداکثر ۱۵ دقیقه.",false,false);
    panel.removeView(body);
    if(page!=Page.DASHBOARD)iconButton(panel,"بازگشت به کنترل‌پنل","home",false,()->showPage(Page.DASHBOARD));
    if(mode.equals("remote")&&(info.optBoolean("audio",false)||PlaybackService.owns(session))&&page!=Page.MUSIC){
@@ -564,7 +596,7 @@ public final class MainActivity extends Activity {
      pendingCard(body);
      iconButton(body,"تقویم و اوقات شرعی (آفلاین)","calendar",false,()->startActivity(new Intent(this,CalendarActivity.class)));
      destination(body,Page.BROWSER,"browser","مرورگر","مرور وب و واگذاری لینک مستقیم به دانلود منیجر رایانه");
-     if(mode.equals("dashboard"))destination(body,Page.STATUS,"desktop","وضعیت برنامه‌ها","مشاهدهٔ برنامه‌های متصل و تازه‌سازی");
+     if(mode.equals("dashboard")||mode.equals("remote")&&info.optBoolean("statusEnabled",false))destination(body,Page.STATUS,"desktop","وضعیت برنامه‌ها","مشاهدهٔ برنامه‌های متصل و تازه‌سازی");
      if(mode.equals("remote")){
        destination(body,Page.MUSIC,"music","موسیقی","گوش دادن روی گوشی و پخش در پس‌زمینه");
        destination(body,Page.MEDIA,"play","کنترل رسانه","پخش و کنترل آهنگ روی رایانه");
@@ -583,7 +615,7 @@ public final class MainActivity extends Activity {
      text(connection,"دسترسی با پایان نشست یا بستن پنجرهٔ جفت‌سازی در رایانه قطع می‌شود.",14,muted,false);
      if(session.canManageDownloads())text(connection,session.canPhoneManageDownloads()?"مرکز دانلود: عملیات مجاز با تأیید گوشی":"مرکز دانلود: تأیید جداگانه در رایانه",13,muted,false);
      if(session.canClipboard())text(connection,"کلیپ‌بورد: هر تبادل با تأیید رایانه",13,muted,false);
-     iconButton(connection,"قطع ارتباط","disconnect",false,this::home);
+     iconButton(connection,"قطع ارتباط","disconnect",false,()->{home();state("ارتباط قطع شد","برای نشست موقت تازه باید جفت‌سازی تازه در رایانه ایجاد شود؛ کد قبلی یک‌بارمصرف است.",false,false);});
    }
    if(page==Page.STATUS){LinearLayout c=card(body,surface);text(c,"▦  وضعیت H Suite",18,ink,true);gap(c,8);TextView box=text(c,"برای مشاهدهٔ برنامه‌های روشن، تازه‌سازی کنید.",15,muted,false);iconButton(c,"تازه‌سازی وضعیت","refresh",true,()->run("بررسی وضعیت","در حال دریافت فهرست برنامه‌ها…",false,()->{String value=session.get("/status");ui(()->box.setText(value.trim().isEmpty()?"برنامه‌ای گزارش نشده":value));}));}
    if(page==Page.MEDIA){
@@ -660,7 +692,7 @@ public final class MainActivity extends Activity {
    for(SecureBrowserView tab:browserTabs)tab.close();browserTabs.clear();secureBrowser=null;browserPcActions.clear();browserPcButton=null;
    browserChromeRoot=null;browserWebHost=null;browserLanding=null;browserStart=null;browserFindRow=null;browserAddress=null;
  }
- private boolean browserRemoteReady(){Session pc=session;return pc!=null&&BrowserAccessPolicy.remoteDownloadReady(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads());}
+ private boolean browserRemoteReady(){Session pc=session;return pc!=null&&health!=SessionHealth.Result.UNREACHABLE&&BrowserAccessPolicy.remoteDownloadReady(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads());}
  private void openIndependentBrowser(){
    if(page==Page.BROWSER)return;
    // A browser action must not wait for discovery or trusted reconnect. Only unfinished
@@ -1091,10 +1123,11 @@ public final class MainActivity extends Activity {
  private void navigateBack(){
    if(page==Page.BROWSER){if(browserFindRow!=null&&browserFindRow.getVisibility()==View.VISIBLE){hideBrowserFind();return;}if(secureBrowser!=null&&secureBrowser.back()){browserShowingStart=false;renderBrowserTab();return;}if(busy)return;if(session!=null)showPage(Page.DASHBOARD);else home();return;}
    if(busy){if(session==null)home();return;}
-   if(session!=null&&page!=Page.DASHBOARD){showPage(Page.DASHBOARD);return;}
-   if(PlaybackService.owns(session)){moveTaskToBack(true);return;}
-   if(session!=null){home();return;}
-   finish();
+   switch(SessionHealth.back(session!=null,page==Page.DASHBOARD,PlaybackService.owns(session))){
+     case DASHBOARD -> showPage(Page.DASHBOARD);
+     case BACKGROUND -> moveTaskToBack(true);
+     case FINISH -> finish();
+   }
  }
  private void control(int id,String label){run(label,"در حال ارسال فرمان محدود به H Suite…",false,()->session.post("/control/"+id,""));}
  private void fetchManaged(RemoteDownloadItem item){
@@ -1170,11 +1203,11 @@ public final class MainActivity extends Activity {
      else if(!busy&&pendingShare!=null&&!shareOffered)offerPendingShare();
    }});}
  });}
- private void closeSessions(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}connectionHandler.removeCallbacks(checkExpiry);stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
+ private void closeSessions(){if(managedVideo!=null){managedVideo.close();managedVideo=null;}connectionHandler.removeCallbacks(checkExpiry);connectionHandler.removeCallbacks(checkHealth);health=SessionHealth.Result.OK;stopAudio("");audioState=null;audioToggle=null;audioInfo=null;audioTitle=null;if(session!=null)session.close();if(pendingSession!=null)pendingSession.close();session=null;pendingSession=null;}
  @Override protected void onDestroy(){disposeBrowser();clearDownloadPage();pendingShare=null;if(managedVideo!=null){managedVideo.close();managedVideo=null;}connectionHandler.removeCallbacks(checkExpiry);epoch++;documents.reset();initialDownloads=null;
    if(PlaybackService.owns(session)){
      PlaybackService.detach(session,playbackObserver);session.cancelActiveRequest();session=null;
      if(pendingSession!=null){pendingSession.close();pendingSession=null;}
    }else closeSessions();
-   worker.shutdownNow();discard();super.onDestroy();}
+   worker.shutdownNow();healthWorker.shutdownNow();connectionHandler.removeCallbacks(checkHealth);discard();super.onDestroy();}
 }

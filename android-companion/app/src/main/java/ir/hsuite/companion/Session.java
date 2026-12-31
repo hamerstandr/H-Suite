@@ -84,6 +84,20 @@ final class Session {
    }finally{c.disconnect();}
  }
  boolean isClosed(){return closed;}
+ // Probe is independent of the active transfer and never sends a command or renews a grant.
+ SessionHealth.Result probe(){
+   String credential=cookie;
+   if(closed||remainingAudioMillis()<=0||credential==null)return SessionHealth.Result.ENDED;
+   HttpsURLConnection c=null;
+   try{
+     c=pairing.connect("/session");c.setConnectTimeout(3500);c.setReadTimeout(3500);
+     c.setRequestProperty("Cookie",credential);
+     if(closed)return SessionHealth.Result.ENDED;
+     return SessionHealth.http(c.getResponseCode());
+   }catch(Exception e){
+     return "security".equals(ConnectionFailure.classify(e))?SessionHealth.Result.SECURITY:SessionHealth.Result.UNREACHABLE;
+   }finally{if(c!=null)c.disconnect();}
+ }
  HttpsURLConnection openAudio(int track,long start,long end)throws Exception{
    String credential=cookie;
    if(closed||remainingAudioMillis()<=0||credential==null||!credential.matches("h_remote=[0-9A-F]{48}")||

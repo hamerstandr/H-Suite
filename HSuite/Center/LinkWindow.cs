@@ -594,7 +594,7 @@ public sealed class LinkWindow:Window
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
         bool downloadCenterEnabled=mode=="remote"&&cert!=null&&confirmPair!=null&&remoteDownloadCenterEnabled;
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled,trustedReconnect=TrustedValid()?stablePin:null,phoneDownloads=TrustedValid()&&reconnect?.Invoke()?.PhoneDownloads==true, trustedRemainingMillis=TrustedValid()&&cert!=null?(long)Math.Clamp((cert.NotAfter.ToUniversalTime()-DateTime.UtcNow).TotalMilliseconds,0,900000):0});
+            statusEnabled=mode=="dashboard"&&snapshot!=null||mode=="remote"&&confirmPair!=null&&cert!=null,audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled,trustedReconnect=TrustedValid()?stablePin:null,phoneDownloads=TrustedValid()&&reconnect?.Invoke()?.PhoneDownloads==true, trustedRemainingMillis=TrustedValid()&&cert!=null?(long)Math.Clamp((cert.NotAfter.ToUniversalTime()-DateTime.UtcNow).TotalMilliseconds,0,900000):0});
         app.MapGet("/session",SessionInfo);
         app.MapGet("/trusted-challenge",IResult ()=>reconnect?.Invoke()?.Active()==true&&challenges.Issue(DateTimeOffset.UtcNow) is {} nonce ? Results.Text(nonce):Results.Unauthorized());
         if(downloadCenterEnabled)new DownloadCenterSession(downloadCenterExchange??DownloadCenterPipe.SendAsync,confirm,()=>(reconnect==null||TrustedValid())&&(downloadCenterExchange!=null||Bus.Enabled)).Map(app);
@@ -712,6 +712,10 @@ public sealed class LinkWindow:Window
             }finally{Interlocked.Exchange(ref busy,0);}
         });
         if(mode=="dashboard" && snapshot!=null)app.MapGet("/status",()=>Results.Text(snapshot()));
+        if(mode=="remote"&&confirmPair!=null&&cert!=null)app.MapGet("/status",async Task<IResult> (HttpContext ctx)=>{
+            string? summary=snapshot!=null?snapshot():await Bus.ReadSummaryAsync(ctx.RequestAborted);
+            return summary==null?Results.Conflict():Results.Text(snapshot!=null?summary:Program.PersianSummary(summary));
+        });
         if(audioEnabled){
             IResult TrackAudio(int index){
                 if(index<0 || index>=tracks.Length)return Results.NotFound();

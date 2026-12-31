@@ -46,7 +46,7 @@ internal static class RemoteTransferSmoke
                     if(action=="file"){uploads++;return value==data.Length.ToString()?received:null;}
                     if(action=="download"){downloads++;entered.TrySetResult(true);await release.Task;return allow?"OK":null;}
                     return null;
-                },confirmPair:native?()=>{pairs++;return Task.FromResult(true);}:null,audio:audio,port:port,
+                },snapshot:()=>"synthetic-suite-status",confirmPair:native?()=>{pairs++;return Task.FromResult(true);}:null,audio:audio,port:port,
                   remoteFilesEnabled:enabled,completedDownloads:enabled?completed:null);
                 await app.StartAsync();
                 try{
@@ -58,6 +58,7 @@ internal static class RemoteTransferSmoke
                     async Task Status(Task<HttpResponseMessage> request,HttpStatusCode expected){
                         using var response=await request;Check(response.StatusCode==expected,expected+" vs "+response.StatusCode+" "+response.RequestMessage);
                     }
+                    await Status(client.GetAsync("/status"),HttpStatusCode.Forbidden);
                     await Status(client.GetAsync("/downloads"),HttpStatusCode.Forbidden);
                     await Status(client.GetAsync("/download/0"),HttpStatusCode.Forbidden);
                     await Status(client.PostAsync("/upload",new ByteArrayContent(data)),HttpStatusCode.Forbidden);
@@ -70,7 +71,15 @@ internal static class RemoteTransferSmoke
                           info.RootElement.GetProperty("downloadsEnabled").GetBoolean()==(native&&enabled),"metadata gate");
                         Check(info.RootElement.GetProperty("names").GetArrayLength()==(native&&enabled?1:0),"selected-name scope");
                         Check(!raw.Contains(folder.FullName,StringComparison.OrdinalIgnoreCase),"no path in pair metadata");
+                        Check(info.RootElement.GetProperty("statusEnabled").GetBoolean()==native,"status feature gate");
                     }
+                    client.DefaultRequestHeaders.Remove("X-Code");
+                    // Returning from screens uses the same paired cookie, never another invitation.
+                    for(int i=0;i<6;i++)await Status(client.GetAsync("/session"),HttpStatusCode.OK);
+                    if(native)Check(await client.GetStringAsync("/status")=="synthetic-suite-status","status through remote");
+                    else await Status(client.GetAsync("/status"),HttpStatusCode.NotFound);
+                    client.DefaultRequestHeaders.Add("X-Code",key);
+                    await Status(client.PostAsync("/pair",null),HttpStatusCode.Unauthorized);
                     client.DefaultRequestHeaders.Remove("X-Code");
                     if(!native||!enabled){
                         await Status(client.GetAsync("/downloads"),HttpStatusCode.NotFound);
