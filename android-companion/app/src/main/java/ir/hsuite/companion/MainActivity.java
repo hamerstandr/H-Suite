@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
  private final ExecutorService healthWorker=Executors.newSingleThreadExecutor();
  private boolean probing; private int healthLifecycle;
  private SessionHealth.Result health=SessionHealth.Result.OK;
+ private TextView connectionBadge,connectionHero;
  private JSONObject audioInfo;
  private TextView audioTitle;
  private final PlaybackService.Observer playbackObserver=this::renderAudioState;
@@ -175,7 +176,7 @@ public final class MainActivity extends Activity {
          if(page==Page.BROWSER){browserPcLost(message);return;}
          home();state("اتصال پایان یافت",message,true,false);return;
        }
-       boolean changed=health!=result;health=result;
+       boolean changed=health!=result;health=result;syncConnectionHeader();
        if(!busy&&(changed||result==SessionHealth.Result.UNREACHABLE)){
          if(result==SessionHealth.Result.UNREACHABLE)state("ارتباط موقتاً قطع است","در حال تلاش برای بازیابی همین نشست امن؛ برای نشست تازه از صفحهٔ اتصال استفاده کن.",true,false);
          else state("متصل","ارتباط امن با رایانه دوباره برقرار شد.",false,false);
@@ -184,6 +185,12 @@ public final class MainActivity extends Activity {
        scheduleHealth(10000);
      });
    });
+ }
+ private void syncConnectionHeader(){
+   if(page==Page.BROWSER||session==null)return;
+   boolean live=SessionHealth.connected(health);
+   if(connectionBadge!=null){connectionBadge.setText(live?"● متصل":"● قطع موقت");connectionBadge.setTextColor(live?accent:theme.error);}
+   if(connectionHero!=null)connectionHero.setText(live?("رایانهٔ متصل: "+session.pairing.ip+"  •  ارتباط رمزنگاری‌شده"):("نشست موقت: "+session.pairing.ip+"  •  در انتظار بازیابی ارتباط"));
  }
  private VisualTheme theme;
  private void palette(){
@@ -230,9 +237,9 @@ public final class MainActivity extends Activity {
  private TextView label(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(dp(2),1.10f);if(android.os.Build.VERSION.SDK_INT>=29)v.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);if(bold)v.setTypeface(getResources().getFont(R.font.vazirmatn),Typeface.BOLD);return v;}
  private TextView text(LinearLayout host,String t,int size,int color,boolean bold){TextView v=label(t,size,color,bold);host.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;}
  private LinearLayout card(LinearLayout host,int fill){LinearLayout l=vertical();if(compatibility)l.setBackgroundColor(fill);else l.setBackground(glass(fill,20,stroke));l.setPadding(dp(12),dp(12),dp(12),dp(12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(9));host.addView(l,p);return l;}
- private void chip(LinearLayout host,String s){TextView v=label(s,12,accent,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(7),dp(10),dp(7));if(compatibility)v.setBackgroundColor(raised);else v.setBackground(rounded(raised,16,stroke));host.addView(v,new LinearLayout.LayoutParams(-2,-2));}
+ private TextView chip(LinearLayout host,String s){TextView v=label(s,12,accent,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(7),dp(10),dp(7));if(compatibility)v.setBackgroundColor(raised);else v.setBackground(rounded(raised,16,stroke));host.addView(v,new LinearLayout.LayoutParams(-2,-2));return v;}
  private void layout(boolean homeScreen,String toolTitle,String hostIp){
-   palette();actions.clear();dashboardGridRow=null;dashboardGridCount=0;transferProgress=null;transferDetails=null;FrameLayout root=new FrameLayout(this);
+   palette();connectionBadge=null;connectionHero=null;actions.clear();dashboardGridRow=null;dashboardGridCount=0;transferProgress=null;transferDetails=null;FrameLayout root=new FrameLayout(this);
    if(compatibility)root.setBackgroundColor(background);else root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{light?0xffdceef1:0xff173c50,background,light?0xffe5e3f8:0xff202947}));
    ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);root.addView(sc,new FrameLayout.LayoutParams(-1,-1));
    pendingRoot=root;pendingScroll=sc;
@@ -242,7 +249,7 @@ public final class MainActivity extends Activity {
    if(!compatibility){ImageView logo=new ImageView(this);logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);logo.setImageResource(R.drawable.hsuite_icon);toolbar.addView(logo,new LinearLayout.LayoutParams(dp(44),dp(44)));}
    LinearLayout brand=vertical();LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMarginStart(dp(11));toolbar.addView(brand,bp);
    TextView brandName=text(brand,"H Suite",20,ink,true);brandName.setGravity(Gravity.START);brandName.setTextDirection(View.TEXT_DIRECTION_LTR);text(brand,"همراه رایانه",12,muted,false);
-   if(!homeScreen)chip(toolbar,"● متصل");
+   if(!homeScreen)connectionBadge=chip(toolbar,"● متصل");
    ImageButton settingsButton=browserIconButton("تنظیمات برنامه","tools",false);toolbar.addView(settingsButton,new LinearLayout.LayoutParams(dp(BrowserToolbar.TARGET_DP),dp(BrowserToolbar.TARGET_DP)));settingsButton.setOnClickListener(v->{if(!busy)showLocalSettings();});
    gap(panel,12);
    LinearLayout hero=card(panel,surface);
@@ -253,7 +260,7 @@ public final class MainActivity extends Activity {
    gap(heroText,4);
    text(heroText,homeScreen?"با رایانه‌ات ارتباط بگیر":toolTitle,22,ink,true);
    gap(heroText,4);
-   text(heroText,homeScreen?"برای اتصال، فقط یکی از راه‌های زیر را انتخاب کن.":("رایانهٔ متصل: "+hostIp+"  •  ارتباط رمزنگاری‌شده"),13,muted,false);
+   connectionHero=text(heroText,homeScreen?"برای اتصال، فقط یکی از راه‌های زیر را انتخاب کن.":("رایانهٔ متصل: "+hostIp+"  •  ارتباط رمزنگاری‌شده"),13,muted,false);if(!homeScreen)syncConnectionHeader();
    LinearLayout statusCard=card(panel,raised),statusRow=row();statusCard.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));statusMark=label("●",20,accent,true);statusMark.setGravity(Gravity.CENTER);if(!compatibility)statusMark.setBackground(rounded(background,12,stroke));LinearLayout.LayoutParams markLp=new LinearLayout.LayoutParams(dp(36),dp(36));markLp.setMarginEnd(dp(10));statusRow.addView(statusMark,markLp);
    LinearLayout sl=vertical();statusRow.addView(sl,new LinearLayout.LayoutParams(0,-2,1));statusTitle=text(sl,"آمادهٔ اتصال",16,ink,true);status=text(sl,"",13,muted,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
    spinner=new ProgressBar(this);spinner.setIndeterminateTintList(ColorStateList.valueOf(accent));spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
