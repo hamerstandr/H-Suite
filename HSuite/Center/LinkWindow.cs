@@ -52,12 +52,15 @@ public sealed class LinkWindow:Window
     readonly InlineApprovalPane approval=new();
     readonly StackPanel trustedPanel=new(){Visibility=Visibility.Collapsed};
     readonly TabControl remoteTabs=new();
-    readonly CheckBox allowCompletedSnapshot=new(){Content="نمایش دانلودهای کامل منتخب، فقط با تأیید دریافت هر فایل (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly CheckBox allowLocalNetwork=new(){Content="شروع روی شبکهٔ محلی مطمئن (نشست خصوصی ۱۵ دقیقه‌ای)",IsChecked=true,Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly CheckBox allowCompletedSnapshot=new(){Content="نمایش فقط نام و حجم حداکثر ۴۸ دانلود کامل؛ دریافت هر فایل نیازمند تأیید جداگانه است",IsChecked=true,Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly TextBlock scopeSummary=new(){TextWrapping=TextWrapping.Wrap,Foreground=CenterChrome.Muted,Margin=new Thickness(0,6,0,10)};
     readonly bool layoutOnly;
     bool sharingEditable=true;
     internal TabControl WizardTabs=>remoteTabs;
     internal InlineApprovalPane WizardApproval=>approval;
-    internal bool OptionalPermissionsOff=>new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads}.All(x=>x.IsChecked!=true);
+    internal bool DefaultReadOnlyScopesOn=>allowLocalNetwork.IsChecked==true&&allowCompletedSnapshot.IsChecked==true;
+    internal bool OptionalPermissionsOff=>new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,rememberReconnect,phoneDownloads}.All(x=>x.IsChecked!=true);
     readonly Button sendAction=new(){Content="ارسال",Padding=new Thickness(10)};
     readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
     readonly TextBlock dropChoice=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
@@ -97,7 +100,8 @@ public sealed class LinkWindow:Window
             services.Children.Add(CenterChrome.Heading("remote","خدمات گوشی",20));
             services.Children.Add(new TextBlock{Text="کنترل پخش رایانه و صف دانلود پس از اتصال فعال است؛ خدمات دلخواه را در مجوزها انتخاب کنید. فایل و فهرست پخش فقط در همین نشست به اشتراک گذاشته می‌شوند.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
             permissions.Children.Add(CenterChrome.Heading("lock","انتخاب خدمات و مجوزها",20));
-            permissions.Children.Add(new TextBlock{Text="همهٔ گزینه‌های اختیاری پیش‌فرض خاموش‌اند. ابتدا انتخاب کنید، سپس از صفحهٔ اتصال نشست را آغاز کنید.",TextWrapping=TextWrapping.Wrap});
+            permissions.Children.Add(new TextBlock{Text="دو گزینهٔ شبکهٔ محلی و نمایش نام/حجم دانلود کامل روشن‌اند؛ تمامی مجوزهای حساس و اعتماد پیش‌فرض خاموش‌اند. انتخاب‌ها را بررسی کنید و سپس از صفحهٔ اتصال نشست را آغاز کنید.",TextWrapping=TextWrapping.Wrap});
+            panel.Children.Add(scopeSummary);permissions.Children.Add(allowLocalNetwork);
             settings.Children.Add(CenterChrome.Heading("settings","تنظیمات دریافت",20));
             activity.Children.Add(CenterChrome.Heading("desktop","وضعیت ارتباط و انتقال",20));
         }else shell.Children.Add(Scroll(panel));
@@ -171,9 +175,12 @@ public sealed class LinkWindow:Window
         if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(allowCompletedSnapshot);permissions.Children.Add(rememberReconnect);permissions.Children.Add(phoneDownloads);
             permissions.Children.Add(new TextBlock{Text="اشتراک فایل‌های منتخب و فهرست پخش فقط نشست یک‌باره است. با اعتماد ماندگار، این گزینه‌ها غیرفعال می‌شوند.",Foreground=CenterChrome.Muted,TextWrapping=TextWrapping.Wrap});
             phoneDownloads.IsEnabled=false;
-            foreach(var check in new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads})if(check.Content is string label){check.Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap};check.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
+            allowLocalNetwork.Style=SwitchStyle();allowCompletedSnapshot.Style=SwitchStyle();
+            foreach(var check in new[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads})if(check.Content is string label){check.Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap};check.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
             void MatchScope(){bool reusable=rememberReconnect.IsChecked==true;if(reusable){allowRemoteFiles.IsChecked=false;allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;}allowRemoteFiles.IsEnabled=sharingEditable&&!reusable;allowPlaylist.IsEnabled=sharingEditable&&!reusable;allowCompletedSnapshot.IsEnabled=sharingEditable&&!reusable;phoneDownloads.IsEnabled=sharingEditable&&reusable&&allowDownloadCenter.IsChecked==true;if(!phoneDownloads.IsEnabled)phoneDownloads.IsChecked=false;}
             rememberReconnect.Checked+=(_,_)=>MatchScope();rememberReconnect.Unchecked+=(_,_)=>MatchScope();allowDownloadCenter.Checked+=(_,_)=>MatchScope();allowDownloadCenter.Unchecked+=(_,_)=>MatchScope();
+            void ScopeSummary(){string On(bool enabled)=>enabled?"روشن":"خاموش";scopeSummary.Text="پیش از شروع: شبکهٔ محلی "+On(allowLocalNetwork.IsChecked==true)+" • نام/حجم دانلود کامل "+On(allowCompletedSnapshot.IsChecked==true)+"\nفایل "+On(allowRemoteFiles.IsChecked==true)+" • متن "+On(allowRemoteClipboard.IsChecked==true)+" • موسیقی "+On(allowPlaylist.IsChecked==true)+" • مرکز دانلود "+On(allowDownloadCenter.IsChecked==true)+" • اعتماد "+On(rememberReconnect.IsChecked==true)+"\nشروع فقط با کلیک شما انجام می‌شود؛ فایل، متن و عملیات حساس تأیید جداگانه دارند.";}
+            foreach(var check in new[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads}){check.Checked+=(_,_)=>ScopeSummary();check.Unchecked+=(_,_)=>ScopeSummary();}ScopeSummary();
             permissions.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. اگر کلیپ‌بورد را جداگانه فعال کنید، هر تبادل نیازمند تأیید رایانه است. فایل‌های منتخب و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
@@ -193,6 +200,21 @@ public sealed class LinkWindow:Window
         PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape&&approval.Pending){approval.Cancel();e.Handled=true;}};
         Closed+=async(_,_)=>{approval.Cancel();life.Cancel();if(!layoutOnly)await Stop();};
     }
+    static Style SwitchStyle(){
+        var style=new Style(typeof(CheckBox));
+        style.Setters.Add(new Setter(Control.ForegroundProperty,CenterChrome.Text));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,42d));
+        var grid=new FrameworkElementFactory(typeof(DockPanel));
+        var track=new FrameworkElementFactory(typeof(Border),"Track");track.SetValue(DockPanel.DockProperty,Dock.Right);track.SetValue(FrameworkElement.WidthProperty,46d);track.SetValue(FrameworkElement.HeightProperty,25d);track.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);track.SetValue(FrameworkElement.MarginProperty,new Thickness(5));track.SetValue(Border.CornerRadiusProperty,new CornerRadius(13));track.SetValue(Border.BackgroundProperty,(System.Windows.Media.Brush)System.Windows.Media.Brushes.SlateGray);
+        var knob=new FrameworkElementFactory(typeof(System.Windows.Shapes.Ellipse),"Knob");knob.SetValue(FrameworkElement.WidthProperty,19d);knob.SetValue(FrameworkElement.HeightProperty,19d);knob.SetValue(FrameworkElement.MarginProperty,new Thickness(3));knob.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);knob.SetValue(System.Windows.Shapes.Shape.FillProperty,System.Windows.Media.Brushes.White);track.AppendChild(knob);grid.AppendChild(track);
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.ContentProperty,new TemplateBindingExtension(ContentControl.ContentProperty));label.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);grid.AppendChild(label);
+        var template=new ControlTemplate(typeof(CheckBox)){VisualTree=grid};
+        var checkedState=new Trigger{Property=System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,Value=true};checkedState.Setters.Add(new Setter(Border.BackgroundProperty,SystemParameters.HighContrast?SystemColors.HighlightBrush:new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(21,119,98)),"Track"));checkedState.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right,"Knob"));template.Triggers.Add(checkedState);
+        var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};disabled.Setters.Add(new Setter(UIElement.OpacityProperty,.55));template.Triggers.Add(disabled);
+        var focus=new Trigger{Property=UIElement.IsKeyboardFocusedProperty,Value=true};focus.Setters.Add(new Setter(Border.BorderBrushProperty,SystemColors.HighlightBrush,"Track"));focus.Setters.Add(new Setter(Border.BorderThicknessProperty,new Thickness(2),"Track"));template.Triggers.Add(focus);
+        style.Setters.Add(new Setter(Control.TemplateProperty,template));return style;
+    }
     internal static void StartRemembered(Window owner){
         if(ReconnectGrant.Load()?.Active()!=true)return;
         var window=new LinkWindow("remote"){ShowActivated=false,WindowState=WindowState.Minimized};
@@ -206,6 +228,7 @@ public sealed class LinkWindow:Window
             $"{remoteSelected.Length} فایل برای ارسال در نشست اندروید انتخاب شده است.";
     }
     void SetSharingEditable(bool enabled){
+        allowLocalNetwork.IsEnabled=enabled;
         sharingEditable=enabled;
         sendAction.IsEnabled=enabled;
         receiveAction.IsEnabled=enabled;
@@ -216,6 +239,7 @@ public sealed class LinkWindow:Window
         clearRemoteFiles.IsEnabled=enabled;allowCompletedSnapshot.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
     }
     async Task Launch(bool native=false,bool restore=false){
+        if(mode=="remote"&&!restore&&allowLocalNetwork.IsChecked!=true){remoteTabs.SelectedIndex=2;status.Text="برای شروع، سوییچ شبکهٔ محلی مطمئن را روشن کنید.";return;}
         if(restore){
             reconnectGrant=ReconnectGrant.Load();
             if(reconnectGrant==null||!reconnectGrant.Active())return;
@@ -232,7 +256,8 @@ public sealed class LinkWindow:Window
             if(chosen==null && candidates.Length==1)chosen=candidates[0];
             if(chosen==null)throw new InvalidOperationException("نشانی خصوصی IPv4 رایانه را مانند https://IP:17484/ وارد کنید؛ گوشی و رایانه باید در یک شبکهٔ مطمئن باشند.");
             url.Text="https://"+chosen+":17484/";
-            if(!restore&&!(await AskInline("شروع نشست خصوصی","نشست ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",acceptText:"شروع نشست")).Approved){status.Text="شروع نشست لغو شد.";return;}
+            if(mode=="remote"&&!restore&&allowLocalNetwork.IsChecked!=true)throw new InvalidOperationException("برای شروع، سوییچ شبکهٔ محلی مطمئن را در مجوزها روشن کنید.");
+            if(mode!="remote"&&!restore&&!(await AskInline("شروع نشست خصوصی","نشست ۱۵ دقیقه‌ای روی "+chosen+" ایجاد شود؟ فقط در شبکهٔ محلی مطمئن استفاده کنید؛ فایروال تغییر نمی‌کند.",acceptText:"شروع نشست")).Approved){status.Text="شروع نشست لغو شد.";return;}
         }
         var address=new Uri(url.Text.Trim());
         if(address.Scheme!="https" || address.PathAndQuery!="/" || address.Fragment!="" || address.UserInfo!="")
@@ -309,13 +334,8 @@ public sealed class LinkWindow:Window
                     var network=ReconnectGrant.NetworkAt(ip);
                     var current=server;
                     if(device==null||network==null||ct.IsCancellationRequested||current==null)return false;
-                    string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه با تأیید گوشی؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"
-اشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"
-کلیپ‌بورد غیرفعال است.");
-                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با این نشان تطبیق دهید: "+mark+"
-شناسه: "+device[..16]+"
-آیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟
-"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی");
+                    string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه با تأیید گوشی؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است.");
+                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با این نشان تطبیق دهید: \u200e"+mark+"\u200e\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟\n"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی");
                     if(!decision.Approved||ct.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server)||ReconnectGrant.NetworkAt(ip)!=network)return false;
                     try{var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));grant.Save();reconnectGrant=grant;return true;}
                     catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="ذخیرهٔ اعتماد ممکن نشد؛ مجدداً تلاش کنید.";return false;}
@@ -435,10 +455,7 @@ public sealed class LinkWindow:Window
             var current=server;
             if(current==null||life.IsCancellationRequested||disconnected.IsCancellationRequested)return false;
             if(deviceId!=null&&TrustedPhones.Contains(deviceId))return NotifyTrusted(deviceId);
-            var answer=await AskInline("درخواست اتصال اندروید","نشان اتصال گوشی:
-"\u200e"+mark+"\u200e"+(deviceId==null?"":"
-شناسه: "+deviceId[..16])+"
-فقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",disconnected,canRemember:deviceId!=null,acceptText:"تأیید اتصال");
+            var answer=await AskInline("درخواست اتصال اندروید","نشان اتصال گوشی:\n\u200e"+mark+"\u200e"+(deviceId==null?"":"\nشناسه: "+deviceId[..16])+"\nفقط اگر نشان هر سه بخش روی گوشی و رایانه یکسان است، اتصال را تأیید کنید.",disconnected,canRemember:deviceId!=null,acceptText:"تأیید اتصال");
             if(!answer.Approved||disconnected.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server))return false;
             if(answer.Remember&&deviceId!=null){
                 try{TrustedPhones.Remember(deviceId);}
@@ -475,7 +492,7 @@ public sealed class LinkWindow:Window
             trustedNotice?.Dispose();trustedNotice=null;
             allowRemoteFiles.IsChecked=false;
             allowRemoteClipboard.IsChecked=false;
-            allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;
+            allowPlaylist.IsChecked=false;
             remoteSelected=Array.Empty<string>();
             UpdateRemoteSelection();
         }
@@ -526,8 +543,7 @@ public sealed class LinkWindow:Window
             return save.ShowDialog(this)==true&&Valid()&&!File.Exists(save.FileName)?save.FileName:null;
         }
         if(action=="download")
-            return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:
-"+value,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
+            return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:\n"+value,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
         if(action.StartsWith("dc_",StringComparison.Ordinal)){
             if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g&&g.Active()&&action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
             string? message=action switch{
@@ -538,9 +554,7 @@ public sealed class LinkWindow:Window
                 "dc_stream"=>"پخش ویدیو/صوت این فایل در همین نشست گوشی مجاز شود؟",
                 _=>null};
             if(message==null)return null;
-            return (await AskInline("درخواست مرکز دانلود",message+"
-
-"+value,acceptText:action=="dc_delete"?"انتقال به سطل بازیافت":"تأیید عملیات")).Approved&&Valid()?"OK":null;
+            return (await AskInline("درخواست مرکز دانلود",message+"\n\n"+value,acceptText:action=="dc_delete"?"انتقال به سطل بازیافت":"تأیید عملیات")).Approved&&Valid()?"OK":null;
         }
         if(action is not ("read" or "write")||(reconnectGrant!=null&&(!reconnectGrant.Clipboard||!reconnectGrant.Active())))return null;
         bool read=action=="read";

@@ -42,7 +42,7 @@ internal static class RemoteWizardSmoke
             window.Show();window.UpdateLayout();
             try{
                 var tabs=window.WizardTabs;
-                Check(tabs.Items.Count==5&&tabs.SelectedIndex==0&&window.OptionalPermissionsOff,"distinct pages and default permissions");
+                Check(tabs.Items.Count==5&&tabs.SelectedIndex==0&&window.OptionalPermissionsOff&&window.DefaultReadOnlyScopesOn,"distinct pages, two read-only scopes ON and sensitive permissions OFF");
                 var pages=tabs.Items.Cast<TabItem>().ToArray();
                 Check(pages.Select(t=>t.Content).Distinct().Count()==5,"pages have independent content");
                 for(int i=0;i<pages.Length;i++){
