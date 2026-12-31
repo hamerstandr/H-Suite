@@ -69,6 +69,59 @@ namespace TrafficWatch
             finally { System.Threading.Interlocked.Exchange(ref pendingAdapterSnapshot, 0); }
         }
         int refresh = 11;
+        private readonly System.Threading.CancellationTokenSource connectionStop = new();
+        private bool connectionStarted;
+        private readonly System.Threading.SemaphoreSlim connectionChanged = new(0, 1);
+        private void ConnectionAddressChanged(object? sender, EventArgs e)
+        {
+            try { connectionChanged.Release(); }
+            catch (System.Threading.SemaphoreFullException) { }
+        }
+        private void StopConnectionMonitor()
+        {
+            NetworkChange.NetworkAddressChanged -= ConnectionAddressChanged;
+            connectionStop.Cancel();
+        }
+        internal void RenderConnection(ConnectivityLevel level)
+        {
+            var language = TrafficWatch.Resources.Languages.LanguageService.CurrentLanguageCode;
+            foreach (var label in new[] { ConnectionStatusText, CompactConnectionText })
+            {
+                label.Text = ConnectivityMonitor.Label(level, language);
+                label.ToolTip = ConnectivityMonitor.Explanation(language);
+                label.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, ConnectivityMonitor.ColorKey(level));
+            }
+        }
+        private async void StartConnectionMonitor(object sender, RoutedEventArgs e)
+        {
+            if (connectionStarted) return;
+            connectionStarted = true;
+            NetworkChange.NetworkAddressChanged += ConnectionAddressChanged;
+            RenderConnection(ConnectivityLevel.Checking);
+            var token = connectionStop.Token;
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var state = await System.Threading.Tasks.Task.Run(() => ConnectivityMonitor.CheckAsync(token), token);
+                        if (token.IsCancellationRequested || Dispatcher.HasShutdownStarted) return;
+                        RenderConnection(state);
+                    }
+                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    {
+                        Trace.TraceWarning("TrafficWatch connectivity: {0}", ex.GetType().Name);
+                        if (!Dispatcher.HasShutdownStarted) RenderConnection(ConnectivityLevel.Checking);
+                    }
+                    // Coalesce interface notifications and avoid bursts; a lost or restored
+                    // address triggers a prompt recheck rather than waiting the whole period.
+                    if (await connectionChanged.WaitAsync(TimeSpan.FromSeconds(30), token))
+                        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2), token);
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        }
 
         #endregion
         
@@ -81,6 +134,8 @@ namespace TrafficWatch
             InitializeComponent();
             if(layoutOnly)return;
             Me = this;
+            Loaded += StartConnectionMonitor;
+            Closed += (_, _) => StopConnectionMonitor();
             (Application.Current as App)?.StartupPhase("main-view-tray");
             _trayIcon = Control.TrayIcon.GetInstance();
             _trayIcon.Invoked += TrayIcon_Invoked;
@@ -601,7 +656,7 @@ namespace TrafficWatch
             }
         }
         #endregion
-        private const double CompactHeight = 77;
+        private const double CompactHeight = 94;
         private const double ExpandedHeight = 322;
         private const double GraphHeight = 123;
         private void ApplyMonitorLayout(bool compact, bool graph)
@@ -801,6 +856,7 @@ namespace TrafficWatch
 
         public void Disposenotification()
         {
+            StopConnectionMonitor();
             _trayIcon.Cloce();
         }
         

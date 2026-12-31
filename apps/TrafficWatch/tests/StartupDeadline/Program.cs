@@ -73,3 +73,30 @@ var invalid = new TrafficAlertLimiter();
 Assert(!invalid.Observe(Fast, 0, 0, true) && !invalid.Observe(Fast, double.NaN, 1000, true) && !invalid.Observe(Fast * 8, 8000, 9000, true), "invalid or delayed sampling ignored");
 Assert(!invalid.Observe(Fast * 5, 5000, 14000, true), "one delayed sample cannot trigger alert");
 Assert(!invalid.Observe(Fast, 1000, 15000, false), "turning off alert stops notifications immediately");
+
+var connectionCases = new[] { (false,false,false,ConnectivityLevel.Disconnected),
+    (true,false,false,ConnectivityLevel.LocalNetwork), (true,true,false,ConnectivityLevel.Intranet),
+    (true,false,true,ConnectivityLevel.Internet), (true,true,true,ConnectivityLevel.Internet),
+    (false,true,true,ConnectivityLevel.Disconnected) };
+foreach(var (link,domestic,global,expected) in connectionCases)
+    Assert(ConnectivityMonitor.Classify(link,domestic,global)==expected,"connection classification "+expected);
+Assert(ConnectivityMonitor.Classify(null,false,false)==ConnectivityLevel.Checking,"unknown adapter state is not reported disconnected");
+Assert(!ConnectivityMonitor.IsReachableStatus(System.Net.HttpStatusCode.OK,true) &&
+    ConnectivityMonitor.IsReachableStatus(System.Net.HttpStatusCode.NoContent,true) &&
+    !ConnectivityMonitor.IsReachableStatus(System.Net.HttpStatusCode.Forbidden,false),
+    "validated status and access failures");
+int probes=0;
+Task<bool> FakeProbe(string url,bool strict,CancellationToken ct) { Interlocked.Increment(ref probes); return Task.FromResult(url.Contains("nic.ir")); }
+Assert(await ConnectivityMonitor.CheckAsync(()=>false,FakeProbe,CancellationToken.None)==ConnectivityLevel.Disconnected && probes==0,"offline does not probe servers");
+Assert(await ConnectivityMonitor.CheckAsync(()=>true,FakeProbe,CancellationToken.None)==ConnectivityLevel.Intranet && probes==4,"domestic only despite international failure");
+int linkChecks=0;
+Assert(await ConnectivityMonitor.CheckAsync(()=>++linkChecks==1,FakeProbe,CancellationToken.None)==ConnectivityLevel.Disconnected,"link loss during probe overrides stale success");
+using(var cancelledConnection = new CancellationTokenSource())
+{
+    cancelledConnection.Cancel();
+    try { await ConnectivityMonitor.CheckAsync(()=>true,FakeProbe,cancelledConnection.Token); throw new Exception("not cancelled"); }
+    catch(OperationCanceledException) { Assert(true,"cancelled before outbound probe"); }
+}
+Assert(Enum.GetValues<ConnectivityLevel>().Select(s=>ConnectivityMonitor.Label(s)).Distinct().Count()==5,"distinct Persian labels");
+Assert(ConnectivityMonitor.CanStartCapture(0,false) && !ConnectivityMonitor.CanStartCapture(0,true) && !ConnectivityMonitor.CanStartCapture(0,null) && ConnectivityMonitor.CanStartCapture(1,true),"disconnected startup allowed without hiding capture failure");
+if(args.Contains("--live-connection")) Console.WriteLine("LIVE "+await ConnectivityMonitor.CheckAsync(CancellationToken.None));

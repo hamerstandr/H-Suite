@@ -57,3 +57,7 @@ Third-party libraries are subject to their own licenses. For a bug report, inclu
 ## Checking startup behavior
 
 Startup is configured per Windows user. [Program.cs](TrafficWatch/Program.cs) handles the `StartUp` preference under `HKCU\SOFTWARE\TrafficWatch` and the sign-in entry under `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`. If the setting appears to be ignored, check Startup Apps under the same Windows account and compare the executable path with the build you launched.
+
+
+### Connection status
+The compact and expanded monitors show disconnected, local network only, Iranian intranet only, or Internet connected. A background HTTPS HEAD check uses IRNIC/Aparat and gstatic/Microsoft, four-second timeouts, 30-second polling and coalesced interface-change refresh. No cookies, credentials, redirects or response bodies are used. Probe reachability is an estimate, not a guarantee of access to every website. The existing capture-driver failure is preserved while a truly disconnected machine can start the monitor.

@@ -90,6 +90,15 @@ namespace TrafficWatch
                 Value(pop,"lblDownload","2.4 MB/s");Value(pop,"lblUpload","240 KB/s");Value(pop,"lblBytesReceived","1.32 GB");Value(pop,"lblBytesSent","82 MB");Value(pop,"lblInterfaceType","Ethernet");Value(pop,"labelIPAddress","192.0.2.10");Value(pop,"CaptureStatusText","نمونه آزمایشی");
                 if(pop.FindName("cmbInterface") is ComboBox adapter){adapter.Items.Add("شبکه آزمایشی");adapter.SelectedIndex=0;}
                 Snap(pop,"floating",292,322);
+                foreach(var level in new[]{ConnectivityLevel.Disconnected,ConnectivityLevel.LocalNetwork,ConnectivityLevel.Intranet,ConnectivityLevel.Internet})
+                {
+                    pop.RenderConnection(level);
+                    Snap(pop,"connection-"+level,292,322);
+                    var compact=new PopWindow(true,false);
+                    compact.RenderConnection(level);
+                    Snap(compact,"compact-connection-"+level,292,94);
+                    if(Contrast(ConnectivityMonitor.ColorKey(level),"TrafficControl")<4.5)throw new InvalidOperationException("Connection status contrast");
+                }
                 if(pop.FindName("M3") is Grid graph&&pop.FindName("R0") is RowDefinition row){graph.Visibility=Visibility.Visible;row.Height=GridLength.Auto;}
                 Chart(pop);Snap(pop,"floating-chart",292,440);
                 var dashboard=new DashboardView(true);Snap(dashboard,"dashboard",440,360);Snap(dashboard,"dashboard-wide",760,520);

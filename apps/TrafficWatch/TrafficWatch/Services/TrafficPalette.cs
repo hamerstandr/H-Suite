@@ -31,6 +31,9 @@ namespace TrafficWatch.Services
             Pair("TrafficMuted","#FFC3D7E8","#FF38546A",SystemColors.WindowTextBrush);
             Pair("TrafficAccent","#FF6CEBDD","#FF006D65",SystemColors.WindowTextBrush);
             Pair("TrafficSend","#FFFFACAC","#FF9B2D47",SystemColors.WindowTextBrush);
+            Pair("TrafficConnectionGreen","#FF97F8B8","#FF075F30",SystemColors.WindowTextBrush);
+            Pair("TrafficConnectionBlue","#FFA9D8FF","#FF174E83",SystemColors.WindowTextBrush);
+            Pair("TrafficConnectionAmber","#FFFFDD9B","#FF785100",SystemColors.WindowTextBrush);
             Pair("TrafficControl","#FF29455C","#FFDFEDF6",SystemColors.ControlBrush);
             Pair("TrafficInputFill","#FF14283D","#FFF6FAFD",SystemColors.WindowBrush);
             Pair("TrafficHover","#FF365A70","#FFC7E5F4",SystemColors.HighlightBrush);

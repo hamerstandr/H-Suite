@@ -40,7 +40,7 @@
                     </Grid>
                 </Border>
             </Grid>
-            <Grid x:Name="M2" Grid.Row="1" Visibility="Collapsed" Height="61" Margin="8">
+            <Grid x:Name="M2" Grid.Row="1" Visibility="Collapsed" Height="78" Margin="8"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="20"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Margin="4,0">
                     <TextBlock Text="↓ دریافت" Foreground="{DynamicResource TrafficAccent}" FontSize="11"/>
@@ -54,6 +54,7 @@
                 <Button Grid.Column="3" Style="{StaticResource TrafficButton}" Width="34" Height="34" Padding="0" Click="Exclod_Click" ToolTip="نمایش جزئیات" AutomationProperties.Name="نمایش جزئیات">
                     <Path x:Name="Arrow2" Data="M0,8 L8,0 16,8" Stroke="{DynamicResource WindowForeground}" StrokeThickness="2" Width="16" Height="10" Stretch="Uniform"/>
                 </Button>
+                <TextBlock x:Name="CompactConnectionText" Grid.Row="1" Grid.ColumnSpan="4" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TrafficMuted}" AutomationProperties.LiveSetting="Polite"/>
             </Grid>
             <Grid x:Name="M1" Grid.Row="2" Margin="10" Height="302">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -84,7 +85,7 @@
                         <ComboBox x:Name="cmbInterface" Style="{StaticResource TrafficCombo}" Margin="0,6,0,7" AutomationProperties.Name="انتخاب کارت شبکه برای نمایش اطلاعات"/>
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="نوع اتصال" Foreground="{DynamicResource TrafficMuted}" FontSize="11"/><Label x:Name="lblInterfaceType" Grid.Column="1" Content="—" HorizontalAlignment="Left" FlowDirection="LeftToRight" FontSize="11"/></Grid>
                         <Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="نشانی IP" Foreground="{DynamicResource TrafficMuted}" FontSize="11"/><Label x:Name="labelIPAddress" Content="—" Grid.Column="1" HorizontalAlignment="Left" FlowDirection="LeftToRight" FontSize="11"/></Grid>
-                        <TextBlock Text="سرعت و حجم نمایش‌داده‌شده، مجموع پایش است." Foreground="{DynamicResource TrafficMuted}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <Border CornerRadius="7" Background="{DynamicResource TrafficControl}" Padding="7,4" Margin="0,6,0,0"><TextBlock x:Name="ConnectionStatusText" Foreground="{DynamicResource TrafficMuted}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/></Border>
                     </StackPanel>
                 </Border>
             </Grid>

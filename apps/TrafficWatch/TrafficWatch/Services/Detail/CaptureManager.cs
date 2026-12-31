@@ -43,7 +43,10 @@ namespace TrafficWatch.Services.Detail
                     token.ThrowIfCancellationRequested();
                     RestartDevices(token, status);
                     token.ThrowIfCancellationRequested();
-                    if (openedDevices.Count == 0) return false;
+                    // A genuinely disconnected adapter is not a broken capture driver.
+                    // Stay subscribed to address changes so capture resumes when a link returns.
+                    if (openedDevices.Count == 0 && !ConnectivityMonitor.CanStartCapture(0, ConnectivityMonitor.HasNetworkLink()))
+                        return false;
                     status.Phase("capture-ready", $"opened={openedDevices.Count}");
                     started = true;
                     NetworkChange.NetworkAddressChanged += NetworkChange_NetworkAddressChanged;
