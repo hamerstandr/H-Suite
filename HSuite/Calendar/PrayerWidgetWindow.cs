@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,7 +15,7 @@ public sealed class PrayerWidgetWindow : Window
     readonly Action<double,double> positionSaved;
     DateTime shownDate;
     string shownCity="";
-    DateTimeOffset? nextInstant;
+    DateTimeOffset? nextInstant,lastUpdate;
     PrayerOccurrence? nextPrayer;
     public PrayerWidgetWindow(CalendarReminderSettings settings,Action open,Action hide,Action<bool> pin,Action<double,double> moved)
     {
@@ -55,13 +57,31 @@ public sealed class PrayerWidgetWindow : Window
         pinBox.SetResourceReference(Control.ForegroundProperty,"CalendarInk");AutomationProperties.SetName(pinBox,"نگه‌داشتن ابزارک بالای پنجره‌ها");pinBox.Click+=(_,_)=>{Topmost=pinBox.IsChecked==true;pin(Topmost);};
         Grid.SetColumn(pinBox,1);buttons.Children.Add(pinBox);panel.Children.Add(buttons);
         var area=SystemParameters.WorkArea;Left=settings.WidgetX??area.Right-Width-16;Top=settings.WidgetY??area.Top+18;
-        Loaded+=(_,_)=>ClampPosition();Update(DateTimeOffset.UtcNow,CalendarPrayerTimes.Cities.First(c=>c.Name==settings.Validated().City));
+        Loaded+=(_,_)=>ClampPosition();DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(new Action(ClampPosition));
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
+        Closed+=(_,_)=>Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;
+        Update(DateTimeOffset.UtcNow,CalendarPrayerTimes.Cities.First(c=>c.Name==settings.Validated().City));
     }
     const double AutoHeight=double.NaN;
+    [StructLayout(LayoutKind.Sequential)]
+    struct NativeRect {public int left,top,right,bottom;}
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo {public uint size;public NativeRect screen,work;public uint flags;}
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="GetMonitorInfoW")] [return:MarshalAs(UnmanagedType.Bool)] static extern bool GetMonitorInfo(IntPtr h,ref MonitorInfo info);
+    void DisplayChanged(object? sender,EventArgs e){if(!Dispatcher.HasShutdownStarted)Dispatcher.BeginInvoke(new Action(ClampPosition));}
     void ClampPosition()
     {
-        var area=new Rect(SystemParameters.VirtualScreenLeft,SystemParameters.VirtualScreenTop,SystemParameters.VirtualScreenWidth,SystemParameters.VirtualScreenHeight);
-        if(area.Width<=0||area.Height<=0)area=SystemParameters.WorkArea;
+        // Real current/nearest monitor work area, not the bounding box of disconnected screens.
+        Rect area=SystemParameters.WorkArea;
+        try{
+            var hwnd=new WindowInteropHelper(this).Handle;var info=new MonitorInfo{size=(uint)Marshal.SizeOf<MonitorInfo>()};
+            if(hwnd!=IntPtr.Zero&&GetMonitorInfo(MonitorFromWindow(hwnd,2),ref info)){
+                var transform=HwndSource.FromHwnd(hwnd)?.CompositionTarget?.TransformFromDevice??Matrix.Identity;
+                var tl=transform.Transform(new Point(info.work.left,info.work.top));var br=transform.Transform(new Point(info.work.right,info.work.bottom));
+                area=new Rect(tl,br);
+            }
+        }catch(InvalidOperationException){}
         var height=double.IsFinite(ActualHeight)&&ActualHeight>0?ActualHeight:400;
         Left=Math.Clamp(Left,area.Left,Math.Max(area.Left,area.Right-Width));Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-height));
     }
@@ -77,6 +97,7 @@ public sealed class PrayerWidgetWindow : Window
     }
     public void Update(DateTimeOffset utc,CalendarPrayerTimes.City selected)
     {
+        if(lastUpdate is DateTimeOffset previous&&utc<previous)nextInstant=null;lastUpdate=utc;
         var iran=CalendarPrayerTimes.IranLocal(utc);
         if(iran==null){clock.Text="—";date.Text="منطقه زمانی ایران در سیستم در دسترس نیست";next.Text="اوقات شرعی در دسترس نیست";return;}
         clock.Text=CalendarData.Fa(iran.Value.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture));
