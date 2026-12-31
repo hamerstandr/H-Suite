@@ -1,0 +1,26 @@
+name: DownloadManagerH isolated visual QA
+on:
+  push:
+    branches: [qa/download-prism-visual-20261231]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Render and verify WPF views using synthetic fixtures
+        shell: pwsh
+        run: |
+          dotnet run --project HSuite/Tests/DownloadVisualQA/DownloadVisualQA.csproj -c Release -- apps/DownloadManagerH/DownloadManagerH/DownloadManager "${{ runner.temp }}\download-visual"
+      - name: Save synthetic visual QA images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DownloadManagerH-Prism-visual-QA
+          path: ${{ runner.temp }}\download-visual
+          if-no-files-found: ignore
