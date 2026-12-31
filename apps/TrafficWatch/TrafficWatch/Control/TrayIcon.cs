@@ -125,6 +125,7 @@ namespace TrafficWatch.Control
             var x = AddItem("پنهان‌سازی کنار لبه", EdgeHideWindowCommand, Settings.Default.edgeHide, null);
             x.IsEnabled = WindowMenuEdgeHideEnabled;
             AddItem("نمودار زنده", ChartCommand, (Program.ReadSetting("Chart", "0") == "0" ? false : true), null);
+            AddItem("هشدار اوج ترافیک (اختیاری)", new RelayCommand(() => PopWindow.Me?.TogglePeakNotifications()), PopWindow.Me?.PeakNotifications == true, null);
             cm.Items.Add(new Separator { Style = separatorStyle });
             AddItem("تنظیمات و داشبورد", InfoInterfaceCommand, false, null);
             AddItem("تاریخچه مصرف", HistoryCommand, false, null);

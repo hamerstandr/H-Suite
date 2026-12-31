@@ -56,3 +56,20 @@ try
     Assert(File.ReadAllText(statusPath) == report, "final status cannot be overwritten by late worker");
 }
 finally { File.Delete(statusPath); }
+// Real high-traffic sampling cannot flood the desktop. No notifications unless opted in.
+const long Fast = 3 * 1024 * 1024;
+var quiet = new TrafficAlertLimiter();
+Assert(Enumerable.Range(0, 600).All(i => !quiet.Observe(Fast + i, 1000, i * 1000L, false)), "default quiet across 600 escalating traffic samples");
+var low = new TrafficAlertLimiter();
+Assert(Enumerable.Range(0, 30).All(i => !low.Observe(128 * 1024, 1000, i * 1000L, true)), "small transfers never notify");
+var peaks = new TrafficAlertLimiter();
+Assert(!peaks.Observe(Fast, 1000, 0, true) && !peaks.Observe(Fast, 1000, 1000, true) && peaks.Observe(Fast, 1000, 2000, true), "one alert after sustained three-second traffic");
+Assert(Enumerable.Range(3, 700).All(i => !peaks.Observe(Fast, 1000, i * 1000L, true)), "continuous peak never repeats even after cooldown");
+var cooldown = new TrafficAlertLimiter();
+Assert(!cooldown.Observe(Fast, 1000, 0, true) && !cooldown.Observe(Fast, 1000, 1000, true) && cooldown.Observe(Fast, 1000, 2000, true), "first opt-in peak");
+Assert(!cooldown.Observe(0, 1000, 3000, true) && !cooldown.Observe(Fast, 1000, 4000, true) && !cooldown.Observe(Fast, 1000, 5000, true) && !cooldown.Observe(Fast, 1000, 6000, true), "rearmed burst during cooldown suppressed");
+Assert(!cooldown.Observe(0, 1000, 601000, true) && !cooldown.Observe(Fast, 1000, 602000, true) && !cooldown.Observe(Fast, 1000, 603000, true) && cooldown.Observe(Fast, 1000, 604000, true), "new sustained burst after ten minutes permitted");
+var invalid = new TrafficAlertLimiter();
+Assert(!invalid.Observe(Fast, 0, 0, true) && !invalid.Observe(Fast, double.NaN, 1000, true) && !invalid.Observe(Fast * 8, 8000, 9000, true), "invalid or delayed sampling ignored");
+Assert(!invalid.Observe(Fast * 5, 5000, 14000, true), "one delayed sample cannot trigger alert");
+Assert(!invalid.Observe(Fast, 1000, 15000, false), "turning off alert stops notifications immediately");

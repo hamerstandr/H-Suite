@@ -190,23 +190,10 @@ namespace TrafficWatch
             //update Ui
             UpdateUi(statistics, statistics.timeSpan);
             State = statistics;
-            //set max download
-            if (statistics.download > MaxDownload)
-            {
-                SetMaxDownload(statistics.download);
-                TrayIcon.ShowNotification("Traffic Watch", $"Max Download : {Tool.GetNetSpeedString(statistics.download, statistics.timeSpan) }");
-            }
-            //Mid = (MaxDownload / 8) * limited;
-            if (statistics.download > 0 && Mid > 0 && statistics.download >= Mid)
-            {
-                ListMaxDownload.Add(new ItemMaxDownload(statistics.download,DateTime.Now));
-                ShowToster( $"Download : {Tool.GetNetSpeedString(statistics.download, statistics.timeSpan) }");
-                //index += 1;
-            }
-            //else
-            //{
-
-            //}
+            // Peak records stay visible in the monitor without issuing routine notifications.
+            if (statistics.download > MaxDownload) SetMaxDownload(statistics.download);
+            if (alertLimiter.Observe(statistics.download, statistics.timeSpan, Environment.TickCount64, peakNotifications))
+                ShowToster($"اوج دریافت: {Tool.GetNetSpeedString(statistics.download, statistics.timeSpan)}");
             
         }
         public UDStatistic State;
@@ -242,11 +229,26 @@ namespace TrafficWatch
         {
             if (MaxDownload != SpeedDownload) Program.WriteSetting("MaxDownload", SpeedDownload.ToString());
             MaxDownload = SpeedDownload;
-            Mid = (MaxDownload / 8) * limited;
+
             
         }
 
-        private readonly int limited = 1;
+        private readonly TrafficAlertLimiter alertLimiter = new();
+        private bool peakNotifications = Program.ReadSetting(TrafficAlertLimiter.SettingKey, "0") == "1";
+        internal bool PeakNotifications => peakNotifications;
+        internal void TogglePeakNotifications()
+        {
+            bool enabled = !peakNotifications;
+            try { Program.WriteSetting(TrafficAlertLimiter.SettingKey, enabled ? "1" : "0"); }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning("Unable to save peak notification preference: {0}", ex.GetType().Name);
+                MessageBox.Show("ذخیرهٔ تنظیم اعلان ممکن نشد. دوباره تلاش کنید.", "پایش ترافیک", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            peakNotifications = enabled;
+            if (!enabled) toster?.Close();
+        }
         void ShowToster(string Message)
         {
             if (toster == null)
@@ -266,8 +268,6 @@ namespace TrafficWatch
         }
 
         Toster toster;
-        double Mid = 0;
-        readonly List<ItemMaxDownload> ListMaxDownload = new List<ItemMaxDownload>();
 
         private double maxDownload = 0;
         public void ResetMaxSpeed()
