@@ -54,7 +54,7 @@ public class CalendarWidget extends AppWidgetProvider {
    style=style.fit(full,height,width);
    boolean compact=full&&style.compactPrayer(height);
    RemoteViews v=new RemoteViews(c.getPackageName(),layout(full,compact,occasionOnly,style.font));
-   v.setInt(R.id.widget_root,"setBackgroundResource",switch(style.palette){case 1->R.drawable.calendar_widget_blue;case 2->R.drawable.calendar_widget_plum;case 3->R.drawable.calendar_widget_amber;case 4->R.drawable.calendar_widget_sky;case 5->R.drawable.calendar_widget_rose;default->light?R.drawable.calendar_widget_glass_light:R.drawable.calendar_widget_glass;});
+   v.setInt(R.id.widget_root,"setBackgroundResource",background(style,light));
    v.setTextColor(R.id.widget_settings,ink);v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
    if(!full){v.setViewVisibility(R.id.widget_occasion,occasionOnly||style.showSecondary(false,height)?android.view.View.VISIBLE:android.view.View.GONE);v.setTextViewTextSize(R.id.widget_date,android.util.TypedValue.COMPLEX_UNIT_SP,style.dateSize(false,false,occasionOnly));v.setViewVisibility(R.id.widget_prayer,style.showSecondary(occasionOnly,height)?android.view.View.VISIBLE:android.view.View.GONE);}
 
@@ -68,8 +68,8 @@ public class CalendarWidget extends AppWidgetProvider {
      v.setTextViewText(R.id.widget_prayer,count==0?"بدون یادداشت شخصی":LocalCalendar.fa(count)+" رویداد شخصی");v.setTextColor(R.id.widget_prayer,accent);
    }else{
      Instant now=Instant.now();
-     Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);
-     v.setTextViewText(R.id.widget_prayer,next.map(n->n.prayer.label+"  "+PrayerTimes.time(n.instant,p.city().zone)+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
+     Optional<PrayerTimes.Next> next=p.nextPrayerDisplay(now);final WidgetStyle styleForPrayer=style;
+     v.setTextViewText(R.id.widget_prayer,next.map(n->styleForPrayer.prayerText(n.prayer.label,PrayerTimes.time(n.instant,p.city().zone),"  ")+"  •  "+p.city().name+" • "+(p.prayerIsOfficialAt(n.instant,n.prayer)?"رسمی":"تقریبی")).orElse(p.city().name+" • اوقات شرعی"));
      v.setTextColor(R.id.widget_prayer,accent);
      String zone=full?p.city().zone.getId():LocalCalendar.IRAN.getId();
      v.removeAllViews(R.id.widget_clock_slot);
@@ -107,7 +107,7 @@ public class CalendarWidget extends AppWidgetProvider {
        PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
        Map<PrayerTimes.Prayer,Instant> times=p.prayerTimes(LocalDate.now(p.city().zone));
        for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=next.map(n->n.prayer==k).orElse(false);
-         v.setTextViewText(cells[i],k.shortLabel()+"\n"+PrayerTimes.time(times.get(k),p.city().zone));v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
+         v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(times.get(k),p.city().zone),"\n"));v.setViewVisibility(cells[i],style.showPrayerGrid()?android.view.View.VISIBLE:android.view.View.GONE);v.setTextColor(cells[i],selected?accent:ink);v.setTextViewTextSize(cells[i],android.util.TypedValue.COMPLEX_UNIT_SP,style.cellSize(width));}
        long remaining=next.map(n->Math.max(0,Duration.between(now,n.instant).toMillis())).orElse(0L);
        v.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remaining,"تا وقت بعدی  %s",remaining>0L);
        v.setChronometerCountDown(R.id.widget_countdown,true);
@@ -126,6 +126,8 @@ public class CalendarWidget extends AppWidgetProvider {
    v.setOnClickPendingIntent(R.id.widget_root,open(c,id,full));m.updateAppWidget(id,v);
  }
  private static PendingIntent configure(Context c,int id){Intent intent=new Intent(c,WidgetConfigActivity.class).setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);return PendingIntent.getActivity(c,700000+id,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+ private static final int[][] BACKGROUNDS={{R.drawable.calendar_widget_glass,R.drawable.calendar_widget_glass_opacity_1,R.drawable.calendar_widget_glass_opacity_2,R.drawable.calendar_widget_glass_opacity_3},{R.drawable.calendar_widget_glass_light,R.drawable.calendar_widget_glass_light_opacity_1,R.drawable.calendar_widget_glass_light_opacity_2,R.drawable.calendar_widget_glass_light_opacity_3},{R.drawable.calendar_widget_blue,R.drawable.calendar_widget_blue_opacity_1,R.drawable.calendar_widget_blue_opacity_2,R.drawable.calendar_widget_blue_opacity_3},{R.drawable.calendar_widget_plum,R.drawable.calendar_widget_plum_opacity_1,R.drawable.calendar_widget_plum_opacity_2,R.drawable.calendar_widget_plum_opacity_3},{R.drawable.calendar_widget_amber,R.drawable.calendar_widget_amber_opacity_1,R.drawable.calendar_widget_amber_opacity_2,R.drawable.calendar_widget_amber_opacity_3},{R.drawable.calendar_widget_sky,R.drawable.calendar_widget_sky_opacity_1,R.drawable.calendar_widget_sky_opacity_2,R.drawable.calendar_widget_sky_opacity_3},{R.drawable.calendar_widget_rose,R.drawable.calendar_widget_rose_opacity_1,R.drawable.calendar_widget_rose_opacity_2,R.drawable.calendar_widget_rose_opacity_3}};
+ static int background(WidgetStyle style,boolean light){return BACKGROUNDS[style.palette==0?(light?1:0):style.palette+1][style.opacity];}
  private static int layout(boolean full,boolean compact,boolean occasion,int font){
    int[] choices=full?(compact?new int[]{R.layout.calendar_widget_prayer_compact,R.layout.calendar_widget_prayer_compact_vazirmatn,R.layout.calendar_widget_prayer_compact_estedad,R.layout.calendar_widget_prayer_compact_notonaskharabic}:new int[]{R.layout.calendar_widget_prayer,R.layout.calendar_widget_prayer_vazirmatn,R.layout.calendar_widget_prayer_estedad,R.layout.calendar_widget_prayer_notonaskharabic}):occasion?new int[]{R.layout.calendar_widget_occasion,R.layout.calendar_widget_occasion_vazirmatn,R.layout.calendar_widget_occasion_estedad,R.layout.calendar_widget_occasion_notonaskharabic}:new int[]{R.layout.calendar_widget,R.layout.calendar_widget_vazirmatn,R.layout.calendar_widget_estedad,R.layout.calendar_widget_notonaskharabic};return choices[font];
  }

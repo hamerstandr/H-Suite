@@ -80,4 +80,16 @@ public class WidgetStyleTest {
   }
  }
  @Test public void originalAlertAndPersonalFileAreDistinct(){assertFalse(PrayerSound.playable(0,"content://old"));for(int i=1;i<=3;i++){assertTrue(PrayerSound.builtIn(i));assertTrue(PrayerSound.playable(i,""));assertFalse(PrayerSound.LABELS[i].contains("اذان"));}assertFalse(PrayerSound.playable(4,""));assertTrue(PrayerSound.playable(4,"content://local"));assertEquals(0,PrayerSound.valid(999));}
+ @Test public void prayerAppearanceAndOpacityAreIndependentAndSurviveFit(){
+   for(int prayer=0;prayer<3;prayer++)for(int opacity=0;opacity<4;opacity++){
+     WidgetStyle s=new WidgetStyle(4,2,false,2,7,2,1,prayer,opacity);
+     WidgetStyle fitted=s.fit(true,150,290);
+     assertEquals(prayer,fitted.prayerStyle);assertEquals(opacity,fitted.opacity);
+     assertEquals(prayer!=2,s.showPrayerGrid());
+     assertEquals(prayer==1?"12:15|name":"name|12:15",s.prayerText("name","12:15","|"));
+     assertEquals(new int[]{255,217,179,140}[opacity],s.backgroundColor(0xff123456)>>>24);
+     assertEquals(0x123456,s.backgroundColor(0xff123456)&0xffffff);
+   }
+   assertEquals(0,new WidgetStyle(0,1,false,1,0,0,0,99,-1).opacity);
+ }
 }
