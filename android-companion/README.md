@@ -45,3 +45,10 @@ Physical 1.0.34 acceptance: clock 21:58→21:59 and next refresh 21:59→22:00; 
 
 ### Widget 1.0.35
 Removed Today; remaining time to the next prayer is displayed in hours and minutes, without seconds. Tap to refresh locally. The shared non-wakeup minute timer and next-only display remain unchanged.
+
+
+### Browser 1.0.36
+
+- Native Chrome-inspired tab overview, per-tab controls and preserved browsing state.
+- Gallery and clipboard shortcuts from Media Control & Share retain existing permission and consent gates.
+- Explicit public file links, user-initiated popup handling and actionable PC download errors; no transfer of browser credentials or protected manifests.
