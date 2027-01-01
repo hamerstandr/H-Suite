@@ -4,7 +4,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DownloadCenterTest {
+    @Test public void pauseAndResumeRequireServerCapabilityAndCorrectState(){
+        assertTrue(new RemoteDownloadItem(1,"file.zip",100L,"downloading",20L,true,false,false,false,false,true,false).canPause());
+        assertTrue(new RemoteDownloadItem(1,"file.zip",100L,"paused",20L,true,false,false,true,false,false,true).canResume());
+        assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"completed",100L,true,true,false,true,true,true,true).canPause());
+        assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"completed",100L,true,true,false,true,true,true,true).canResume());
+        assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"paused",20L,true,false,false,true,false).canResume());
+        assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"downloading",20L,false,false,false,false,false,true,true).canPause());
+    }
     @Test public void exactPathsOnly(){
+        assertTrue(Pairing.allowedPath("/download-center/7/pause"));
+        assertTrue(Pairing.allowedPath("/download-center/7/resume"));
+        assertFalse(Pairing.allowedPath("/download-center/7/pause?token=x"));
+        assertFalse(Pairing.allowedPath("/download-center/7/resume/8"));
         String token="A".repeat(48);
         for(String p:new String[]{"/download-center","/download-center/enqueue","/download-center/3/remove","/download-center/0/delete","/download-center/5/file","/download-center/7/stream","/download-center/7/stream/"+token})assertTrue(p,Pairing.allowedPath(p));
         for(String p:new String[]{"/download-center/../../file","/download-center/1/stream/"+token+"?x=1","/download-center/-1/delete","/download-center/%2e%2e/file","/download-center/1/stream/a","/download-center/1/stream/"+"a".repeat(48),"/download-center/1/file/0","/download-center/1/remove#x"})assertFalse(p,Pairing.allowedPath(p));

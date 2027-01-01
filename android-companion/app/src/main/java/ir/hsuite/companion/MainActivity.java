@@ -745,7 +745,7 @@ public final class MainActivity extends Activity {
  private boolean browserDownloadPermissionMissing(){
    Session pc=session;return pc!=null&&BrowserAccessPolicy.remoteDownloadPermissionMissing(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads(),health==SessionHealth.Result.OK);
  }
- private void browserDownloadPermissionHelp(){state("مجوز مدیریت دانلود فعال نیست","اتصال به رایانه برقرار است. در کنترل و اشتراک رایانه، مجوز مرکز دانلود را فعال کن و دوباره متصل شو. هیچ مجوزی خودکار فعال نمی‌شود.",true,false);}
+ private void browserDownloadPermissionHelp(){state("مرکز دانلود در این نشست فعال نیست","در رایانه H Studio و DownloadManagerH را باز کنید؛ در کنترل و اشتراک مرکز دانلود را فعال کنید و نشست جدید بسازید. سپس دوباره روی دانلود بزنید.",true,false);}
  private boolean browserRemoteReady(){Session pc=session;return pc!=null&&health!=SessionHealth.Result.UNREACHABLE&&BrowserAccessPolicy.remoteDownloadReady(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads());}
  private void openIndependentBrowser(){
    if(page==Page.BROWSER)return;
@@ -1053,8 +1053,9 @@ public final class MainActivity extends Activity {
    }
    final Session current=session;final int requestEpoch=epoch;final String sharedAtSend=pendingShare;
    dialog().setTitle("دانلود فایل روی رایانه؟").setMessage(validated+"\n\nمقصد: مدیر دانلود رایانهٔ "+current.pairing.ip+"\nفقط لینک عمومی ارسال می‌شود. "+(current.canPhoneManageDownloads()?"تأیید شما در این گوشی کافی است.":"تأیید نهایی در رایانه لازم است.")+"")
-       .setNegativeButton("لغو",null).setPositiveButton("ارسال لینک",(d,w)->run("واگذاری دانلود",current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
+       .setNegativeButton("لغو",null).setPositiveButton("شروع دانلود",(d,w)->run("واگذاری دانلود",current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
           try{current.enqueueDownload(validated);}catch(ConnectionFailure.Refused refused){
+             if(refused.status==409||refused.status==503){ui(()->{if(epoch==requestEpoch&&session==current)state("مدیر دانلود آماده نیست","در رایانه H Studio و DownloadManagerH را باز کنید؛ اتصال را بررسی کنید، ابتدا فهرست دانلودها را تازه‌سازی کنید و سپس در صورت ثبت نشدن، دوباره شروع را بزنید.",true,false);});return;}
              if(refused.status==422||refused.status==502){ui(()->{if(epoch==requestEpoch&&session==current)state("فایل در دسترس نیست",refused.status==422?"سرور فایل مستقیم عمومی ارائه نکرد. در سایت دوباره گزینهٔ دانلود رسمی را انتخاب کن.":"رایانه نتوانست به سرور فایل برسد. اتصال اینترنت رایانه و فعال بودن لینک را بررسی کن.",true,false);});return;}throw refused;
           }
           ui(()->{if(epoch==requestEpoch&&session==current){if(fromShare&&java.util.Objects.equals(pendingShare,sharedAtSend)){pendingShare=null;shareOffered=false;}state("لینک به مدیر دانلود رسید","دانلود و صف آن روی رایانه مدیریت می‌شود.",false,false);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}});
@@ -1069,12 +1070,23 @@ public final class MainActivity extends Activity {
  private void downloadOptions(RemoteDownloadItem item){
    if(busy)return;
    ArrayList<String> choices=new ArrayList<>();ArrayList<Runnable> callbacks=new ArrayList<>();
+   if(item.canPause()){choices.add("توقف موقت دانلود");callbacks.add(()->controlManaged(item,true));}
+   if(item.canResume()){choices.add("ادامه دانلود");callbacks.add(()->controlManaged(item,false));}
    if(item.canStream()){choices.add(item.isVideo()?"پخش فیلم از رایانه":"پخش صوت از رایانه");callbacks.add(()->streamManaged(item));}
    if(item.canReceive()){choices.add("دانلود و ذخیره در گوشی");callbacks.add(()->fetchManaged(item));}
    if(item.canRemove()){choices.add("فقط حذف از فهرست");callbacks.add(()->removeManaged(item,false));}
    if(item.canDelete()){choices.add("حذف فایل از رایانه (سطل بازیافت)");callbacks.add(()->removeManaged(item,true));}
    if(choices.isEmpty()){state("گزینه‌ای فعال نیست","پس از تکمیل دانلود یا فعال شدن دسترسی، دوباره فهرست را تازه کن.",false,false);return;}
    actionDialogOpen=true;AlertDialog options=dialog().setTitle(item.name).setItems(choices.toArray(new String[0]),(d,i)->callbacks.get(i).run()).setNegativeButton("بستن",null).create();options.setOnDismissListener(d->actionDialogOpen=false);options.show();
+ }
+ private void controlManaged(RemoteDownloadItem item,boolean pause){
+   if(session==null||!session.canManageDownloads()||(pause?!item.canPause():!item.canResume()))return;
+   Session current=session;int id=epoch;
+   String action=pause?"توقف موقت دانلود":"ادامه دانلود";
+   dialog().setTitle(action).setMessage(item.name+"\n\nتأیید جداگانه رایانه لازم است.")
+       .setNegativeButton("لغو",null).setPositiveButton(action,(d,w)->run(action,"منتظر تأیید رایانه…",false,()->{
+         current.controlManaged(item,pause);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
+       })).show();
  }
  private void removeManaged(RemoteDownloadItem item,boolean delete){
    if(session==null||!session.canManageDownloads())return;Session current=session;int id=epoch;
@@ -1139,7 +1151,7 @@ public final class MainActivity extends Activity {
    ArrayList<RemoteDownloadItem> items=new ArrayList<>();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
    for(int i=0;i<arr.length();i++){
      JSONObject o=arr.getJSONObject(i);
-     RemoteDownloadItem item=current.canManageDownloads()?new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"),o.get("received"),true,Boolean.TRUE.equals(o.opt("canReceive")),Boolean.TRUE.equals(o.opt("canStream")),Boolean.TRUE.equals(o.opt("canRemove")),Boolean.TRUE.equals(o.opt("canDelete"))):new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
+     RemoteDownloadItem item=current.canManageDownloads()?new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"),o.get("received"),true,Boolean.TRUE.equals(o.opt("canReceive")),Boolean.TRUE.equals(o.opt("canStream")),Boolean.TRUE.equals(o.opt("canRemove")),Boolean.TRUE.equals(o.opt("canDelete")),Boolean.TRUE.equals(o.opt("canPause")),Boolean.TRUE.equals(o.opt("canResume"))):new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
      if(!ids.add(item.id))throw new IOException("Duplicate id");items.add(item);
    }
    return items;
@@ -1189,6 +1201,8 @@ public final class MainActivity extends Activity {
        if(item.progress()>=0)progress.setProgress(item.progress());
        r.addView(progress,new LinearLayout.LayoutParams(-1,dp(8)));text(r,item.receivedLabel()+" دریافت شده",12,muted,false);
      }
+     if(item.canPause())iconButton(r,"توقف موقت دانلود","pause",false,()->controlManaged(item,true));
+     if(item.canResume())iconButton(r,"ادامه دانلود","play",false,()->controlManaged(item,false));
      if(item.center&&(item.canReceive()||item.canStream()||item.canRemove()||item.canDelete())){
        ImageView more=new ImageView(this);more.setImageDrawable(new SuiteIcon("more",accent));more.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);more.setPadding(dp(8),dp(8),dp(8),dp(8));itemRow.addView(more,new LinearLayout.LayoutParams(dp(42),dp(42)));
        text(r,"گزینه‌های فایل",12,accent,true);

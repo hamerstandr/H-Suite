@@ -9,7 +9,7 @@ namespace H.Core;
 // between the two applications. A phone never supplies a Windows file path.
 public sealed record DownloadCenterRequest(string Action, Guid Key=default, string? Url=null, DownloadCenterEntry? Expected=null);
 public sealed record DownloadCenterEntry(Guid Key,string Name,long Size,long Received,string State,bool CanRemove,
-    string? LocalPath=null,long LastWriteTicks=0,long CreationTicks=0,string? Identity=null,bool CanDelete=false);
+    string? LocalPath=null,long LastWriteTicks=0,long CreationTicks=0,string? Identity=null,bool CanDelete=false,bool CanPause=false,bool CanResume=false);
 public sealed record DownloadCenterReply(bool Ok,DownloadCenterEntry[]? Entries=null,string? Error=null);
 public sealed class DownloadCenterPipe : IDisposable
 {
@@ -35,6 +35,8 @@ public sealed class DownloadCenterPipe : IDisposable
         "list"=>q.Key==Guid.Empty&&q.Url==null&&q.Expected==null,
         "enqueue"=>q.Key==Guid.Empty&&q.Expected==null&&RemoteDownloadPolicy.TryAddress(q.Url,out _),
         "remove"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected),
+        "pause"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected)&&q.Expected.CanPause&&q.Expected.State is ("pending" or "downloading"),
+        "resume"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected)&&q.Expected.CanResume&&q.Expected.State is ("paused" or "stopped"),
         "delete"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&q.Expected.LocalPath?.Length<=1024&&q.Expected.Identity?.Length<=80,
         _=>false};
     static bool ValidEntry(DownloadCenterEntry? e)=>e!=null&&e.Key!=Guid.Empty&&ManagedDownloadPipe.ValidName(e.Name)&&

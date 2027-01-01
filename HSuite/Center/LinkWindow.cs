@@ -574,6 +574,8 @@ public sealed class LinkWindow:Window
             if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g&&g.Active()&&action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
             string? message=action switch{
                 "dc_enqueue"=>"این پیوند عمومی به صف دانلود رایانه اضافه و شروع شود؟",
+                "dc_pause"=>"توقف موقت دانلود انتخاب‌شده روی رایانه؟",
+                "dc_resume"=>"ادامه دانلود انتخاب‌شده روی رایانه؟",
                 "dc_remove"=>"فقط این ردیف از فهرست مدیر دانلود حذف شود؟ فایل رایانه باقی می‌ماند.",
                 "dc_delete"=>"این فایل دانلودشده به سطل بازیافت ویندوز منتقل شود؟ سابقهٔ دانلود باقی می‌ماند.",
                 "dc_receive"=>"این فایل به گوشی جفت‌شده ارسال شود؟",

@@ -22,7 +22,9 @@ public partial class MainWindow
         if(!ManagedDownloadPipe.ValidName(name))name="download.bin";
         long size=Math.Max(0,item.TotalBytes),received=Math.Max(0,item.DownloadedBytes);
         var row=new DownloadCenterEntry(key,name,size,received,item.Status.ToString().ToLowerInvariant(),
-            !manager.IsRunning(item)&&item.Status!=DownloadStatus.Downloading);
+            !manager.IsRunning(item)&&item.Status!=DownloadStatus.Downloading,
+            CanPause:item.RemotePublicDownload&&manager.IsRunning(item)&&item.Status is (DownloadStatus.Pending or DownloadStatus.Downloading),
+            CanResume:item.RemotePublicDownload&&!manager.IsRunning(item)&&item.Status is (DownloadStatus.Paused or DownloadStatus.Stopped));
         if(item.Status==DownloadStatus.Completed)
         {
             try{
@@ -94,7 +96,19 @@ public partial class MainWindow
             return new(true);
         }
         var selected=centerKeys.FirstOrDefault(p=>p.Value==q.Key).Key;
-        if(selected==null||!manager.Downloads.Contains(selected)||manager.IsRunning(selected))return new(false);
+        if(selected==null||!manager.Downloads.Contains(selected))return new(false);
+        if(q.Action is ("pause" or "resume")&&q.Expected!=null){
+            var row=DescribeCenterRow(selected);
+            // Identity and state must still match after approval; running byte
+            // counters naturally change during the approval prompt.
+            if(row.Name!=q.Expected.Name||row.State!=q.Expected.State||!selected.RemotePublicDownload||
+                (q.Action=="pause"?!row.CanPause:!row.CanResume))return new(false);
+            ct.ThrowIfCancellationRequested();if(!Bus.Enabled)return new(false);
+            if(q.Action=="pause")manager.PauseDownload(selected);
+            else _=manager.StartDownloadAsync(selected);
+            return new(true);
+        }
+        if(manager.IsRunning(selected))return new(false);
         if(q.Action=="remove"&&q.Expected!=null){
             var current=DescribeCenterRow(selected);
             if(!current.CanRemove||current.Name!=q.Expected.Name||current.State!=q.Expected.State||current.LocalPath!=q.Expected.LocalPath||current.Identity!=q.Expected.Identity||current.Size!=q.Expected.Size||current.Received!=q.Expected.Received||current.LastWriteTicks!=q.Expected.LastWriteTicks||current.CreationTicks!=q.Expected.CreationTicks)return new(false);

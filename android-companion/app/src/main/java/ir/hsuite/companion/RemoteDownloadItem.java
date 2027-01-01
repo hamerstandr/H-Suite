@@ -9,14 +9,15 @@ final class RemoteDownloadItem {
     final int id;
     final String name,state;
     final long size,received;
-    final boolean center,receiveAllowed,streamAllowed,removeAllowed,deleteAllowed;
+    final boolean center,receiveAllowed,streamAllowed,removeAllowed,deleteAllowed,pauseAllowed,resumeAllowed;
     RemoteDownloadItem(Object id,Object name,Object size,Object state){this(id,name,size,state,0L,false,false,false,false,false);}
-    RemoteDownloadItem(Object id,Object name,Object size,Object state,Object received,boolean center,boolean canReceive,boolean canStream,boolean canRemove,boolean canDelete){
+    RemoteDownloadItem(Object id,Object name,Object size,Object state,Object received,boolean center,boolean canReceive,boolean canStream,boolean canRemove,boolean canDelete){this(id,name,size,state,received,center,canReceive,canStream,canRemove,canDelete,false,false);}
+    RemoteDownloadItem(Object id,Object name,Object size,Object state,Object received,boolean center,boolean canReceive,boolean canStream,boolean canRemove,boolean canDelete,boolean canPause,boolean canResume){
         this.id=(int)wholeNumber(id,Integer.MAX_VALUE,"Invalid id");
         this.size=wholeNumber(size,Long.MAX_VALUE,"Invalid size");
         this.received=wholeNumber(received,Long.MAX_VALUE,"Invalid progress");
         if(this.size>0&&this.received>this.size)throw new IllegalArgumentException("Invalid received bytes");
-        this.center=center;receiveAllowed=canReceive;streamAllowed=canStream;removeAllowed=canRemove;deleteAllowed=canDelete;
+        this.center=center;receiveAllowed=canReceive;streamAllowed=canStream;removeAllowed=canRemove;deleteAllowed=canDelete;pauseAllowed=canPause;resumeAllowed=canResume;
         if(!(name instanceof String)||((String)name).length()>MAX_NAME)throw new IllegalArgumentException("Invalid filename");
         this.name=safeName((String)name,"فایل");
         if(!(state instanceof String)||!((String)state).matches("completed|downloading|queued|pending|paused|failed|cancelled|stopped|missing"))throw new IllegalArgumentException("Invalid download state");
@@ -33,6 +34,8 @@ final class RemoteDownloadItem {
     boolean canStream(){return center&&streamAllowed&&state.equals("completed")&&size>0&&size<=Session.LIMIT&&(isAudio()||isVideo());}
     boolean canRemove(){return center&&removeAllowed;}
     boolean canDelete(){return center&&deleteAllowed;}
+    boolean canPause(){return center&&pauseAllowed&&(state.equals("pending")||state.equals("downloading"));}
+    boolean canResume(){return center&&resumeAllowed&&(state.equals("paused")||state.equals("stopped"));}
     boolean isVideo(){return name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|webm|3gp|mov)$");}
     boolean isAudio(){return name.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|wav|flac|ogg|m4a|m4b|aac|oga)$");}
     int progress(){return state.equals("completed")?100:size<=0?-1:(int)Math.min(100,100.0*received/size);}

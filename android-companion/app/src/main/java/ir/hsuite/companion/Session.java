@@ -117,6 +117,10 @@ final class Session {
  boolean canManageDownloads(){return !closed&&downloadCenter;}
  boolean canClipboard(){return !closed&&remoteClipboard;}
  void enqueueDownload(String url)throws Exception{if(!canManageDownloads())throw new IOException("Download center unavailable");post("/download-center/enqueue",RemoteLink.direct(url));}
+ void controlManaged(RemoteDownloadItem item,boolean pause)throws Exception{
+   if(!canManageDownloads()||item==null||(pause?!item.canPause():!item.canResume()))throw new IOException("Action unavailable");
+   post("/download-center/"+item.id+(pause?"/pause":"/resume"),"");
+ }
  void removeManaged(RemoteDownloadItem item,boolean delete)throws Exception{
    if(!canManageDownloads()||item==null||(delete?!item.canDelete():!item.canRemove()))throw new IOException("Action unavailable");
    post("/download-center/"+item.id+(delete?"/delete":"/remove"),"");

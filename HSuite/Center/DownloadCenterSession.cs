@@ -51,10 +51,10 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
         app.MapGet("/download-center",async Task<IResult>(HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);
             var result=await exchange(new("list"),ctx.RequestAborted);
-            if(result is not {Ok:true,Entries:not null})return Results.Conflict();
+            if(result is not {Ok:true,Entries:not null})return Results.StatusCode(503);
             return Results.Json(result.Entries.Select(row=>new{id=Id(row.Key),name=row.Name,size=row.Size,received=row.Received,
                 state=row.State,canReceive=Transferable(row),canStream=Streamable(row),canRemove=row.CanRemove,
-                canDelete=row.CanDelete&&row.State=="completed"}).Where(row=>row.id>0).ToArray());
+                canDelete=row.CanDelete&&row.State=="completed",canPause=row.CanPause&&row.State is ("pending" or "downloading"),canResume=row.CanResume&&row.State is ("paused" or "stopped")}).Where(row=>row.id>0).ToArray());
         });
         app.MapPost("/download-center/enqueue",async Task<IResult>(HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);
@@ -69,8 +69,22 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             if(await confirm("dc_enqueue",uri!.AbsoluteUri)==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
             var result=await exchange(new("enqueue",Url:uri.AbsoluteUri),ctx.RequestAborted);
             return result?.Ok==true?Results.Text("OK"):result?.Error switch{
-                "not-direct"=>Results.StatusCode(422),"unreachable"=>Results.StatusCode(502),_=>Results.Conflict()};
+                "not-direct"=>Results.StatusCode(422),"unreachable"=>Results.StatusCode(502),_=>Results.StatusCode(503)};
         });
+        foreach(string action in new[]{"pause","resume"}){
+            app.MapPost("/download-center/{id:int}/"+action,async Task<IResult>(int id,HttpContext ctx)=>{
+                if(!enabled())return Results.StatusCode(403);
+                using var operation=Enter();if(operation==null)return Results.Conflict();
+                if(!EmptyPost(ctx))return Results.BadRequest();
+                var entry=await Find(id,ctx.RequestAborted);
+                if(entry==null)return Results.NotFound();
+                bool permitted=action=="pause"?entry.CanPause&&entry.State is ("pending" or "downloading"):entry.CanResume&&entry.State is ("paused" or "stopped");
+                if(!permitted)return Results.Conflict();
+                if(await confirm("dc_"+action,Details(entry))==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
+                if((await exchange(new(action,entry.Key,Expected:entry),ctx.RequestAborted))?.Ok!=true)return Results.Conflict();
+                return Results.Text("OK");
+            });
+        }
         app.MapPost("/download-center/{id:int}/remove",async Task<IResult>(int id,HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);
             using var operation=Enter();if(operation==null)return Results.Conflict();
