@@ -12,7 +12,7 @@ import android.widget.*;
 final class SecureBrowserView {
     interface Listener {
         void download(String url); void message(String title,String body,boolean error);
-        void updated(SecureBrowserView tab); void visited(String url); void crashed(SecureBrowserView tab);
+        void updated(SecureBrowserView tab); void visited(String url); void crashed(SecureBrowserView tab); boolean popup(android.os.Message result);
     }
     private final WebView view; private final EditText address; private final Activity owner;
     private final Listener listener;
@@ -29,7 +29,7 @@ final class SecureBrowserView {
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMediaPlaybackRequiresUserGesture(true);s.setGeolocationEnabled(false);s.setSaveFormData(false);
         s.setSafeBrowsingEnabled(true);
         s.setSupportZoom(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);
@@ -42,6 +42,11 @@ final class SecureBrowserView {
                 if(!permitted&&request.isForMainFrame()&&active&&!closed)listener.message("پیوند قابل باز کردن نیست","برای امنیت، فقط نشانی عمومی HTTPS در مرورگر باز می‌شود.",true);
                 if(!permitted||!request.isForMainFrame()||closed)return !permitted;
                 String url=request.getUrl().toString();
+                // Download links are handed off only after a real user gesture;
+                // never inspect subresources or automatically capture player traffic.
+                if(active&&request.hasGesture()&&!request.isRedirect()&&RemoteLink.explicitDownloadTarget(url)){
+                    request(url);return true;
+                }
                 if(navigation.stopped()&&!request.hasGesture())return true;
                 if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url))return false;
                 if((request.isRedirect()||!request.hasGesture())&&navigation.running()){navigation.redirect(url);lastRequested=url;}
@@ -77,9 +82,17 @@ final class SecureBrowserView {
             @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){callback.invoke(origin,false,false);}
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<android.net.Uri[]> callback,FileChooserParams params){callback.onReceiveValue(null);return true;}
-            @Override public boolean onCreateWindow(WebView v,boolean dialog,boolean gesture,android.os.Message result){return false;}
+            @Override public boolean onCreateWindow(WebView v,boolean dialog,boolean gesture,android.os.Message result){
+                if(!BrowserAccessPolicy.allowPopup(active,closed,gesture,dialog)||result==null)return false;
+                return listener.popup(result);
+            }
         });
-        view.setDownloadListener((url,userAgent,contentDisposition,mime,length)->{if(active&&!closed){if(navigation.matches(url)&&navigation.running()){cancelNavigation(false);notifyUpdated();}request(url);}});
+        view.setDownloadListener((url,userAgent,contentDisposition,mime,length)->{
+            if(active&&!closed){
+                if(navigation.matches(url)&&navigation.running()){cancelNavigation(false);notifyUpdated();}
+                request(url);
+            }
+        });
     }
     private static String cleanTitle(String value){if(value==null)return "";String t=value.replaceAll("[\\p{Cntrl}\\u202a-\\u202e\\u2066-\\u2069]","").trim();return t.length()>80?t.substring(0,80):t;}
     private void clearDeadline(){if(deadlineTask!=null){deadlineHandler.removeCallbacks(deadlineTask);deadlineTask=null;}}
@@ -117,8 +130,9 @@ final class SecureBrowserView {
         if(raw==null||raw.isEmpty()){listener.message("لینک دانلود وارد کن","یک لینک مستقیم عمومی را باز یا در کادر بالا وارد کن.",true);return;}request(raw);
     }
     private void request(String value){
+        if(RemoteLink.playbackPage(value)){listener.message("این نشانی صفحهٔ پخش است","در خود سایت گزینهٔ دانلود و کیفیت موردنظر را انتخاب کن؛ لینک صفحهٔ پخش، فایل دانلودی نیست.",true);return;}
         try{listener.download(RemoteLink.direct(value));}
-        catch(IllegalArgumentException e){listener.message("لینک قابل واگذاری نیست","فقط لینک مستقیم عمومی و بدون پارامتر، توکن یا محتوای محافظت‌شده قابل دانلود است.",true);}
+        catch(IllegalArgumentException e){listener.message("این لینک قابل واگذاری نیست","لینک عمومی و مستقیم دانلود را از سایت انتخاب کن. لینک موقت دارای رمز، نشست خصوصی و پخش جریانی به رایانه ارسال نمی‌شوند.",true);}
     }
     boolean back(){if(canBack()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()-1;String target=index>=0?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goBack();return true;}return false;}
     void forward(){if(canForward()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()+1;String target=index<list.getSize()?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goForward();}}

@@ -34,7 +34,10 @@ internal static class DownloadCenterSmoke
             Task<DownloadCenterReply?> Exchange(DownloadCenterRequest q,CancellationToken ct){
                 switch(q.Action){
                     case "list":return Task.FromResult<DownloadCenterReply?>(new(true,rows.ToArray()));
-                    case "enqueue":enqueued++;return Task.FromResult<DownloadCenterReply?>(new(RemoteDownloadPolicy.TryAddress(q.Url,out _)));
+                    case "enqueue":
+                        if(q.Url=="https://example.com/player")return Task.FromResult<DownloadCenterReply?>(new(false,Error:"not-direct"));
+                        if(q.Url=="https://example.com/unavailable.zip")return Task.FromResult<DownloadCenterReply?>(new(false,Error:"unreachable"));
+                        enqueued++;return Task.FromResult<DownloadCenterReply?>(new(RemoteDownloadPolicy.TryAddress(q.Url,out _)));
                     case "remove":removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
                     case "delete":deleted++;return Task.FromResult<DownloadCenterReply?>(new(q.Expected!=null&&DownloadCenterFile.Same(media,q.Expected)));
                     default:return Task.FromResult<DownloadCenterReply?>(new(false));
@@ -74,7 +77,9 @@ internal static class DownloadCenterSmoke
                 Check(enqueued==0&&removed==0&&deleted==0,"denied operations no mutation");
                 allow=true;
                 await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/archive.zip")),HttpStatusCode.OK);
-                Check(enqueued==1,"enqueue delegated exactly once");
+                await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/player")),(HttpStatusCode)422);
+                await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/unavailable.zip")),HttpStatusCode.BadGateway);
+                Check(enqueued==1,"enqueue delegated exactly once; unavailable links never queued");
                 using(var response=await client.GetAsync("/download-center/"+mediaId+"/file"))Check(response.StatusCode==HttpStatusCode.OK&&(await response.Content.ReadAsByteArrayAsync()).SequenceEqual(data),"file bytes");
                 string token;
                 using(var response=await client.PostAsync("/download-center/"+mediaId+"/stream",new StringContent(""))){
@@ -105,7 +110,7 @@ internal static class DownloadCenterSmoke
                 await Status(client.GetAsync("/download-center/"+mediaId+"/file"),HttpStatusCode.NotFound);
                 File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(10));
                 using var stale=DownloadCenterFile.OpenVerified(media);Check(stale==null,"changed file fails identity check");
-                Check(approvals==8,"approval counts "+approvals);
+                Check(approvals==10,"approval counts "+approvals);
             }finally{await app.StopAsync();}
             Console.WriteLine("Download Center QA PASS: direct URL/DNS/redirect policy, same-user Studio relay, paired live list, stable IDs, file bytes, bounded ranges, denial, distinct remove/delete, stale identity.");
         }finally{folder.Delete(true);}

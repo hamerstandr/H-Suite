@@ -29,6 +29,24 @@ final class RemoteLink {
         if(u.getPath().toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|m3u)$"))throw new IllegalArgumentException("Media manifests not supported");
         return u.toASCIIString();
     }
+    // This is an explicit top-level link selection, not hidden player discovery.
+    // Restrict early interception to common file extensions, or the established
+    // official Telewebion download route (no query, fragment or credentials).
+    static boolean explicitDownloadTarget(String value){
+        try{
+            URI u=URI.create(direct(value));String path=u.getPath().toLowerCase(Locale.ROOT);
+            boolean episode=u.getHost().equalsIgnoreCase("dl.telewebion.ir")&&
+                path.matches("^/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/0x[a-f0-9]+/[0-9]{3,4}p/$");
+            return episode||path.matches(".*\\.(mp4|webm|mkv|mp3|wav|ogg|m4a|flac|zip|rar|7z|gz|tar|apk|iso|msi|exe|pdf|epub|docx|xlsx|pptx)$");
+        }catch(IllegalArgumentException e){return false;}
+    }
+    static boolean playbackPage(String value){
+        try{
+            URI u=validated(value);String host=u.getHost().toLowerCase(Locale.ROOT),path=u.getPath();
+            return (host.equals("namasha.com")||host.equals("www.namasha.com"))&&path.startsWith("/v/")||
+                (host.equals("telewebion.ir")||host.equals("www.telewebion.ir"))&&path.startsWith("/episode/");
+        }catch(IllegalArgumentException e){return false;}
+    }
     static String navigation(String value){
         URI u=validated(value);if(!u.getScheme().equalsIgnoreCase("https"))throw new IllegalArgumentException("HTTPS required");
         return u.toASCIIString();

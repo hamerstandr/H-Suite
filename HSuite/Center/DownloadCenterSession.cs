@@ -67,7 +67,9 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             }catch(Exception e) when(e is IOException or DecoderFallbackException or OperationCanceledException){return Results.BadRequest();}
             if(!RemoteDownloadPolicy.TryAddress(input,out var uri))return Results.BadRequest();
             if(await confirm("dc_enqueue",uri!.AbsoluteUri)==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
-            return (await exchange(new("enqueue",Url:uri.AbsoluteUri),ctx.RequestAborted))?.Ok==true?Results.Text("OK"):Results.Conflict();
+            var result=await exchange(new("enqueue",Url:uri.AbsoluteUri),ctx.RequestAborted);
+            return result?.Ok==true?Results.Text("OK"):result?.Error switch{
+                "not-direct"=>Results.StatusCode(422),"unreachable"=>Results.StatusCode(502),_=>Results.Conflict()};
         });
         app.MapPost("/download-center/{id:int}/remove",async Task<IResult>(int id,HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);

@@ -6,6 +6,7 @@ final class BrowserAccessPolicy {
     private BrowserAccessPolicy(){}
     static boolean allowTrustedReconnect(boolean browserOpen,boolean busy,boolean hasSession,boolean saved){return !browserOpen&&!busy&&!hasSession&&saved;}
     static boolean preserveBrowserOnDisconnect(boolean browserOpen){return browserOpen;}
+    static boolean allowPopup(boolean active,boolean closed,boolean gesture,boolean dialog){return active&&!closed&&gesture&&!dialog;}
     static boolean remoteDownloadReady(boolean hasSession,boolean closed,long remainingMillis,boolean featureEnabled){return hasSession&&!closed&&remainingMillis>0&&featureEnabled;}
     static boolean toolbarEnabled(boolean browserOpen,boolean remoteAction,boolean busy){return !busy||(browserOpen&&!remoteAction);}
     static PhoneNetwork phoneNetwork(boolean managerKnown,boolean activeNetwork,boolean internetCapability){

@@ -25,6 +25,13 @@ public class BrowserAccessPolicyTest {
         assertFalse(BrowserAccessPolicy.remoteDownloadReady(true,false,1000,false));
         assertTrue(BrowserAccessPolicy.remoteDownloadReady(true,false,1000,true));
     }
+    @Test public void popupsRequireCurrentTabExplicitGestureNotScriptOrDialog(){
+        assertTrue(BrowserAccessPolicy.allowPopup(true,false,true,false));
+        assertFalse(BrowserAccessPolicy.allowPopup(false,false,true,false));
+        assertFalse(BrowserAccessPolicy.allowPopup(true,true,true,false));
+        assertFalse(BrowserAccessPolicy.allowPopup(true,false,false,false));
+        assertFalse(BrowserAccessPolicy.allowPopup(true,false,true,true));
+    }
     @Test public void phoneNetworkIsSeparateFromOptionalComputer(){
         assertEquals(BrowserAccessPolicy.PhoneNetwork.AVAILABLE,BrowserAccessPolicy.phoneNetwork(true,true,true));
         assertEquals(BrowserAccessPolicy.PhoneNetwork.OFFLINE,BrowserAccessPolicy.phoneNetwork(true,false,false));

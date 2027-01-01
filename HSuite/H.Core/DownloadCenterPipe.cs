@@ -10,7 +10,7 @@ namespace H.Core;
 public sealed record DownloadCenterRequest(string Action, Guid Key=default, string? Url=null, DownloadCenterEntry? Expected=null);
 public sealed record DownloadCenterEntry(Guid Key,string Name,long Size,long Received,string State,bool CanRemove,
     string? LocalPath=null,long LastWriteTicks=0,long CreationTicks=0,string? Identity=null,bool CanDelete=false);
-public sealed record DownloadCenterReply(bool Ok,DownloadCenterEntry[]? Entries=null);
+public sealed record DownloadCenterReply(bool Ok,DownloadCenterEntry[]? Entries=null,string? Error=null);
 public sealed class DownloadCenterPipe : IDisposable
 {
     public const int MaxRows=80;
@@ -41,7 +41,7 @@ public sealed class DownloadCenterPipe : IDisposable
         e.Size>=0&&e.Received>=0&&e.State is ("pending" or "downloading" or "paused" or "completed" or "failed" or "stopped" or "missing")&&
         (e.LocalPath==null||e.LocalPath.Length<=1024)&&(e.Identity==null||e.Identity.Length<=80);
     static DownloadCenterReply Clean(DownloadCenterReply? r)
-        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false);
+        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false,Error:r?.Error is ("not-direct" or "unreachable")?r.Error:null);
     static async Task<T?> Read<T>(Stream pipe,int max,CancellationToken ct)
     {
         byte[] length=new byte[4];

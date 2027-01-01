@@ -17,6 +17,19 @@ public class DownloadCenterTest {
             try{RemoteLink.direct(u);fail("accepted "+u);}catch(IllegalArgumentException expected){}
         }
     }
+    @Test public void explicitFileSelectionDoesNotConfusePlayerPagesOrSecrets(){
+        assertTrue(RemoteLink.explicitDownloadTarget("https://www.namasha.com/example/dl/480/file.mp4"));
+        assertTrue(RemoteLink.explicitDownloadTarget("https://dl.telewebion.ir/12345678-1234-1234-1234-123456789abc/0x1234/360p/"));
+        assertTrue(RemoteLink.explicitDownloadTarget("https://example.org/archive.zip"));
+        assertTrue(RemoteLink.playbackPage("https://www.namasha.com/v/example"));
+        assertTrue(RemoteLink.playbackPage("https://telewebion.ir/episode/0x1234"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://www.namasha.com/v/example"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://telewebion.ir/episode/0x1234"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://example.org/video.mp4?secret=x"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://dl-siloo.telewebion.ir/file.mp4?fixture=x"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://youtube.com/file.mp4"));
+        assertFalse(RemoteLink.explicitDownloadTarget("https://localhost/private.mp4"));
+    }
     @Test public void shareRequiresExactlyOneValidUrl(){
         assertEquals("https://example.org/file.zip",RemoteLink.singleSharedUrl("test https://example.org/file.zip"));
         assertNull(RemoteLink.singleSharedUrl("https://example.org/file.zip https://other.example/file"));

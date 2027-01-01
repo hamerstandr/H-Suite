@@ -885,6 +885,14 @@ public final class MainActivity extends Activity {
        public void message(String title,String body,boolean error){if(page==Page.BROWSER&&!busy)state(title,body,error,false);}
        public void updated(SecureBrowserView tab){if(tab==secureBrowser)renderBrowserTab();}
        public void visited(String url){browserVisited(url);}
+       public boolean popup(android.os.Message result){
+         if(page!=Page.BROWSER||busy||!(result.obj instanceof android.webkit.WebView.WebViewTransport))return false;
+         if(browserTabs.size()>=BrowserLibrary.MAX_TABS){state("ظرفیت زبانه‌ها پر است","یک زبانه را ببند و دوباره روی لینک بزن.",false,false);return false;}
+         int before=browserTabs.size();newBrowserTab();
+         if(browserTabs.size()!=before+1||secureBrowser==null)return false;
+         browserShowingStart=false;renderBrowserTab();
+         ((android.webkit.WebView.WebViewTransport)result.obj).setWebView(secureBrowser.view());result.sendToTarget();return true;
+       }
        public void crashed(SecureBrowserView tab){if(page==Page.BROWSER){boolean current=tab==secureBrowser;browserTabs.remove(tab);browserHomeTabs.remove(tab);if(current){secureBrowser=null;if(browserTabs.isEmpty())newBrowserTab();else browserSelect(browserTabs.get(0));}if(secureBrowser!=null)renderBrowserTab();if(browserTabsOverview!=null)renderBrowserTabsOverview();state("زبانه بسته شد","موتور مرورگر متوقف شد؛ دوباره زبانه را باز کن.",true,false);}}
      });browserWebHost.addView(web,new FrameLayout.LayoutParams(-1,-1));
    }catch(RuntimeException|LinkageError problem){
@@ -1031,6 +1039,7 @@ public final class MainActivity extends Activity {
    d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{String url=RemoteLink.direct(link.getText().toString().trim());d.dismiss();confirmEnqueue(url,false);}catch(IllegalArgumentException e){link.setError("فقط پیوند عمومی مستقیم HTTP(S) بدون پارامتر یا توکن");}}));d.show();
  }
  private void confirmEnqueue(String url,boolean fromShare){
+   if(RemoteLink.playbackPage(url)){state("این نشانی صفحهٔ پخش است","در مرورگر، گزینهٔ دانلود رسمی سایت و کیفیت موردنظر را انتخاب کن، نه دکمهٔ واگذاری صفحه.",true,false);return;}
    final String validated;try{validated=RemoteLink.direct(url);}catch(IllegalArgumentException e){state("لینک نامعتبر","پیوند باید عمومی، مستقیم و بدون بخش پارامتر یا توکن باشد.",true,false);return;}
    if(!browserRemoteReady()){
      dialog().setTitle("دانلود روی رایانه نیازمند اتصال است").setMessage("این پیوند را تا اتصال بعدی نگه دارم؟ هنوز هیچ درخواستی ارسال نشده است.").setNegativeButton("لغو",null).setPositiveButton("نگه‌داشتن لینک",(d,w)->{pendingShare=validated;shareOffered=false;if(page!=Page.BROWSER)home();state("لینک در انتظار ارسال","در گوشی نگه داشته شد؛ برای دانلود رایانه بعداً متصل شو. مرور می‌تواند ادامه یابد.",false,false);}).show();return;
@@ -1038,7 +1047,10 @@ public final class MainActivity extends Activity {
    final Session current=session;final int requestEpoch=epoch;final String sharedAtSend=pendingShare;
    dialog().setTitle("دانلود فایل روی رایانه؟").setMessage(validated+"\n\nمقصد: مدیر دانلود رایانهٔ "+current.pairing.ip+"\nفقط لینک عمومی ارسال می‌شود. "+(current.canPhoneManageDownloads()?"تأیید شما در این گوشی کافی است.":"تأیید نهایی در رایانه لازم است.")+"")
        .setNegativeButton("لغو",null).setPositiveButton("ارسال لینک",(d,w)->run("واگذاری دانلود",current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
-          current.enqueueDownload(validated);ui(()->{if(epoch==requestEpoch&&session==current){if(fromShare&&java.util.Objects.equals(pendingShare,sharedAtSend)){pendingShare=null;shareOffered=false;}state("لینک به مدیر دانلود رسید","دانلود و صف آن روی رایانه مدیریت می‌شود.",false,false);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}});
+          try{current.enqueueDownload(validated);}catch(ConnectionFailure.Refused refused){
+             if(refused.status==422||refused.status==502){ui(()->{if(epoch==requestEpoch&&session==current)state("فایل در دسترس نیست",refused.status==422?"سرور فایل مستقیم عمومی ارائه نکرد. در سایت دوباره گزینهٔ دانلود رسمی را انتخاب کن.":"رایانه نتوانست به سرور فایل برسد. اتصال اینترنت رایانه و فعال بودن لینک را بررسی کن.",true,false);});return;}throw refused;
+          }
+          ui(()->{if(epoch==requestEpoch&&session==current){if(fromShare&&java.util.Objects.equals(pendingShare,sharedAtSend)){pendingShare=null;shareOffered=false;}state("لینک به مدیر دانلود رسید","دانلود و صف آن روی رایانه مدیریت می‌شود.",false,false);if(page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);}});
        })).show();
  }
  private void sendClipboard(String value,boolean fromShare){
