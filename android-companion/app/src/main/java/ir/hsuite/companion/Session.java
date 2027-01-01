@@ -76,7 +76,7 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneDownloads=downloadCenter&&Boolean.TRUE.equals(info.opt("phoneDownloads"));
+     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneDownloads=DownloadApprovalMode.full(downloadCenter,info.optString("downloadApprovalMode","granular"),Boolean.TRUE.equals(info.opt("phoneDownloads")),info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));
      if(info.optString("trustedReconnect","").equals(pairing.observedKeyPin)){
        long duration=info.optLong("trustedRemainingMillis",0);
        if(duration>0&&duration<=900000)trustedUntil=elapsedNanos.getAsLong()+duration*1_000_000L;
@@ -113,7 +113,7 @@ final class Session {
  boolean canUpload(){return !closed&&(dropUpload||remoteFiles);}
  boolean canReadSelected(){return !closed&&(dropSelected||"gallery".equals(mode)||remoteFiles);}
  boolean canReadDownloads(){return !closed&&(remoteDownloads||downloadCenter);}
- boolean canPhoneManageDownloads(){return !closed&&phoneDownloads;}
+ boolean canPhoneManageDownloads(){return !closed&&phoneDownloads&&remainingAudioMillis()>0;}
  boolean canManageDownloads(){return !closed&&downloadCenter;}
  boolean canClipboard(){return !closed&&remoteClipboard;}
  void enqueueDownload(String url)throws Exception{if(!canManageDownloads())throw new IOException("Download center unavailable");post("/download-center/enqueue",RemoteLink.direct(url));}

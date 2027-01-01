@@ -639,7 +639,7 @@ public final class MainActivity extends Activity {
      text(connection,"وضعیت دسترسی",17,ink,true);
      chip(connection,session.pairing.trusted?"اتصال مورد اعتماد":"نشست موقت");
      text(connection,"دسترسی با پایان نشست یا بستن پنجرهٔ جفت‌سازی در رایانه قطع می‌شود.",14,muted,false);
-     if(session.canManageDownloads())text(connection,session.canPhoneManageDownloads()?"مرکز دانلود: عملیات مجاز با تأیید گوشی":"مرکز دانلود: تأیید جداگانه در رایانه",13,muted,false);
+     if(session.canManageDownloads())text(connection,session.canPhoneManageDownloads()?"مرکز دانلود: کنترل کامل گوشی مورد اعتماد":"مرکز دانلود: تأیید جداگانه در رایانه",13,muted,false);
      if(session.canClipboard())text(connection,"کلیپ‌بورد: هر تبادل با تأیید رایانه",13,muted,false);
      iconButton(connection,"قطع ارتباط","disconnect",false,()->{home();state("ارتباط قطع شد","برای نشست موقت تازه باید جفت‌سازی تازه در رایانه ایجاد شود؛ کد قبلی یک‌بارمصرف است.",false,false);});
    }
@@ -1097,12 +1097,14 @@ public final class MainActivity extends Activity {
    if(choices.isEmpty()){state("گزینه‌ای فعال نیست","پس از تکمیل دانلود یا فعال شدن دسترسی، دوباره فهرست را تازه کن.",false,false);return;}
    actionDialogOpen=true;AlertDialog options=dialog().setTitle(item.name).setItems(choices.toArray(new String[0]),(d,i)->callbacks.get(i).run()).setNegativeButton("بستن",null).create();options.setOnDismissListener(d->actionDialogOpen=false);options.show();
  }
+ private String approvalLabel(Session current){return current.canPhoneManageDownloads()?"حالت کنترل کامل: تأیید صریح شما در همین گوشی کافی است.":"حالت جداگانه: تأیید رایانه نیز لازم است.";}
+ private String approvalProgress(Session current){return current.canPhoneManageDownloads()?"در حال ارسال درخواست تأییدشده گوشی…":"منتظر تأیید رایانه…";}
  private void controlManaged(RemoteDownloadItem item,boolean pause){
    if(session==null||!session.canManageDownloads()||(pause?!item.canPause():!item.canResume()))return;
    Session current=session;int id=epoch;
    String action=pause?"توقف موقت دانلود":"ادامه دانلود";
-   dialog().setTitle(action).setMessage(item.name+"\n\nتأیید جداگانه رایانه لازم است.")
-       .setNegativeButton("لغو",null).setPositiveButton(action,(d,w)->run(action,"منتظر تأیید رایانه…",false,()->{
+   dialog().setTitle(action).setMessage(item.name+"\n\n"+approvalLabel(current))
+       .setNegativeButton("لغو",null).setPositiveButton(action,(d,w)->run(action,approvalProgress(current),false,()->{
          current.controlManaged(item,pause);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
        })).show();
  }
@@ -1111,6 +1113,7 @@ public final class MainActivity extends Activity {
    Session current=session;int id=epoch;String extension=RenameName.extension(item.name);
    LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
    text(form,"نام فعلی: "+item.name+"\nپسوند بدون تغییر: "+(extension.isEmpty()?"بدون پسوند":extension),13,muted,false);
+   text(form,approvalLabel(current),13,muted,false);
    EditText name=input(form,"نام جدید فایل (بدون پسوند)",1,true);
    name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Math.max(1,160-extension.length()))});
    name.setText(RenameName.stem(item.name));name.selectAll();
@@ -1119,7 +1122,7 @@ public final class MainActivity extends Activity {
    d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
      String next=name.getText().toString()+extension;
      if(!RenameName.valid(item.name,next)||item.name.equalsIgnoreCase(next)){name.setError("نام جدید معتبر و متفاوت وارد کن.");return;}
-     d.dismiss();run("تغییر نام فایل","منتظر تأیید جداگانه رایانه…",false,()->{
+     d.dismiss();run("تغییر نام فایل",approvalProgress(current),false,()->{
        try{current.renameManaged(item,next);}
        catch(ConnectionFailure.Refused denied){
          String message=switch(denied.status){
@@ -1137,12 +1140,12 @@ public final class MainActivity extends Activity {
  private void removeManaged(RemoteDownloadItem item,boolean delete){
    if(session==null||!session.canManageDownloads())return;Session current=session;int id=epoch;
    dialog().setTitle(delete?"انتقال فایل به سطل بازیافت رایانه؟":"حذف فقط از فهرست؟")
-       .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\n"+(delete||!current.canPhoneManageDownloads()?"تأیید جداگانهٔ رایانه لازم است.":"تأیید شما در گوشی کافی است."))
-       .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف",!delete&&current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
+       .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\n"+approvalLabel(current))
+       .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف",approvalProgress(current),false,()->{
          try{current.removeManaged(item,delete);}
            catch(ConnectionFailure.Refused refused){
              String detail=switch(refused.status){
-               case 403->"تأیید رایانه دریافت نشد یا دسترسی نشست پایان یافته است.";
+               case 403->"تأیید دریافت نشد یا دسترسی نشست مورد اعتماد پایان یافته است.";
                case 404,412->"این ردیف یا مشخصات فایل تغییر کرده است؛ فهرست را تازه‌سازی کن.";
                case 423->"دانلود یا عملیات دیگری در حال اجراست؛ کمی صبر کن و فهرست را تازه‌سازی کن.";
                case 422->"انتقال فایل به سطل بازیافت تأیید نشد. وضعیت فایل و سطل بازیافت رایانه را بررسی کن؛ حذف دائمی اجرا نمی‌شود.";

@@ -44,6 +44,30 @@ internal static class ReconnectSmoke
         Check(flood.Issue(now)==null,"rate bound");Check(flood.Issue(now.AddSeconds(60))!=null,"rate recovery");
         var grant=new ReconnectGrant(new string('A',64),host.ToString(),"synthetic-adapter",true,true,false,Guid.NewGuid().ToString("N"));
         Check(grant!=grant with {Generation=Guid.NewGuid().ToString("N")},"revoked and re-enrolled generation differs");
+        // Legacy approval must not silently widen to full download control.
+        foreach(string action in new[]{"dc_enqueue","dc_receive","dc_stream","dc_pause","dc_resume","dc_rename","dc_remove","dc_delete"})
+            Check(!DownloadApprovalPolicy.CanSkip(grant,grant.Device,true,true,action),"legacy mode requires PC per action");
+        Check(DownloadApprovalPolicy.ChangeMode(grant,true,false,true)==null,"full mode explicit local confirmation");
+        Check(DownloadApprovalPolicy.ChangeMode(grant,true,true,false)==null,"full mode requires active network");
+        Check(DownloadApprovalPolicy.ChangeMode(grant with{Downloads=false},true,true,true)==null,"cannot enable new download scope");
+        var full=DownloadApprovalPolicy.ChangeMode(grant,true,true,true)!;
+        Check(full.FullDownloadsApproved&&!full.PhoneDownloads&&full.Generation!=grant.Generation,"full mode fresh generation");
+        foreach(string action in new[]{"dc_enqueue","dc_receive","dc_stream","dc_pause","dc_resume","dc_rename","dc_remove","dc_delete"}){
+            Check(DownloadApprovalPolicy.CanSkip(full,full.Device,true,true,action),"explicit full mode");
+            Check(!DownloadApprovalPolicy.CanSkip(full,null,true,true,action),"no paired device");
+            Check(!DownloadApprovalPolicy.CanSkip(full,new string('B',64),true,true,action),"unknown device");
+            Check(!DownloadApprovalPolicy.CanSkip(full,full.Device,false,true,action),"revoked/disconnected grant");
+            Check(!DownloadApprovalPolicy.CanSkip(full,full.Device,true,false,action),"scope disabled");
+        }
+        Check(DownloadApprovalPolicy.CanStartManager(full,full.Device,true,true,true),"trusted manager restart scope");
+        Check(!DownloadApprovalPolicy.CanStartManager(full,full.Device,true,true,false),"bus disabled prevents start");
+        Check(!DownloadApprovalPolicy.CanStartManager(grant,grant.Device,true,true,true),"legacy grant cannot start manager");
+        Check(!DownloadApprovalPolicy.CanStartManager(full,full.Device,false,true,true),"revocation prevents start");
+        foreach(string action in new[]{"read","write","file","download","dc_unknown","dc_permanent_delete"})
+            Check(!DownloadApprovalPolicy.CanSkip(full,full.Device,true,true,action),"no other scope or permanent removal");
+        var granular=DownloadApprovalPolicy.ChangeMode(full,false,true,false)!;
+        Check(!granular.FullDownloadsApproved&&granular.Generation!=full.Generation&&
+            !DownloadApprovalPolicy.CanSkip(granular,granular.Device,true,true,"dc_delete"),"return to granular and invalidate prior session");
         RunCngTls().GetAwaiter().GetResult();
     }
     // Random test-only named key, with the same no-export/signing policy as production.

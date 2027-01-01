@@ -30,7 +30,9 @@ internal static class DownloadCenterSmoke
             Check(media?.Identity!=null,"verified local identity");
             var active=new DownloadCenterEntry(Guid.NewGuid(),"archive.zip",100,20,"downloading",false,CanPause:true);
             var rows=new List<DownloadCenterEntry>{media,active};
-            bool allow=true,serviceReady=true,recycleFails=false;int approvals=0,enqueued=0,removed=0,deleted=0;
+            bool allow=true,serviceReady=true,recycleFails=false,staleRename=false,simulatedTrustActive=false;
+            var simulatedGrant=new ReconnectGrant(new string((char)65,64),"192.168.0.1","fixture",true,false,false,Guid.NewGuid().ToString("N"),FullDownloadsApproved:true);
+            string? simulatedDevice=null;int approvals=0,enqueued=0,removed=0,deleted=0;
             Task<DownloadCenterReply?> Exchange(DownloadCenterRequest q,CancellationToken ct){
                 switch(q.Action){
                     case "list":return Task.FromResult<DownloadCenterReply?>(serviceReady?new(true,rows.ToArray()):null);
@@ -48,6 +50,7 @@ internal static class DownloadCenterSmoke
                         if(q.Expected==null||!rows.Any(r=>r.Key==q.Key&&r.CanRemove&&DownloadCenterFile.Same(r,q.Expected)))return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
                         removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
                     case "rename":
+                        if(staleRename)return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
                         var original=rows.SingleOrDefault(r=>r.Key==q.Key);
                         if(original==null||q.Expected==null||q.NewName==null||!DownloadCenterFile.Same(original,q.Expected))
                             return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
@@ -64,6 +67,7 @@ internal static class DownloadCenterSmoke
             using var cert=LinkWindow.CreateNativeCertificate(IPAddress.Loopback);
             string pin=cert.GetCertHashString(HashAlgorithmName.SHA256),key=new('A',48);int port=AvailablePort();
             await using var app=LinkWindow.Create("remote",[],key,IPAddress.Loopback,cert,(action,value)=>{
+                if(DownloadApprovalPolicy.CanSkip(simulatedGrant,simulatedDevice,simulatedTrustActive,true,action))return Task.FromResult<string?>("OK");
                 approvals++;return Task.FromResult<string?>(allow?"OK":null);
             },confirmPair:()=>Task.FromResult(true),port:port,remoteDownloadCenterEnabled:true,downloadCenterExchange:Exchange);
             await app.StartAsync();
@@ -174,6 +178,24 @@ internal static class DownloadCenterSmoke
                 Check(rows.Single(x=>x.Key==renameFixture.Key).Identity==renameFixture.Identity,"stable file identity");
                 await Status(client.PostAsync(renameRoute,new StringContent("renamed-fixture.txt")),HttpStatusCode.Conflict);
                 Check(approvals==18,"approval counts "+approvals);
+                // Exercise the exact endpoint with the same scoped policy.
+                // No real trust/registry or production data is involved.
+                allow=false;simulatedDevice=simulatedGrant.Device;simulatedTrustActive=true;
+                string fullPath=Path.Combine(folder.FullName,"trusted-fixture.txt");
+                staleRename=true;
+                await Status(client.PostAsync(renameRoute,new StringContent("trusted-fixture.txt")),(HttpStatusCode)412);
+                staleRename=false;
+                Check(File.Exists(newPath)&&!File.Exists(fullPath)&&approvals==18,"full mode still refuses stale rows");
+                await Status(client.PostAsync(renameRoute,new StringContent("../escape.txt")),HttpStatusCode.BadRequest);
+                await Status(client.PostAsync(renameRoute,new StringContent("trusted-fixture.txt")),HttpStatusCode.OK);
+                Check(!File.Exists(newPath)&&(await File.ReadAllBytesAsync(fullPath)).SequenceEqual(renameBytes)&&approvals==18,"full mode exact rename without repeated PC prompt");
+                simulatedDevice=new string('B',64);
+                await Status(client.PostAsync(renameRoute,new StringContent("untrusted-fixture.txt")),HttpStatusCode.Forbidden);
+                simulatedDevice=simulatedGrant.Device;simulatedTrustActive=false;
+                await Status(client.PostAsync(renameRoute,new StringContent("revoked-fixture.txt")),HttpStatusCode.Forbidden);
+                simulatedGrant=DownloadApprovalPolicy.ChangeMode(simulatedGrant,false,true,false)!;simulatedTrustActive=true;
+                await Status(client.PostAsync(renameRoute,new StringContent("granular-fixture.txt")),HttpStatusCode.Forbidden);
+                Check(File.Exists(fullPath)&&approvals==21,"unknown/revoked/granular never bypass approval");
             }finally{await app.StopAsync();}
             Console.WriteLine("Download Center QA PASS: direct URL/DNS/redirect policy, same-user Studio relay, paired live list, stable IDs, file bytes, bounded ranges, denial, distinct remove/delete, stale identity.");
         }finally{folder.Delete(true);}

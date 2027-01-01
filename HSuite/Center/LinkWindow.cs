@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -30,9 +31,10 @@ public sealed class LinkWindow:Window
     X509Certificate2? nativeCertificate;
     SharedAudio[] sharedPlaylist=Array.Empty<SharedAudio>();
     ReconnectGrant? reconnectGrant;
-    readonly CheckBox phoneDownloads=new(){Content="پس از اعتماد: دانلود عمومی، دریافت، پخش و حذف فقط سابقه با تأیید گوشی (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly RadioButton granularDownloads=new(){GroupName="DownloadApprovalMode",IsChecked=true,Content="۱. تأیید هر عملیات در رایانه (پیش‌فرض)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly RadioButton phoneDownloads=new(){GroupName="DownloadApprovalMode",Content="۲. کنترل کامل مرکز دانلود با گوشی مورد اعتماد (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox rememberReconnect=new(){Content="اتصال مجدد این گوشی بدون تأیید رایانه (اختیاری)",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
-    readonly CheckBox allowDownloadCenter=new(){Content="مرکز دانلود گوشی؛ نمایش صف و درخواست عملیات با تأیید رایانه",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
+    readonly CheckBox allowDownloadCenter=new(){Content="مرکز دانلود گوشی؛ نمایش صف و عملیات مجاز",Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)};
     readonly CheckBox allowPlaylist=new(){
         Content="اشتراک فهرست پخش Music Player H با گوشی",
         Foreground=CenterChrome.Text,Margin=new Thickness(0,8,0,8)
@@ -65,7 +67,7 @@ public sealed class LinkWindow:Window
     internal CheckBox CompletedSnapshotSwitch=>allowCompletedSnapshot;
     internal string ScopeSummaryText=>scopeSummary.Text;
     internal bool DefaultReadOnlyScopesOn=>allowLocalNetwork.IsChecked==true&&allowCompletedSnapshot.IsChecked==true;
-    internal bool OptionalPermissionsOff=>new[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,rememberReconnect,phoneDownloads}.All(x=>x.IsChecked!=true);
+    internal bool OptionalPermissionsOff=>new ToggleButton[]{allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,rememberReconnect,phoneDownloads}.All(x=>x.IsChecked!=true);
     readonly Button sendAction=new(){Content="ارسال",Padding=new Thickness(10)};
     readonly Button receiveAction=new(){Content="دریافت",Padding=new Thickness(10)};
     readonly TextBlock dropChoice=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,9)};
@@ -177,16 +179,18 @@ public sealed class LinkWindow:Window
         var manageTrust=new Button{Content="گوشی‌های مورد اعتماد"};
         manageTrust.Click+=(_,_)=>ManageTrustedPhones();
         permissions.Children.Add(manageTrust);permissions.Children.Add(trustedPanel);
-        if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(rememberReconnect);permissions.Children.Add(phoneDownloads);
+        if(mode=="remote"){permissions.Children.Add(allowPlaylist);permissions.Children.Add(allowDownloadCenter);permissions.Children.Add(rememberReconnect);
+            permissions.Children.Add(new TextBlock{Text="شیوهٔ تأیید مرکز دانلود",Foreground=CenterChrome.Text,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+            permissions.Children.Add(granularDownloads);permissions.Children.Add(phoneDownloads);
             permissions.Children.Add(new TextBlock{Text="اشتراک فایل‌های منتخب و فهرست پخش فقط نشست یک‌باره است. با اعتماد ماندگار، این گزینه‌ها غیرفعال می‌شوند.",Foreground=CenterChrome.Muted,TextWrapping=TextWrapping.Wrap});
-            phoneDownloads.IsEnabled=false;
+            phoneDownloads.IsEnabled=false;granularDownloads.IsEnabled=false;
             allowLocalNetwork.Style=SwitchStyle();allowCompletedSnapshot.Style=SwitchStyle();
-            foreach(var check in new[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads})if(check.Content is string label){check.Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap};check.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
-            void MatchScope(){bool reusable=rememberReconnect.IsChecked==true;if(reusable){allowRemoteFiles.IsChecked=false;allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;}allowRemoteFiles.IsEnabled=sharingEditable&&!reusable;allowPlaylist.IsEnabled=sharingEditable&&!reusable;allowCompletedSnapshot.IsEnabled=sharingEditable&&!reusable;phoneDownloads.IsEnabled=sharingEditable&&reusable&&allowDownloadCenter.IsChecked==true;if(!phoneDownloads.IsEnabled)phoneDownloads.IsChecked=false;}
+            foreach(var check in new ToggleButton[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,granularDownloads,phoneDownloads})if(check.Content is string label){check.Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap};check.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
+            void MatchScope(){bool reusable=rememberReconnect.IsChecked==true;if(reusable){allowRemoteFiles.IsChecked=false;allowPlaylist.IsChecked=false;allowCompletedSnapshot.IsChecked=false;}allowRemoteFiles.IsEnabled=sharingEditable&&!reusable;allowPlaylist.IsEnabled=sharingEditable&&!reusable;allowCompletedSnapshot.IsEnabled=sharingEditable&&!reusable;phoneDownloads.IsEnabled=sharingEditable&&reusable&&allowDownloadCenter.IsChecked==true;granularDownloads.IsEnabled=sharingEditable&&allowDownloadCenter.IsChecked==true;if(!reusable||allowDownloadCenter.IsChecked!=true)granularDownloads.IsChecked=true;}
             rememberReconnect.Checked+=(_,_)=>MatchScope();rememberReconnect.Unchecked+=(_,_)=>MatchScope();allowDownloadCenter.Checked+=(_,_)=>MatchScope();allowDownloadCenter.Unchecked+=(_,_)=>MatchScope();
-            void ScopeSummary(){string On(bool enabled)=>enabled?"روشن":"خاموش";scopeSummary.Text="پیش از شروع: شبکهٔ محلی "+On(allowLocalNetwork.IsChecked==true)+" • نام/حجم دانلود کامل "+On(allowCompletedSnapshot.IsChecked==true)+"\nفایل "+On(allowRemoteFiles.IsChecked==true)+" • متن "+On(allowRemoteClipboard.IsChecked==true)+" • موسیقی "+On(allowPlaylist.IsChecked==true)+" • مرکز دانلود "+On(allowDownloadCenter.IsChecked==true)+" • اعتماد "+On(rememberReconnect.IsChecked==true)+" • عملیات مستقیم "+On(phoneDownloads.IsChecked==true)+"\nشروع فقط با کلیک شما انجام می‌شود؛ فایل، متن و عملیات حساس تأیید جداگانه دارند.";}
-            foreach(var check in new[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,phoneDownloads}){check.Checked+=(_,_)=>ScopeSummary();check.Unchecked+=(_,_)=>ScopeSummary();}ScopeSummary();
-            permissions.Children.Add(new TextBlock{Text="اعتماد ماندگار فقط در شبکهٔ خصوصی و برای یک گوشی؛ فرمان رسانه/صف دانلود، و در صورت انتخاب مرکز دانلود، درخواست‌های دانلود با تأیید رایانه مگر در صورت اجازهٔ جداگانه در بالا؛ انتقال فایل به سطل بازیافت همچنان نیازمند تأیید رایانه است. اگر کلیپ‌بورد را جداگانه فعال کنید، هر تبادل نیازمند تأیید رایانه است. فایل‌های منتخب و فهرست پخش ذخیره نمی‌شوند. برای لغو، گوشی‌های مورد اعتماد را باز کنید.",TextWrapping=TextWrapping.Wrap});}
+            void ScopeSummary(){string On(bool enabled)=>enabled?"روشن":"خاموش";scopeSummary.Text="پیش از شروع: شبکهٔ محلی "+On(allowLocalNetwork.IsChecked==true)+" • نام/حجم دانلود کامل "+On(allowCompletedSnapshot.IsChecked==true)+"\nفایل "+On(allowRemoteFiles.IsChecked==true)+" • متن "+On(allowRemoteClipboard.IsChecked==true)+" • موسیقی "+On(allowPlaylist.IsChecked==true)+" • مرکز دانلود "+On(allowDownloadCenter.IsChecked==true)+" • اعتماد "+On(rememberReconnect.IsChecked==true)+" • شیوهٔ تأیید "+(phoneDownloads.IsChecked==true?"کنترل کامل مرکز دانلود":"هر عملیات در رایانه")+"\nفقط مرکز دانلود در حالت کامل؛ دسترسی‌های دیگر جداگانه تأیید می‌شوند.";}
+            foreach(var check in new ToggleButton[]{allowLocalNetwork,allowRemoteFiles,allowRemoteClipboard,allowPlaylist,allowDownloadCenter,allowCompletedSnapshot,rememberReconnect,granularDownloads,phoneDownloads}){check.Checked+=(_,_)=>ScopeSummary();check.Unchecked+=(_,_)=>ScopeSummary();}ScopeSummary();
+            permissions.Children.Add(new TextBlock{Text="حالت کامل فقط پس از تأیید یک‌بارهٔ همان گوشی و در شبکهٔ خصوصی: شروع، توقف/ادامه، دریافت/پخش، تغییر نام، حذف سابقه و انتقال به سطل بازیافت فقط با اقدام صریح گوشی. حذف دائمی و مسیر دلخواه مجاز نیست. کلیپ‌بورد، فایل‌های منتخب و سایر مجوزها جداگانه می‌مانند. تغییر حالت یا لغو از «گوشی‌های مورد اعتماد».",TextWrapping=TextWrapping.Wrap});}
         panel.Children.Add(nativeStart);panel.Children.Add(start);
         panel.Children.Add(Step("مرحله ۳ • اسکن، ورود دستی یا یافتن خودکار در گوشی"));
         activity.Children.Add(status);panel.Children.Add(qr);panel.Children.Add(nativeCode);panel.Children.Add(manualDetails);
@@ -257,7 +261,7 @@ public sealed class LinkWindow:Window
         allowRemoteFiles.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
         allowRemoteClipboard.IsEnabled=enabled;
         allowPlaylist.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
-        allowDownloadCenter.IsEnabled=enabled;rememberReconnect.IsEnabled=enabled;phoneDownloads.IsEnabled=enabled&&rememberReconnect.IsChecked==true&&allowDownloadCenter.IsChecked==true;
+        allowDownloadCenter.IsEnabled=enabled;rememberReconnect.IsEnabled=enabled;phoneDownloads.IsEnabled=enabled&&rememberReconnect.IsChecked==true&&allowDownloadCenter.IsChecked==true;granularDownloads.IsEnabled=enabled&&allowDownloadCenter.IsChecked==true;
         clearRemoteFiles.IsEnabled=enabled;allowCompletedSnapshot.IsEnabled=enabled&&rememberReconnect.IsChecked!=true;
     }
     async Task Launch(bool native=false,bool restore=false){
@@ -265,7 +269,7 @@ public sealed class LinkWindow:Window
         if(restore){
             reconnectGrant=ReconnectGrant.Load();
             if(reconnectGrant==null||!reconnectGrant.Active())return;
-            rememberReconnect.IsChecked=true;allowDownloadCenter.IsChecked=reconnectGrant.Downloads;phoneDownloads.IsChecked=reconnectGrant.PhoneDownloads;allowRemoteClipboard.IsChecked=reconnectGrant.Clipboard;
+            rememberReconnect.IsChecked=true;allowDownloadCenter.IsChecked=reconnectGrant.Downloads;granularDownloads.IsChecked=!reconnectGrant.FullDownloadsApproved;phoneDownloads.IsChecked=reconnectGrant.FullDownloadsApproved&&reconnectGrant.Downloads;allowRemoteClipboard.IsChecked=reconnectGrant.Clipboard;
             url.Text="https://"+reconnectGrant.Ip+":17484/";
         }else reconnectGrant=null;
         bool reusable=native&&mode=="remote"&&rememberReconnect.IsChecked==true;
@@ -295,6 +299,10 @@ public sealed class LinkWindow:Window
             if(allowDownloadCenter.IsChecked==true){
                 var result=await DownloadCenterPipe.SendAsync(new("list"),life.Token);
                 remoteDownloadCenterEnabled=result is {Ok:true,Entries:not null};
+                // A saved full approval preserves its existing service scope
+                // during reconnect; the paired handset can request a restart.
+                if(!remoteDownloadCenterEnabled&&restore&&reconnectGrant is {Downloads:true,FullDownloadsApproved:true} saved&&saved.Active())
+                    remoteDownloadCenterEnabled=true;
                 if(!remoteDownloadCenterEnabled&&!restore)launchWarnings.Add("مدیر دانلود یا سرور داخلی H Studio آماده نیست؛ مرکز دانلود در این نشست فعال نیست.");
             }
             if(!reusable&&!remoteDownloadCenterEnabled&&allowCompletedSnapshot.IsChecked==true){
@@ -356,10 +364,10 @@ public sealed class LinkWindow:Window
                     var network=ReconnectGrant.NetworkAt(ip);
                     var current=server;
                     if(device==null||network==null||ct.IsCancellationRequested||current==null)return false;
-                    string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"دانلود عمومی، دریافت، پخش و حذف سابقه با تأیید گوشی؛ حذف فایل همچنان نیازمند تأیید رایانه است.":"تمام عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است.");
-                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با نشان زیر تطبیق دهید.\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی همین گوشی بدون تأیید رایانه مجاز است؟\n"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی",comparisonMark:mark);
+                    string scopes=(remoteDownloadCenterEnabled?"مرکز دانلود نیز فعال است. "+(directDownloads?"کنترل کامل همین مرکز دانلود: شروع، توقف/ادامه، دریافت، پخش، تغییر نام، حذف سابقه و انتقال برگشت‌پذیر به سطل بازیافت فقط با تأیید گوشی. حذف دائمی و دسترسی به مسیر دلخواه مجاز نیست. اگر مدیر دانلود بسته باشد، درخواست فهرست همین گوشی می‌تواند فقط مدیر دانلود نصب‌شده را راه‌اندازی کند.":"حالت پیش‌فرض: هر عملیات نیازمند تأیید رایانه است."):"فقط فرمان رسانه و صف دانلودها.")+(remoteClipboardEnabled?"\nاشتراک کلیپ‌بورد با تأیید جداگانهٔ رایانه برای هر تبادل فعال است.":"\nکلیپ‌بورد غیرفعال است.");
+                    var decision=await AskInline("تأیید اعتماد ماندگار","نشان گوشی را با نشان زیر تطبیق دهید.\nشناسه: "+device[..16]+"\nآیا اتصال‌های بعدی فقط همین گوشی با دسترسی‌های مشخص زیر مجاز است؟\n"+scopes,ct,acceptText:"تأیید اعتماد به همین گوشی",comparisonMark:mark);
                     if(!decision.Approved||ct.IsCancellationRequested||life.IsCancellationRequested||!ReferenceEquals(current,server)||ReconnectGrant.NetworkAt(ip)!=network)return false;
-                    try{var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,directDownloads,remoteClipboardEnabled,Guid.NewGuid().ToString("N"));grant.Save();reconnectGrant=grant;return true;}
+                    try{var grant=new ReconnectGrant(device,ip.ToString(),network,remoteDownloadCenterEnabled,false,remoteClipboardEnabled,Guid.NewGuid().ToString("N"),FullDownloadsApproved:directDownloads);grant.Save();reconnectGrant=grant;return true;}
                     catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){status.Text="ذخیرهٔ اعتماد ممکن نشد؛ مجدداً تلاش کنید.";return false;}
                 }).Task.Unwrap();
             }:null);
@@ -387,7 +395,7 @@ public sealed class LinkWindow:Window
             status.Text+=sharedPlaylist.Length>0?$"\n{sharedPlaylist.Length} آهنگ از فهرست پخش در این نشست در دسترس است.":
                 "\nآهنگ قابل پخش پیدا نشد. در Music Player H فایل صوتی محلی به فهرست اضافه کنید و نشست تازه‌ای بسازید.";
         if(remoteClipboardEnabled)status.Text+="\nاشتراک متن با تأیید جداگانه فعال است.";
-        if(remoteDownloadCenterEnabled)status.Text+="\nمرکز دانلود گوشی فعال است؛ هر عملیات نیاز به تأیید جداگانه دارد.";
+        if(remoteDownloadCenterEnabled)status.Text+="\nمرکز دانلود گوشی فعال است؛ شیوهٔ تأیید: "+(directDownloads?"کنترل کامل پس از ثبت و تأیید اعتماد":"هر عملیات در رایانه");
         if(remoteFilesEnabled)status.Text+="\nارسال و دریافت فایل با تأیید مقصد فعال است.";
         if(remoteDownloads!=null)status.Text+="\nدانلودهای کامل قابل نمایش: "+remoteDownloads.Length+"؛ هر دریافت با اجازهٔ رایانه.";
         if(launchWarnings.Count>0)status.Text+="\n"+string.Join("\n",launchWarnings);
@@ -439,6 +447,30 @@ public sealed class LinkWindow:Window
                     var revoke=new Button{Content="لغو اعتماد ماندگار "+grant.Device[..16]};
                     revoke.Click+=async(_,_)=>{if((await AskInline("لغو اعتماد ماندگار","اتصال خودکار لغو و نشست بسته شود؟",acceptText:"لغو اعتماد")).Approved){ReconnectGrant.Revoke();await Stop();Refresh();}};
                     trustedPanel.Children.Add(revoke);
+                    trustedPanel.Children.Add(new TextBlock{Text="شیوهٔ تأیید همین گوشی: "+(grant.FullDownloadsApproved&&grant.Downloads?"کنترل کامل مرکز دانلود":"هر عملیات در رایانه"),TextWrapping=TextWrapping.Wrap});
+                    if(grant.Downloads){
+                        bool full=!grant.FullDownloadsApproved;
+                        var change=new Button{Content=full?"فعال‌کردن کنترل کامل مرکز دانلود":"بازگشت به تأیید هر عملیات"};
+                        change.Click+=async(_,_)=>{
+                            string description=full?
+                                "فقط برای گوشی شناسه "+grant.Device[..16]+": شروع/توقف/ادامه، دریافت، پخش، تغییر نام، حذف سابقه و انتقال به سطل بازیافت بدون پرسش تکراری رایانه اما با انتخاب صریح گوشی. مجوزهای دیگر تغییر نمی‌کنند و حذف دائمی مجاز نیست. اگر مدیر دانلود بسته باشد، درخواست فهرست همین گوشی می‌تواند فقط مدیر دانلود نصب‌شده را راه‌اندازی کند.":
+                                "برای همین گوشی، دوباره هر عملیات مرکز دانلود روی رایانه تأیید خواهد شد.";
+                            if(!(await AskInline("تغییر شیوهٔ تأیید",description,acceptText:full?"تأیید کنترل کامل این گوشی":"تأیید حالت جداگانه")).Approved)return;
+                            try{
+                                if(ReconnectGrant.Load()!=grant){Refresh();return;}
+                                var changed=DownloadApprovalPolicy.ChangeMode(grant,full,true,grant.Active());
+                                if(changed==null){status.Text="برای فعال‌کردن کنترل کامل، شبکهٔ مورد اعتماد باید در دسترس باشد.";return;}
+                                // New generation invalidates the old session and
+                                // requires a fresh pinned-device connection.
+                                changed.Save();await Stop();
+                                if(changed.Active())await Launch(true,true);
+                                Refresh();
+                            }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException){
+                                status.Text=FriendlyError(ex);
+                            }
+                        };
+                        trustedPanel.Children.Add(change);
+                    }
                 }
                 if(phones.Length==0)trustedPanel.Children.Add(new TextBlock{Text="گوشی مورد اعتمادی ثبت نشده است."});
                 foreach(var id in phones){
@@ -571,7 +603,7 @@ public sealed class LinkWindow:Window
         if(action=="download")
             return (await AskInline("دریافت دانلود کامل","گوشی جفت‌شده می‌خواهد این فایل را دریافت کند:\n"+value,caller,acceptText:"ارسال به گوشی")).Approved&&Valid()?"OK":null;
         if(action.StartsWith("dc_",StringComparison.Ordinal)){
-            if(reconnectGrant is {PhoneDownloads:true,Downloads:true} g&&g.Active()&&action is "dc_enqueue" or "dc_receive" or "dc_stream" or "dc_remove")return "OK";
+            // Direct approvals are bound to the authenticated download route in Create().
             string? message=action switch{
                 "dc_enqueue"=>"این پیوند عمومی به صف دانلود رایانه اضافه و شروع شود؟",
                 "dc_pause"=>"توقف موقت دانلود انتخاب‌شده روی رایانه؟",
@@ -641,10 +673,32 @@ public sealed class LinkWindow:Window
         var completed=downloadsEnabled?RemoteTransfer.Snapshot(completedDownloads!):Array.Empty<ManagedDownloadEntry>();
         bool downloadCenterEnabled=mode=="remote"&&cert!=null&&confirmPair!=null&&remoteDownloadCenterEnabled;
         IResult SessionInfo()=>Results.Json(new{mode,names=mode is "remote" or "drop"?remoteFiles.Select(e=>e.Name).ToArray():files.Select(Path.GetFileName).ToArray(),
-            statusEnabled=mode=="dashboard"&&snapshot!=null||mode=="remote"&&confirmPair!=null&&cert!=null,audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled,trustedReconnect=TrustedValid()?stablePin:null,phoneDownloads=TrustedValid()&&reconnect?.Invoke()?.PhoneDownloads==true, trustedRemainingMillis=TrustedValid()&&cert!=null?(long)Math.Clamp((cert.NotAfter.ToUniversalTime()-DateTime.UtcNow).TotalMilliseconds,0,900000):0});
+            statusEnabled=mode=="dashboard"&&snapshot!=null||mode=="remote"&&confirmPair!=null&&cert!=null,audio=audioEnabled,audioName=audioEnabled?tracks[0].Name:null,audioTracks=audioEnabled&&playlist!=null?tracks.Select(t=>t.Name).ToArray():null,filesEnabled,downloadsEnabled,downloadCenterEnabled,clipboardEnabled,uploadEnabled,downloadSelectedEnabled=selectedEnabled,trustedReconnect=TrustedValid()?stablePin:null,phoneDownloads=DownloadApprovalPolicy.Full(reconnect?.Invoke(),trustedDevice,TrustedValid(),downloadCenterEnabled),downloadApprovalMode=DownloadApprovalPolicy.Full(reconnect?.Invoke(),trustedDevice,TrustedValid(),downloadCenterEnabled)?"trusted-full":"granular", trustedRemainingMillis=TrustedValid()&&cert!=null?(long)Math.Clamp((cert.NotAfter.ToUniversalTime()-DateTime.UtcNow).TotalMilliseconds,0,900000):0});
         app.MapGet("/session",SessionInfo);
         app.MapGet("/trusted-challenge",IResult ()=>reconnect?.Invoke()?.Active()==true&&challenges.Issue(DateTimeOffset.UtcNow) is {} nonce ? Results.Text(nonce):Results.Unauthorized());
-        if(downloadCenterEnabled)new DownloadCenterSession(downloadCenterExchange??DownloadCenterPipe.SendAsync,confirm,()=>(reconnect==null||TrustedValid())&&(downloadCenterExchange!=null||Bus.Enabled)).Map(app);
+        if(downloadCenterEnabled){
+            Task<string?> ConfirmDownload(string action,string value)
+            {
+                // Middleware has verified the current cookie and local peer.
+                // Do not permit stale, revoked or unbound grants to skip a prompt.
+                if(Volatile.Read(ref paired)==1&&!requestCancellation.Value.IsCancellationRequested&&
+                    DownloadApprovalPolicy.CanSkip(reconnect?.Invoke(),trustedDevice,TrustedValid(),downloadCenterEnabled,action))
+                    return Task.FromResult<string?>("OK");
+                return confirm(action,value);
+            }
+            var trustedDownloadService=new TrustedDownloadService();
+            async Task<DownloadCenterReply?> ExchangeDownload(DownloadCenterRequest command,CancellationToken ct)
+            {
+                var exchange=downloadCenterExchange??DownloadCenterPipe.SendAsync;
+                var reply=await exchange(command,ct);
+                bool Allowed()=>Volatile.Read(ref paired)==1&&!ct.IsCancellationRequested&&
+                    DownloadApprovalPolicy.CanStartManager(reconnect?.Invoke(),trustedDevice,TrustedValid(),downloadCenterEnabled,Bus.Enabled);
+                if(command.Action=="list"&&downloadCenterExchange==null&&reply is not {Ok:true,Entries:not null}&&Allowed())
+                    return await trustedDownloadService.ListAfterStart(Allowed,ct)??reply;
+                return reply;
+            }
+            new DownloadCenterSession(ExchangeDownload,ConfirmDownload,()=>(reconnect==null||TrustedValid())&&(downloadCenterExchange!=null||Bus.Enabled)).Map(app);
+        }
         app.MapPost("/pair",async Task<IResult> (HttpContext ctx)=>{
             var headers=ctx.Request.Headers;
             string? mark=null;
