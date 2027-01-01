@@ -46,7 +46,8 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
     async Task<DownloadCenterEntry?> Find(int id,CancellationToken ct)=>(await Lookup(id,ct)).Entry;
     static IResult MutationError(DownloadCenterReply? reply)=>reply?.Error switch{
         "stale-row"=>Results.StatusCode(412),"row-active"=>Results.StatusCode(423),
-        "recycle-failed"=>Results.StatusCode(422),_=>reply==null?Results.StatusCode(503):Results.Conflict()};
+        "recycle-failed" or "rename-failed" or "rename-recovery"=>Results.StatusCode(422),
+        "invalid-name"=>Results.BadRequest(),"name-conflict" or "same-name"=>Results.Conflict(),_=>reply==null?Results.StatusCode(503):Results.Conflict()};
     static string Details(DownloadCenterEntry e)=>e.Name+" • "+e.Size.ToString("N0")+" بایت\n"+(e.LocalPath??"(فقط سابقه)");
     void Revoke(int id){lock(gate){foreach(var key in leases.Where(x=>x.Value.Id==id).Select(x=>x.Key).ToArray())leases.Remove(key);}}
     static bool EmptyPost(HttpContext c)=>c.Request.ContentLength==0;
@@ -58,7 +59,7 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             if(result is not {Ok:true,Entries:not null})return Results.StatusCode(503);
             return Results.Json(result.Entries.Select(row=>new{id=Id(row.Key),name=row.Name,size=row.Size,received=row.Received,
                 state=row.State,canReceive=Transferable(row),canStream=Streamable(row),canRemove=row.CanRemove,
-                canDelete=row.CanDelete&&row.State=="completed",canPause=row.CanPause&&row.State is ("pending" or "downloading"),canResume=row.CanResume&&row.State is ("paused" or "stopped")}).Where(row=>row.id>0).ToArray());
+                canRename=row.CanRename&&row.State=="completed",canDelete=row.CanDelete&&row.State=="completed",canPause=row.CanPause&&row.State is ("pending" or "downloading"),canResume=row.CanResume&&row.State is ("paused" or "stopped")}).Where(row=>row.id>0).ToArray());
         });
         app.MapPost("/download-center/enqueue",async Task<IResult>(HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);
@@ -100,6 +101,26 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             if(!entry.CanRemove)return Results.StatusCode(423);
             if(await confirm("dc_remove",Details(entry))==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
             var reply=await exchange(new("remove",entry.Key,Expected:entry),ctx.RequestAborted);
+            if(reply?.Ok!=true)return MutationError(reply);
+            Revoke(id);return Results.Text("OK");
+        });
+        app.MapPost("/download-center/{id:int}/rename",async Task<IResult>(int id,HttpContext ctx)=>{
+            if(!enabled())return Results.StatusCode(403);
+            using var operation=Enter();if(operation==null)return Results.Conflict();
+            if(ctx.Request.ContentLength is not long n||n is <=0 or >1024)return Results.BadRequest();
+            string newName;
+            try{
+                byte[] data=new byte[(int)n];await ctx.Request.Body.ReadExactlyAsync(data,ctx.RequestAborted);
+                newName=new UTF8Encoding(false,true).GetString(data);
+            }catch(Exception e) when(e is IOException or DecoderFallbackException or OperationCanceledException){return Results.BadRequest();}
+            var lookup=await Lookup(id,ctx.RequestAborted);
+            if(lookup.Unavailable)return Results.StatusCode(503);
+            var entry=lookup.Entry;
+            if(entry==null||entry.State!="completed"||!entry.CanRename)return Results.NotFound();
+            if(!DownloadCenterFile.ValidRename(entry.Name,newName))return Results.BadRequest();
+            if(string.Equals(entry.Name,newName,StringComparison.OrdinalIgnoreCase))return Results.Conflict();
+            if(await confirm("dc_rename",Details(entry)+"\nنام جدید: "+newName)==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
+            var reply=await exchange(new("rename",entry.Key,Expected:entry,NewName:newName),ctx.RequestAborted);
             if(reply?.Ok!=true)return MutationError(reply);
             Revoke(id);return Results.Text("OK");
         });

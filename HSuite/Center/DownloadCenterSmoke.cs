@@ -47,6 +47,14 @@ internal static class DownloadCenterSmoke
                     case "remove":
                         if(q.Expected==null||!rows.Any(r=>r.Key==q.Key&&r.CanRemove&&DownloadCenterFile.Same(r,q.Expected)))return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
                         removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
+                    case "rename":
+                        var original=rows.SingleOrDefault(r=>r.Key==q.Key);
+                        if(original==null||q.Expected==null||q.NewName==null||!DownloadCenterFile.Same(original,q.Expected))
+                            return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
+                        string? renameError=DownloadCenterFile.RenameVerified(original,q.NewName,out var renamed);
+                        if(renameError!=null||renamed==null)return Task.FromResult<DownloadCenterReply?>(new(false,Error:renameError??"rename-failed"));
+                        rows[rows.IndexOf(original)]=renamed;
+                        return Task.FromResult<DownloadCenterReply?>(new(true));
                     case "delete":
                         if(recycleFails)return Task.FromResult<DownloadCenterReply?>(new(false,Error:"recycle-failed"));
                         deleted++;return Task.FromResult<DownloadCenterReply?>(new(q.Expected!=null&&DownloadCenterFile.Same(media,q.Expected)));
@@ -142,7 +150,30 @@ internal static class DownloadCenterSmoke
                 await Status(client.GetAsync("/download-center/"+mediaId+"/file"),HttpStatusCode.NotFound);
                 File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(10));
                 using var stale=DownloadCenterFile.OpenVerified(media);Check(stale==null,"changed file fails identity check");
-                Check(approvals==15,"approval counts "+approvals);
+                string renamePath=Path.Combine(folder.FullName,"rename-fixture.txt"),newPath=Path.Combine(folder.FullName,"renamed-fixture.txt");
+                string conflictPath=Path.Combine(folder.FullName,"existing-fixture.txt");
+                byte[] renameBytes=[8,2,5,1];await File.WriteAllBytesAsync(renamePath,renameBytes);await File.WriteAllBytesAsync(conflictPath,[9,9]);
+                var renameFixture=DownloadCenterFile.Describe(new(Guid.NewGuid(),"rename-fixture.txt",4,4,"completed",true,CanRename:true),renamePath)!;
+                rows.Add(renameFixture);
+                int renameId;
+                using(var list=JsonDocument.Parse(await GetList())){
+                    var entry=list.RootElement.EnumerateArray().Single(row=>row.GetProperty("name").GetString()=="rename-fixture.txt");
+                    renameId=entry.GetProperty("id").GetInt32();Check(entry.GetProperty("canRename").GetBoolean(),"rename capability");
+                }
+                string renameRoute="/download-center/"+renameId+"/rename";
+                await Status(client.PostAsync(renameRoute,new StringContent("../escape.txt")),HttpStatusCode.BadRequest);
+                await Status(client.PostAsync(renameRoute,new StringContent("rename-fixture.exe")),HttpStatusCode.BadRequest);
+                await Status(client.PostAsync(renameRoute,new StringContent("CON.txt")),HttpStatusCode.BadRequest);
+                allow=false;
+                await Status(client.PostAsync(renameRoute,new StringContent("renamed-fixture.txt")),HttpStatusCode.Forbidden);
+                allow=true;
+                await Status(client.PostAsync(renameRoute,new StringContent("existing-fixture.txt")),HttpStatusCode.Conflict);
+                Check(File.Exists(renamePath)&&(await File.ReadAllBytesAsync(conflictPath)).SequenceEqual(new byte[]{9,9}),"rename collision/denial leaves files intact");
+                await Status(client.PostAsync(renameRoute,new StringContent("renamed-fixture.txt")),HttpStatusCode.OK);
+                Check(!File.Exists(renamePath)&&(await File.ReadAllBytesAsync(newPath)).SequenceEqual(renameBytes),"native rename exact bytes");
+                Check(rows.Single(x=>x.Key==renameFixture.Key).Identity==renameFixture.Identity,"stable file identity");
+                await Status(client.PostAsync(renameRoute,new StringContent("renamed-fixture.txt")),HttpStatusCode.Conflict);
+                Check(approvals==18,"approval counts "+approvals);
             }finally{await app.StopAsync();}
             Console.WriteLine("Download Center QA PASS: direct URL/DNS/redirect policy, same-user Studio relay, paired live list, stable IDs, file bytes, bounded ranges, denial, distinct remove/delete, stale identity.");
         }finally{folder.Delete(true);}

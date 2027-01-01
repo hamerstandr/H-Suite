@@ -357,6 +357,7 @@ namespace DownloadManagerH.Windows
                 bool canPause = item.Status == DownloadStatus.Downloading;
                 bool canResume = item.Status == DownloadStatus.Paused;
                 bool isCompleted = item.Status == DownloadStatus.Completed;
+                  menuItems.First(m=>m.Name=="menuRenameCompleted").IsEnabled=isCompleted&&!manager.IsRunning(item)&&DescribeCenterRow(item).CanRename;
 
                 menuStart.IsEnabled = canStart;
                 menuPause.IsEnabled = canPause;

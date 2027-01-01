@@ -121,6 +121,10 @@ final class Session {
    if(!canManageDownloads()||item==null||(pause?!item.canPause():!item.canResume()))throw new IOException("Action unavailable");
    post("/download-center/"+item.id+(pause?"/pause":"/resume"),"");
  }
+ void renameManaged(RemoteDownloadItem item,String name)throws Exception{
+   if(!canManageDownloads()||item==null||!item.canRename()||!RenameName.valid(item.name,name)||item.name.equalsIgnoreCase(name))throw new IOException("Action unavailable");
+   post("/download-center/"+item.id+"/rename",name);
+ }
  void removeManaged(RemoteDownloadItem item,boolean delete)throws Exception{
    if(!canManageDownloads()||item==null||(delete?!item.canDelete():!item.canRemove()))throw new IOException("Action unavailable");
    post("/download-center/"+item.id+(delete?"/delete":"/remove"),"");

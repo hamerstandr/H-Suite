@@ -32,10 +32,32 @@ public partial class MainWindow
                 string path=Path.GetFullPath(Path.Combine(item.SavePath,item.FileName));
                 var described=DownloadCenterFile.Describe(row,path);
                 if(described==null)return row with{State="missing"};
-                return described with{CanDelete=!manager.Downloads.Any(other=>other!=item&&SamePath(other,path))};
+                bool unique=!manager.Downloads.Any(other=>other!=item&&SamePath(other,path));
+                return described with{CanDelete=unique,CanRename=unique&&!manager.IsRunning(item)};
             }catch(Exception e) when(e is IOException or ArgumentException or UnauthorizedAccessException){return row with{State="missing"};}
         }
         return row;
+    }
+    string? RenameCompleted(DownloadItem item,DownloadCenterEntry expected,string name)
+    {
+        var current=DescribeCenterRow(item);
+        if(!manager.Downloads.Contains(item)||manager.IsRunning(item)||!current.CanRename||!DownloadCenterFile.Same(current,expected))return "stale-row";
+        if(!DownloadCenterFile.ValidRename(current.Name,name))return "invalid-name";
+        if(string.Equals(current.Name,name,StringComparison.OrdinalIgnoreCase))return "same-name";
+        string target=Path.Combine(Path.GetDirectoryName(current.LocalPath!)!,name);
+        if(manager.Downloads.Any(other=>other!=item&&SamePath(other,target)))return "name-conflict";
+        return DownloadRenameJournal.Rename(manager,item,current,name);
+    }
+    private void MenuRenameCompleted_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(dgDownloads.SelectedItem is not DownloadItem item)return;
+        var row=DescribeCenterRow(item);
+        if(!row.CanRename)return;
+        string extension=Path.GetExtension(row.Name);
+        string stem=Dialog.CustomInputBox.ShowInputBox("نام جدید فایل را بدون پسوند وارد کنید: "+extension,"تغییر نام فایل",Path.GetFileNameWithoutExtension(row.Name));
+        if(string.IsNullOrWhiteSpace(stem))return;
+        string? error=RenameCompleted(item,row,stem+extension);
+        if(error!=null)Dialog.CustomMessageBox.Show(error=="name-conflict"||error=="same-name"?"این نام قبلاً وجود دارد یا تغییری نکرده است.":error=="invalid-name"?"نام فایل معتبر نیست.":"تغییر نام تأیید نشد؛ فهرست و فایل را بررسی کنید.","تغییر نام فایل",Dialog.CustomMessageBoxType.OK);
     }
     static bool SamePath(DownloadItem other,string path){
         try{return Path.IsPathFullyQualified(other.SavePath)&&string.Equals(Path.GetFullPath(Path.Combine(other.SavePath,other.FileName)),path,StringComparison.OrdinalIgnoreCase);}
@@ -115,6 +137,11 @@ public partial class MainWindow
             // No file is deleted and no running transfer is interrupted.
             ct.ThrowIfCancellationRequested();if(!Bus.Enabled)return new(false);manager.RemoveDownload(selected);downloadList.Remove(selected);
             manager.SaveDownloads();centerKeys.Remove(selected);OnPropertyChanged(nameof(DownloadCount));return new(true);
+        }
+        if(q.Action=="rename"&&q.Expected!=null&&q.NewName!=null){
+            ct.ThrowIfCancellationRequested();if(!Bus.Enabled)return new(false);
+            string? error=RenameCompleted(selected,q.Expected,q.NewName);
+            return error==null?new(true):new(false,Error:error);
         }
         if(q.Action=="delete"&&q.Expected!=null){
             var row=DescribeCenterRow(selected);

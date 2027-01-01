@@ -61,7 +61,7 @@ final class Pairing {
    };
    SSLContext context=SSLContext.getInstance("TLS");context.init(null,new TrustManager[]{trust},new SecureRandom());return context.getSocketFactory();
  }
- static boolean allowedPath(String path){return path!=null&&path.matches("/(?:pair|trusted-challenge|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6]|audio(?:/[0-9]+)?|downloads|download/[0-9]+|download-center(?:/enqueue|/[0-9]+/(?:file|remove|delete|pause|resume|stream(?:/[A-F0-9]{48})?))?)");}
+ static boolean allowedPath(String path){return path!=null&&path.matches("/(?:pair|trusted-challenge|session|status|file/[0-9]+|upload|clip/(?:read|write)|control/[1-6]|audio(?:/[0-9]+)?|downloads|download/[0-9]+|download-center(?:/enqueue|/[0-9]+/(?:file|remove|delete|pause|resume|rename|stream(?:/[A-F0-9]{48})?))?)");}
  HttpsURLConnection connect(String path) throws Exception {
    if(!allowedPath(path))throw new IllegalArgumentException("Invalid request");
    HttpsURLConnection c=(HttpsURLConnection)new URL("https",ip,17484,path).openConnection(Proxy.NO_PROXY);

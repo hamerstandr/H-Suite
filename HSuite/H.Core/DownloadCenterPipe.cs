@@ -7,9 +7,9 @@ namespace H.Core;
 
 // Commands are fixed, bounded, same-user named-pipe frames. Only Studio relays
 // between the two applications. A phone never supplies a Windows file path.
-public sealed record DownloadCenterRequest(string Action, Guid Key=default, string? Url=null, DownloadCenterEntry? Expected=null);
+public sealed record DownloadCenterRequest(string Action, Guid Key=default, string? Url=null, DownloadCenterEntry? Expected=null,string? NewName=null);
 public sealed record DownloadCenterEntry(Guid Key,string Name,long Size,long Received,string State,bool CanRemove,
-    string? LocalPath=null,long LastWriteTicks=0,long CreationTicks=0,string? Identity=null,bool CanDelete=false,bool CanPause=false,bool CanResume=false);
+    string? LocalPath=null,long LastWriteTicks=0,long CreationTicks=0,string? Identity=null,bool CanDelete=false,bool CanPause=false,bool CanResume=false,bool CanRename=false);
 public sealed record DownloadCenterReply(bool Ok,DownloadCenterEntry[]? Entries=null,string? Error=null);
 public sealed class DownloadCenterPipe : IDisposable
 {
@@ -31,19 +31,20 @@ public sealed class DownloadCenterPipe : IDisposable
         async(q,ct)=>await Exchange(DefaultName,q,()=>Bus.Enabled,ct).ConfigureAwait(false)??new(false));
     public static Task<DownloadCenterReply?> SendAsync(DownloadCenterRequest q,CancellationToken ct=default)
         =>Exchange("Studio."+DefaultName,q,()=>Bus.Enabled,ct);
-    static bool Valid(DownloadCenterRequest? q)=>q?.Action switch{
+    static bool Valid(DownloadCenterRequest? q)=>q?.NewName!=null&&q.Action!="rename"?false:q?.Action switch{
         "list"=>q.Key==Guid.Empty&&q.Url==null&&q.Expected==null,
         "enqueue"=>q.Key==Guid.Empty&&q.Expected==null&&RemoteDownloadPolicy.TryAddress(q.Url,out _),
         "remove"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected),
         "pause"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected)&&q.Expected.CanPause&&q.Expected.State is ("pending" or "downloading"),
         "resume"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected)&&q.Expected.CanResume&&q.Expected.State is ("paused" or "stopped"),
+        "rename"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&ValidEntry(q.Expected)&&q.Expected.CanRename&&q.Expected.State=="completed"&&DownloadCenterFile.ValidRename(q.Expected.Name,q.NewName),
         "delete"=>q.Key!=Guid.Empty&&q.Url==null&&q.Expected?.Key==q.Key&&q.Expected.LocalPath?.Length<=1024&&q.Expected.Identity?.Length<=80,
         _=>false};
     static bool ValidEntry(DownloadCenterEntry? e)=>e!=null&&e.Key!=Guid.Empty&&ManagedDownloadPipe.ValidName(e.Name)&&
         e.Size>=0&&e.Received>=0&&e.State is ("pending" or "downloading" or "paused" or "completed" or "failed" or "stopped" or "missing")&&
         (e.LocalPath==null||e.LocalPath.Length<=1024)&&(e.Identity==null||e.Identity.Length<=80);
     static DownloadCenterReply Clean(DownloadCenterReply? r)
-        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false,Error:r?.Error is ("not-direct" or "unreachable" or "stale-row" or "row-active" or "recycle-failed")?r.Error:null);
+        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false,Error:r?.Error is ("not-direct" or "unreachable" or "stale-row" or "row-active" or "recycle-failed" or "invalid-name" or "same-name" or "rename-failed" or "rename-recovery" or "name-conflict")?r.Error:null);
     static async Task<T?> Read<T>(Stream pipe,int max,CancellationToken ct)
     {
         byte[] length=new byte[4];
@@ -108,6 +109,12 @@ public sealed class DownloadCenterPipe : IDisposable
         var other=Guid.NewGuid();
         if((await Exchange("Studio."+pipe,new("remove",other,Expected:new(other,"sample.bin",9,9,"completed",true)),()=>true,default))?.Error!="stale-row")
             throw new Exception("Mutation error lost across Studio relay");
+        var renameRow=new DownloadCenterEntry(id,"sample.bin",9,9,"completed",true,CanRename:true);
+        if((await Exchange("Studio."+pipe,new("rename",id,Expected:renameRow,NewName:"renamed.bin"),()=>true,default))?.Ok!=true)
+            throw new Exception("Scoped rename command");
+        if(await Exchange("Studio."+pipe,new("rename",id,Expected:renameRow,NewName:"../escape.bin"),()=>true,default)!=null||
+            await Exchange("Studio."+pipe,new("rename",id,Expected:renameRow,NewName:"renamed.exe"),()=>true,default)!=null)
+            throw new Exception("Invalid rename accepted");
         if(await Exchange("Studio."+pipe,new("enqueue",Url:"http://127.0.0.1/"),()=>true,default)!=null)throw new Exception("Private URL accepted");
     }
     public void Dispose(){stop.Cancel();try{loop.Wait(1600);}catch(AggregateException){}stop.Dispose();}

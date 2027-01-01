@@ -150,6 +150,7 @@
                     <MenuItem Header="🔄 دانلود مجدد" ToolTip="دانلود مجدد" Name="menuRetry" Click="MenuRetry_Click"/>
                     <MenuItem Header="❌ حذف" ToolTip="حذف دانلود" Name="menuRemove" Click="btnRemove_Click"/>
                     <MenuItem Header="📂 باز کردن پوشه" ToolTip="باز کردن پوشه" Name="menuOpenFolder" Click="MenuOpenFolder_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
+                    <MenuItem Header="تغییر نام فایل" ToolTip="تغییر نام فایل کامل بدون تغییر پسوند" Name="menuRenameCompleted" Click="MenuRenameCompleted_Click"/>
                     <MenuItem Header="📄 باز کردن فایل" ToolTip="باز کردن فایل" Name="menuOpenFile" Click="MenuOpenFile_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
                     <MenuItem Header="🗂️ باز کردن با..." ToolTip="باز کردن با..." Name="menuOpenWith" Click="MenuOpenWith_Click" IsEnabled="{Binding Status, Converter={StaticResource CompletedOnlyConverter}}"/>
                     <MenuItem Header="📝 جزئیات" ToolTip="مشاهده جزئیات" Name="menuDetails" Click="MenuDetails_Click"/>

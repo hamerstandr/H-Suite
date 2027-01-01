@@ -253,6 +253,7 @@ namespace DownloadManagerH.Models
                     Downloads = JsonSerializer.Deserialize<List<DownloadItem>>(json) ?? new List<DownloadItem>();
                     foreach (var item in Downloads.Where(d => d.Status == DownloadStatus.Downloading))
                         item.Status = DownloadStatus.Paused;
+                    DownloadRenameJournal.Recover(this);
                     _logger.LogInfo($"لیست دانلودها با موفقیت بارگذاری شد - تعداد: {Downloads.Count}");
                 }
                 else

@@ -1091,6 +1091,7 @@ public final class MainActivity extends Activity {
    if(item.canResume()){choices.add("ادامه دانلود");callbacks.add(()->controlManaged(item,false));}
    if(item.canStream()){choices.add(item.isVideo()?"پخش فیلم از رایانه":"پخش صوت از رایانه");callbacks.add(()->streamManaged(item));}
    if(item.canReceive()){choices.add("دانلود و ذخیره در گوشی");callbacks.add(()->fetchManaged(item));}
+   if(item.canRename()){choices.add("تغییر نام فایل");callbacks.add(()->renameManaged(item));}
    if(item.canRemove()){choices.add("فقط حذف از فهرست");callbacks.add(()->removeManaged(item,false));}
    if(item.canDelete()){choices.add("حذف فایل از رایانه (سطل بازیافت)");callbacks.add(()->removeManaged(item,true));}
    if(choices.isEmpty()){state("گزینه‌ای فعال نیست","پس از تکمیل دانلود یا فعال شدن دسترسی، دوباره فهرست را تازه کن.",false,false);return;}
@@ -1104,6 +1105,34 @@ public final class MainActivity extends Activity {
        .setNegativeButton("لغو",null).setPositiveButton(action,(d,w)->run(action,"منتظر تأیید رایانه…",false,()->{
          current.controlManaged(item,pause);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
        })).show();
+ }
+ private void renameManaged(RemoteDownloadItem item){
+   if(session==null||!session.canManageDownloads()||!item.canRename()||busy)return;
+   Session current=session;int id=epoch;String extension=RenameName.extension(item.name);
+   LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+   text(form,"نام فعلی: "+item.name+"\nپسوند بدون تغییر: "+(extension.isEmpty()?"بدون پسوند":extension),13,muted,false);
+   EditText name=input(form,"نام جدید فایل (بدون پسوند)",1,true);
+   name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Math.max(1,160-extension.length()))});
+   name.setText(RenameName.stem(item.name));name.selectAll();
+   AlertDialog d=dialog().setTitle("تغییر نام فایل رایانه").setView(form)
+       .setNegativeButton("لغو",null).setPositiveButton("تغییر نام",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+     String next=name.getText().toString()+extension;
+     if(!RenameName.valid(item.name,next)||item.name.equalsIgnoreCase(next)){name.setError("نام جدید معتبر و متفاوت وارد کن.");return;}
+     d.dismiss();run("تغییر نام فایل","منتظر تأیید جداگانه رایانه…",false,()->{
+       try{current.renameManaged(item,next);}
+       catch(ConnectionFailure.Refused denied){
+         String message=switch(denied.status){
+           case 403->"تأیید رایانه دریافت نشد.";
+           case 404,412->"ردیف یا فایل تغییر کرده است؛ فهرست را تازه‌سازی کن.";
+           case 409->"نام فایل تکراری است یا عملیات دیگری در جریان است.";
+           case 422->"تغییر نام تأیید نشد. وضعیت فایل و فهرست رایانه را بررسی کن.";
+           default->"رایانه یا مدیر دانلود آماده نیست، فهرست را تازه‌سازی کن.";
+         };ui(()->{if(epoch==id&&session==current)state("تغییر نام انجام نشد",message,true,false);});return;
+       }
+       ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
+     });
+   }));d.show();
  }
  private void removeManaged(RemoteDownloadItem item,boolean delete){
    if(session==null||!session.canManageDownloads())return;Session current=session;int id=epoch;
@@ -1180,7 +1209,7 @@ public final class MainActivity extends Activity {
    ArrayList<RemoteDownloadItem> items=new ArrayList<>();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
    for(int i=0;i<arr.length();i++){
      JSONObject o=arr.getJSONObject(i);
-     RemoteDownloadItem item=current.canManageDownloads()?new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"),o.get("received"),true,Boolean.TRUE.equals(o.opt("canReceive")),Boolean.TRUE.equals(o.opt("canStream")),Boolean.TRUE.equals(o.opt("canRemove")),Boolean.TRUE.equals(o.opt("canDelete")),Boolean.TRUE.equals(o.opt("canPause")),Boolean.TRUE.equals(o.opt("canResume"))):new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
+     RemoteDownloadItem item=current.canManageDownloads()?new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"),o.get("received"),true,Boolean.TRUE.equals(o.opt("canReceive")),Boolean.TRUE.equals(o.opt("canStream")),Boolean.TRUE.equals(o.opt("canRemove")),Boolean.TRUE.equals(o.opt("canDelete")),Boolean.TRUE.equals(o.opt("canPause")),Boolean.TRUE.equals(o.opt("canResume")),Boolean.TRUE.equals(o.opt("canRename"))):new RemoteDownloadItem(o.get("id"),o.get("name"),o.get("size"),o.get("state"));
      if(!ids.add(item.id))throw new IOException("Duplicate id");items.add(item);
    }
    return items;
@@ -1232,7 +1261,7 @@ public final class MainActivity extends Activity {
      }
      if(item.canPause())iconButton(r,"توقف موقت دانلود","pause",false,()->controlManaged(item,true));
      if(item.canResume())iconButton(r,"ادامه دانلود","play",false,()->controlManaged(item,false));
-     if(item.center&&(item.canReceive()||item.canStream()||item.canRemove()||item.canDelete())){
+     if(item.center&&(item.canReceive()||item.canStream()||item.canRemove()||item.canDelete()||item.canRename())){
        ImageView more=new ImageView(this);more.setImageDrawable(new SuiteIcon("more",accent));more.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);more.setPadding(dp(8),dp(8),dp(8),dp(8));itemRow.addView(more,new LinearLayout.LayoutParams(dp(42),dp(42)));
        text(r,"گزینه‌های فایل",12,accent,true);
        r.setMinimumHeight(dp(64));r.setFocusable(true);r.setContentDescription(item.name+"، "+item.sizeLabel()+"، "+item.stateLabel()+"، باز کردن گزینه‌ها");

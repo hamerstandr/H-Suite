@@ -12,6 +12,14 @@ public class DownloadCenterTest {
         assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"paused",20L,true,false,false,true,false).canResume());
         assertFalse(new RemoteDownloadItem(1,"file.zip",100L,"downloading",20L,false,false,false,false,false,true,true).canPause());
     }
+    @Test public void renameRequiresCompletedServerPermission(){
+        assertTrue(new RemoteDownloadItem(1,"file.txt",100L,"completed",100L,true,true,false,true,true,false,false,true).canRename());
+        assertFalse(new RemoteDownloadItem(1,"file.txt",100L,"downloading",10L,true,false,false,false,false,true,false,true).canRename());
+        assertFalse(new RemoteDownloadItem(1,"file.txt",100L,"completed",100L,true,true,false,true,true,false,false,false).canRename());
+        assertTrue(Pairing.allowedPath("/download-center/7/rename"));
+        assertFalse(Pairing.allowedPath("/download-center/7/rename/escape"));
+        assertFalse(Pairing.allowedPath("/download-center/7/rename?file=x"));
+    }
     @Test public void exactPathsOnly(){
         assertTrue(Pairing.allowedPath("/download-center/7/pause"));
         assertTrue(Pairing.allowedPath("/download-center/7/resume"));
