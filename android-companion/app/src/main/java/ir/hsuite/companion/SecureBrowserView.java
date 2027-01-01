@@ -11,7 +11,7 @@ import android.widget.*;
  * Downloads are explicit link requests, not page/cookie/credential extraction. */
 final class SecureBrowserView {
     interface Listener {
-        void download(String url); void message(String title,String body,boolean error);
+        void download(String url); void downloadUnavailable(DownloadOffer.Unavailable reason); void message(String title,String body,boolean error);
         void updated(SecureBrowserView tab); void visited(String url); void crashed(SecureBrowserView tab); boolean popup(android.os.Message result);
     }
     private final WebView view; private final EditText address; private final Activity owner;
@@ -187,12 +187,12 @@ final class SecureBrowserView {
     void requestCurrent(boolean onStart){
         String raw=address.getText().toString().trim();
         if(raw.isEmpty()&&!onStart)raw=url();
-        if(raw==null||raw.isEmpty()){listener.message("لینک دانلود وارد کن","یک لینک مستقیم عمومی را باز یا در کادر بالا وارد کن.",true);return;}request(raw);
+        request(raw);
     }
     private void request(String value){
-        if(RemoteLink.playbackPage(value)){listener.message("این نشانی صفحهٔ پخش است","در خود سایت گزینهٔ دانلود و کیفیت موردنظر را انتخاب کن؛ لینک صفحهٔ پخش، فایل دانلودی نیست.",true);return;}
-        try{listener.download(RemoteLink.direct(value));}
-        catch(IllegalArgumentException e){listener.message("این لینک قابل واگذاری نیست","اگر لینک دانلود رسمی و عمومی در صفحه دیده می‌شود، روی آن نگه دار تا پنجرهٔ شروع دانلود باز شود. لینک موقت دارای رمز، نشست خصوصی و پخش جریانی به رایانه ارسال نمی‌شوند.",true);}
+        DownloadOffer offer=DownloadOffer.classify(value);
+        if(offer.canStart())listener.download(offer.direct);
+        else listener.downloadUnavailable(offer.unavailable);
     }
     boolean back(){if(canBack()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()-1;String target=index>=0?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goBack();return true;}return false;}
     void forward(){if(canForward()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()+1;String target=index<list.getSize()?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goForward();}}

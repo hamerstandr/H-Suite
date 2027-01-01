@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
  private String pendingShare;
  private boolean shareOffered;
  private boolean visible,autoListInFlight,actionDialogOpen;
+ private AlertDialog unavailableDownloadDialog;
  private LinearLayout downloadListHost;
  private String lastDownloadSnapshot;
  private EditText downloadSearch;
@@ -885,7 +886,8 @@ public final class MainActivity extends Activity {
      web=new android.webkit.WebView(this);web.setBackgroundColor(surface);web.setVisibility(View.GONE);
      // Configure all security settings before mounting; never fall back to an insecure WebView.
      tab=new SecureBrowserView(this,web,browserAddress,new SecureBrowserView.Listener(){
-       public void download(String url){if(page==Page.BROWSER&&!busy)confirmEnqueue(url,false);}
+       public void download(String url){if(page==Page.BROWSER&&!busy&&(unavailableDownloadDialog==null||!unavailableDownloadDialog.isShowing()))confirmEnqueue(url,false);}
+       public void downloadUnavailable(DownloadOffer.Unavailable reason){if(page==Page.BROWSER&&!busy)showUnavailableDownload(reason);}
        public void message(String title,String body,boolean error){if(page==Page.BROWSER&&!busy)state(title,body,error,false);}
        public void updated(SecureBrowserView tab){if(tab==secureBrowser)renderBrowserTab();}
        public void visited(String url){browserVisited(url);}
@@ -1043,6 +1045,21 @@ public final class MainActivity extends Activity {
    link.setFilters(new InputFilter[]{new InputFilter.LengthFilter(RemoteLink.MAX_URL)});
    AlertDialog d=dialog().setTitle("افزودن لینک مستقیم").setView(form).setNegativeButton("لغو",null).setPositiveButton("بررسی",null).create();
    d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{String url=RemoteLink.direct(link.getText().toString().trim());d.dismiss();confirmEnqueue(url,false);}catch(IllegalArgumentException e){link.setError("فقط پیوند عمومی مستقیم HTTP(S) بدون پارامتر یا توکن");}}));d.show();
+ }
+ private void showUnavailableDownload(DownloadOffer.Unavailable reason){
+   if(isFinishing()||isDestroyed()||unavailableDownloadDialog!=null&&unavailableDownloadDialog.isShowing())return;
+   String detail=switch(reason){
+     case NO_LINK->"هنوز پیوندی برای دانلود انتخاب نشده است.";
+     case PLAYBACK_PAGE->"نشانی انتخاب‌شده صفحهٔ پخش است، نه یک پیوند مستقیم فایل.";
+     case NOT_PUBLIC_DIRECT->"پیوند مستقیم و عمومی این فایل تأیید نشد؛ نمی‌توان آن را به رایانه واگذار کرد.";
+   };
+   AlertDialog d=dialog().setTitle("دانلود فایل")
+       .setMessage(detail+"\n\nاگر سایت لینک مستقیم دانلود دارد، همان لینک را انتخاب کن یا روی آن نگه دار. پیوند خصوصی یا وابسته به نشست ارسال نمی‌شود.\nهیچ دانلودی شروع نشده است.")
+       .setNegativeButton("لغو",null).setPositiveButton("شروع دانلود",null).create();
+   unavailableDownloadDialog=d;
+   d.setOnDismissListener(v->{if(unavailableDownloadDialog==d)unavailableDownloadDialog=null;});
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false));
+   d.show();
  }
  private void confirmEnqueue(String url,boolean fromShare){
    if(RemoteLink.playbackPage(url)){state("این نشانی صفحهٔ پخش است","در مرورگر، گزینهٔ دانلود رسمی سایت و کیفیت موردنظر را انتخاب کن، نه دکمهٔ واگذاری صفحه.",true,false);return;}
