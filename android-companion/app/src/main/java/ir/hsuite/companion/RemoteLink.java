@@ -23,6 +23,7 @@ final class RemoteLink {
     }
     static String direct(String value){
         URI u=validated(value);String q=u.getRawQuery(),host=u.getHost().toLowerCase(Locale.ROOT);
+        if(host.equals("dl-siloo.telewebion.ir"))throw new IllegalArgumentException("Temporary delivery URL not supported");
         if(q!=null||u.getRawFragment()!=null)throw new IllegalArgumentException("Parameterized or private URL not allowed");
         for(String domain:new String[]{"youtube.com","youtu.be","youtube-nocookie.com","googlevideo.com","ytimg.com","youtube.googleapis.com","youtubei.googleapis.com"})
             if(host.equals(domain)||host.endsWith("."+domain))throw new IllegalArgumentException("Protected media not supported");
@@ -43,6 +44,13 @@ final class RemoteLink {
     // Only a user-selected official episode download link may drop known tracking
     // parameters. No generic URL sanitization, player discovery, credentials,
     // signed query, or downstream CDN link is accepted by this exception.
+    static String officialEpisodePage(String page){
+        try{
+            URI u=validated(page);
+            return "https".equalsIgnoreCase(u.getScheme())&&"telewebion.ir".equalsIgnoreCase(u.getHost())&&u.getPort()==-1&&
+                u.getRawPath().matches("^/episode/0x[a-fA-F0-9]+/?$")?"https://telewebion.ir"+u.getRawPath():null;
+        }catch(IllegalArgumentException e){return null;}
+    }
     static String officialEpisodeDownload(String page,String candidate){
         try{
             URI source=validated(page),target=validated(candidate);
@@ -70,6 +78,12 @@ final class RemoteLink {
             }
             return direct("https://dl.telewebion.ir"+target.getRawPath());
         }catch(IllegalArgumentException e){return null;}
+    }
+    // Only an explicit long press (or the existing manual download button)
+    // should turn a common text document link into a download.
+    static boolean explicitTextTarget(String value){
+        try{return URI.create(direct(value)).getRawPath().toLowerCase(Locale.ROOT).endsWith(".txt");}
+        catch(IllegalArgumentException e){return false;}
     }
     static boolean playbackPage(String value){
         try{

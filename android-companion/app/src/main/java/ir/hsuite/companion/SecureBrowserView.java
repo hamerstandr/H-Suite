@@ -19,6 +19,10 @@ final class SecureBrowserView {
     private boolean closed,active,loading,failed,desktop;
     private String title="",error="",lastRequested;
     private int progress;
+    private final DownloadGesture downloadGesture=new DownloadGesture();
+    private float tapX,tapY;
+    private long tapStart;
+    private boolean tapEligible;
     private final NavigationDeadline navigation=new NavigationDeadline();
     private final android.os.Handler deadlineHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable deadlineTask;
@@ -36,6 +40,52 @@ final class SecureBrowserView {
         CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
         view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         view.setSaveEnabled(false);
+        // Native touch provenance covers WebView download callbacks where the
+        // main-frame gesture flag is absent. No JS, resource interception or
+        // credential extraction. A drag, long press or multitouch is not a tap.
+        view.setOnTouchListener((v,event)->{
+            if(!active||closed){downloadGesture.clear();return false;}
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    downloadGesture.clear();tapEligible=true;tapX=event.getX();tapY=event.getY();tapStart=event.getEventTime();break;
+                case MotionEvent.ACTION_MOVE:
+                    float slop=ViewConfiguration.get(owner).getScaledTouchSlop();
+                    if(Math.abs(event.getX()-tapX)>slop||Math.abs(event.getY()-tapY)>slop)tapEligible=false;break;
+                case MotionEvent.ACTION_POINTER_DOWN:case MotionEvent.ACTION_CANCEL:
+                    tapEligible=false;downloadGesture.clear();break;
+                case MotionEvent.ACTION_UP:
+                    if(tapEligible&&event.getEventTime()-tapStart<=ViewConfiguration.getLongPressTimeout()&&Math.abs(event.getX()-tapX)<=ViewConfiguration.get(owner).getScaledTouchSlop()&&Math.abs(event.getY()-tapY)<=ViewConfiguration.get(owner).getScaledTouchSlop()){
+                        // WebView's native hit-test exposes an actual visible
+                        // tapped anchor. Intercept this exact first-party link
+                        // before any network redirect, not its later signed CDN.
+                        WebView.HitTestResult hit=view.getHitTestResult();
+                        String official=hit!=null&&hit.getType()==WebView.HitTestResult.SRC_ANCHOR_TYPE?
+                            RemoteLink.officialEpisodeDownload(url(),hit.getExtra()):null;
+                        if(official!=null){
+                            tapEligible=false;downloadGesture.clear();
+                            MotionEvent cancel=MotionEvent.obtain(event);
+                            try{cancel.setAction(MotionEvent.ACTION_CANCEL);view.onTouchEvent(cancel);}finally{cancel.recycle();}
+                            request(official);return true;
+                        }
+                        downloadGesture.tap(url(),android.os.SystemClock.uptimeMillis());
+                    }
+                    tapEligible=false;break;
+            }
+            return false;
+        });
+        // Explicit long-press action for visible HTML anchors only. Text links
+        // are otherwise ordinary browser navigation. The native confirmation
+        // dialog handles Start/Cancel; no automatic network request is made.
+        view.setOnLongClickListener(v->{
+            if(!active||closed)return false;
+            WebView.HitTestResult hit=view.getHitTestResult();
+            if(hit==null||hit.getType()!=WebView.HitTestResult.SRC_ANCHOR_TYPE)return false;
+            String chosen=RemoteLink.officialEpisodeDownload(url(),hit.getExtra());
+            if(chosen==null&&RemoteLink.explicitDownloadTarget(hit.getExtra()))chosen=hit.getExtra();
+            if(chosen==null&&RemoteLink.explicitTextTarget(hit.getExtra()))chosen=hit.getExtra();
+            if(chosen==null)return false;
+            tapEligible=false;downloadGesture.clear();request(chosen);return true;
+        });
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
                 boolean permitted=allowed(request.getUrl().toString());
@@ -46,8 +96,14 @@ final class SecureBrowserView {
                 // never inspect subresources or automatically capture player traffic.
                 if(active&&request.hasGesture()&&!request.isRedirect()){
                     String official=RemoteLink.officialEpisodeDownload(url(),url);
+                    if(official!=null){downloadGesture.clear();request(official);return true;}
+                    if(RemoteLink.explicitDownloadTarget(url)){downloadGesture.clear();request(url);return true;}
+                }
+                // A first-party callback may omit hasGesture for a scripted
+                // navigation triggered by the tap. Never accept a redirect.
+                if(active&&!request.isRedirect()){
+                    String official=downloadGesture.takeOfficial(url,android.os.SystemClock.uptimeMillis());
                     if(official!=null){request(official);return true;}
-                    if(RemoteLink.explicitDownloadTarget(url)){request(url);return true;}
                 }
                 if(navigation.stopped()&&!request.hasGesture())return true;
                 if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url))return false;
@@ -92,7 +148,9 @@ final class SecureBrowserView {
         view.setDownloadListener((url,userAgent,contentDisposition,mime,length)->{
             if(active&&!closed){
                 if(navigation.matches(url)&&navigation.running()){cancelNavigation(false);notifyUpdated();}
-                request(url);
+                String official=downloadGesture.takeOfficial(url,android.os.SystemClock.uptimeMillis());
+                if(official!=null)request(official);
+                else request(url);
             }
         });
     }
@@ -115,13 +173,13 @@ final class SecureBrowserView {
     void active(boolean selected){
         if(closed)return;active=selected;
         if(selected){view.onResume();String shown=failed||loading?lastRequested:url();address.setText(shown==null?"":shown);notifyUpdated();}
-        else{view.onPause();clearFind();}
+        else{downloadGesture.clear();view.onPause();clearFind();}
     }
-    void pause(){if(!closed)view.onPause();}
+    void pause(){downloadGesture.clear();if(!closed)view.onPause();}
     void resume(){if(!closed&&active)view.onResume();}
     void open(){try{load(RemoteLink.address(address.getText().toString()));}catch(IllegalArgumentException e){listener.message("نشانی معتبر نیست","یک نشانی عمومی HTTPS یا عبارت جست‌وجو وارد کن.",true);}}
     void load(String value){
-        String url=RemoteLink.navigation(value);if(closed)return;
+        String url=RemoteLink.navigation(value);downloadGesture.clear();if(closed)return;
         if(BrowserConnectivity.state(owner)==BrowserAccessPolicy.PhoneNetwork.OFFLINE){cancelNavigation(true);lastRequested=url;failed=true;error="اینترنت گوشی در دسترس نیست. Wi-Fi یا دیتای گوشی را بررسی کن؛ رایانه لازم نیست. نشانک‌ها و تاریخچه همچنان در دسترس‌اند.";if(active)address.setText(url);view.stopLoading();notifyUpdated();return;}
         address.clearFocus();((android.view.inputmethod.InputMethodManager)owner.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);
         if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url)){if(active)address.setText(url);view.loadUrl(url);notifyUpdated();return;}if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(url);if(active)address.setText(url);view.loadUrl(url);notifyUpdated();
@@ -134,7 +192,7 @@ final class SecureBrowserView {
     private void request(String value){
         if(RemoteLink.playbackPage(value)){listener.message("این نشانی صفحهٔ پخش است","در خود سایت گزینهٔ دانلود و کیفیت موردنظر را انتخاب کن؛ لینک صفحهٔ پخش، فایل دانلودی نیست.",true);return;}
         try{listener.download(RemoteLink.direct(value));}
-        catch(IllegalArgumentException e){listener.message("این لینک قابل واگذاری نیست","لینک عمومی و مستقیم دانلود را از سایت انتخاب کن. لینک موقت دارای رمز، نشست خصوصی و پخش جریانی به رایانه ارسال نمی‌شوند.",true);}
+        catch(IllegalArgumentException e){listener.message("این لینک قابل واگذاری نیست","اگر لینک دانلود رسمی و عمومی در صفحه دیده می‌شود، روی آن نگه دار تا پنجرهٔ شروع دانلود باز شود. لینک موقت دارای رمز، نشست خصوصی و پخش جریانی به رایانه ارسال نمی‌شوند.",true);}
     }
     boolean back(){if(canBack()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()-1;String target=index>=0?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goBack();return true;}return false;}
     void forward(){if(canForward()){WebBackForwardList list=view.copyBackForwardList();int index=list.getCurrentIndex()+1;String target=index<list.getSize()?list.getItemAtIndex(index).getUrl():null;if(allowed(target)&&!(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),target))){if(navigation.running()){cancelNavigation(true);view.stopLoading();}beginNavigation(target);}view.goForward();}}
@@ -148,5 +206,5 @@ final class SecureBrowserView {
     void find(String value,WebView.FindListener callback){if(!closed){view.setFindListener(callback);view.findAllAsync(value);}}
     void findNext(boolean forward){if(!closed)view.findNext(forward);}
     void clearFind(){if(!closed){view.setFindListener(null);view.clearMatches();}}
-    void close(){if(closed)return;closed=true;cancelNavigation(true);view.stopLoading();ViewParent parent=view.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(view);view.destroy();}
+    void close(){downloadGesture.clear();if(closed)return;closed=true;cancelNavigation(true);view.stopLoading();ViewParent parent=view.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(view);view.destroy();}
 }
