@@ -25,6 +25,14 @@ public class BrowserAccessPolicyTest {
         assertFalse(BrowserAccessPolicy.remoteDownloadReady(true,false,1000,false));
         assertTrue(BrowserAccessPolicy.remoteDownloadReady(true,false,1000,true));
     }
+    @Test public void downloadPermissionMissingIsDistinctFromDisconnectedOrExpired(){
+        assertTrue(BrowserAccessPolicy.remoteDownloadPermissionMissing(true,false,1000,false,true));
+        assertFalse(BrowserAccessPolicy.remoteDownloadPermissionMissing(false,false,1000,false,true));
+        assertFalse(BrowserAccessPolicy.remoteDownloadPermissionMissing(true,true,1000,false,true));
+        assertFalse(BrowserAccessPolicy.remoteDownloadPermissionMissing(true,false,0,false,true));
+        assertFalse(BrowserAccessPolicy.remoteDownloadPermissionMissing(true,false,1000,true,true));
+        assertFalse(BrowserAccessPolicy.remoteDownloadPermissionMissing(true,false,1000,false,false));
+    }
     @Test public void popupsRequireCurrentTabExplicitGestureNotScriptOrDialog(){
         assertTrue(BrowserAccessPolicy.allowPopup(true,false,true,false));
         assertFalse(BrowserAccessPolicy.allowPopup(false,false,true,false));

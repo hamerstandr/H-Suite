@@ -742,6 +742,10 @@ public final class MainActivity extends Activity {
    for(SecureBrowserView tab:browserTabs)tab.close();browserTabs.clear();secureBrowser=null;browserPcActions.clear();browserPcButton=null;
    browserChromeRoot=null;browserWebHost=null;browserLanding=null;browserStart=null;browserFindRow=null;browserAddress=null;
  }
+ private boolean browserDownloadPermissionMissing(){
+   Session pc=session;return pc!=null&&BrowserAccessPolicy.remoteDownloadPermissionMissing(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads(),health==SessionHealth.Result.OK);
+ }
+ private void browserDownloadPermissionHelp(){state("مجوز مدیریت دانلود فعال نیست","اتصال به رایانه برقرار است. در کنترل و اشتراک رایانه، مجوز مرکز دانلود را فعال کن و دوباره متصل شو. هیچ مجوزی خودکار فعال نمی‌شود.",true,false);}
  private boolean browserRemoteReady(){Session pc=session;return pc!=null&&health!=SessionHealth.Result.UNREACHABLE&&BrowserAccessPolicy.remoteDownloadReady(true,pc.isClosed(),pc.remainingAudioMillis(),pc.canManageDownloads());}
  private void openIndependentBrowser(){
    if(page==Page.BROWSER)return;
@@ -1023,7 +1027,7 @@ public final class MainActivity extends Activity {
    browserWebHost=new FrameLayout(this);outer.addView(browserWebHost,new LinearLayout.LayoutParams(-1,0,1));
    browserLanding=new ScrollView(this);browserLanding.setFillViewport(true);browserStart=vertical();browserStart.setPadding(0,dp(10),0,dp(10));browserLanding.addView(browserStart,new ScrollView.LayoutParams(-1,-2));browserWebHost.addView(browserLanding,new FrameLayout.LayoutParams(-1,-1));
    LinearLayout down=row();outer.addView(down,new LinearLayout.LayoutParams(-1,-2));browserButton(down,"دانلود روی رایانه","download",true,false,()->{if(secureBrowser!=null)secureBrowser.requestCurrent(browserShowingStart);});
-   browserPcButton=browserButton(down,"فهرست دانلود","list",false,false,()->{if(browserRemoteReady())showPage(Page.DOWNLOADS);else connectFromBrowser();});
+   browserPcButton=browserButton(down,"فهرست دانلود","list",false,false,()->{if(browserRemoteReady())showPage(Page.DOWNLOADS);else if(browserDownloadPermissionMissing())browserDownloadPermissionHelp();else connectFromBrowser();});
    LinearLayout statusRow=row();outer.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));statusMark=label("●",14,accent,true);statusRow.addView(statusMark,new LinearLayout.LayoutParams(dp(24),-2));LinearLayout detail=vertical();statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));statusTitle=text(detail,"مرورگر مستقل آماده است",12,ink,true);status=text(detail,"برای باز کردن سایت رایانه لازم نیست؛ فقط اینترنت گوشی کافی است.",11,muted,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);spinner=new ProgressBar(this);spinner.setVisibility(View.GONE);statusRow.addView(spinner,new LinearLayout.LayoutParams(dp(24),dp(24)));
    back.setOnClickListener(v->{if(!busy){if(session!=null)showPage(Page.DASHBOARD);else home();}});
    go.setOnClickListener(v->{if(secureBrowser!=null){browserShowingStart=false;secureBrowser.open();renderBrowserTab();}else state("مرورگر آماده نیست","از دکمه تلاش دوباره در صفحه آغاز استفاده کن.",true,false);});
@@ -1041,6 +1045,7 @@ public final class MainActivity extends Activity {
  private void confirmEnqueue(String url,boolean fromShare){
    if(RemoteLink.playbackPage(url)){state("این نشانی صفحهٔ پخش است","در مرورگر، گزینهٔ دانلود رسمی سایت و کیفیت موردنظر را انتخاب کن، نه دکمهٔ واگذاری صفحه.",true,false);return;}
    final String validated;try{validated=RemoteLink.direct(url);}catch(IllegalArgumentException e){state("لینک نامعتبر","پیوند باید عمومی، مستقیم و بدون بخش پارامتر یا توکن باشد.",true,false);return;}
+   if(browserDownloadPermissionMissing()){browserDownloadPermissionHelp();return;}
    if(!browserRemoteReady()){
      dialog().setTitle("دانلود روی رایانه نیازمند اتصال است").setMessage("این پیوند را تا اتصال بعدی نگه دارم؟ هنوز هیچ درخواستی ارسال نشده است.").setNegativeButton("لغو",null).setPositiveButton("نگه‌داشتن لینک",(d,w)->{pendingShare=validated;shareOffered=false;if(page!=Page.BROWSER)home();state("لینک در انتظار ارسال","در گوشی نگه داشته شد؛ برای دانلود رایانه بعداً متصل شو. مرور می‌تواند ادامه یابد.",false,false);}).show();return;
    }

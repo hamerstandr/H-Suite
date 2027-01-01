@@ -8,6 +8,7 @@ final class BrowserAccessPolicy {
     static boolean preserveBrowserOnDisconnect(boolean browserOpen){return browserOpen;}
     static boolean allowPopup(boolean active,boolean closed,boolean gesture,boolean dialog){return active&&!closed&&gesture&&!dialog;}
     static boolean remoteDownloadReady(boolean hasSession,boolean closed,long remainingMillis,boolean featureEnabled){return hasSession&&!closed&&remainingMillis>0&&featureEnabled;}
+    static boolean remoteDownloadPermissionMissing(boolean hasSession,boolean closed,long remainingMillis,boolean featureEnabled,boolean reachable){return hasSession&&!closed&&remainingMillis>0&&!featureEnabled&&reachable;}
     static boolean toolbarEnabled(boolean browserOpen,boolean remoteAction,boolean busy){return !busy||(browserOpen&&!remoteAction);}
     static PhoneNetwork phoneNetwork(boolean managerKnown,boolean activeNetwork,boolean internetCapability){
         if(!managerKnown)return PhoneNetwork.UNKNOWN;
