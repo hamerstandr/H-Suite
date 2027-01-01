@@ -75,6 +75,23 @@ public static class RemoteDownloadPolicy
         destination.IsDefaultPort&&destination.UserInfo.Length==0&&destination.Fragment.Length==0&&
         destination.AbsoluteUri.Length<=2048&&destination.AbsolutePath.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase)&&
         TryAddress(new UriBuilder(destination){Query=""}.Uri.AbsoluteUri,out _);
+    // Redirects may add ordinary campaign tracking. Strip it, never forward it.
+    // This does not accept phone-supplied queries, signed URLs, credentials,
+    // arbitrary parameters or streaming manifests. Every resulting hop still
+    // uses TryAddress and the socket-level public-address check.
+    static bool TryPublicRedirect(Uri next,out Uri? valid)
+    {
+        valid=null;
+        if(next.Query.Length==0)return TryAddress(next.AbsoluteUri,out valid);
+        if(next.Scheme!="https"||next.UserInfo.Length!=0||next.Fragment.Length!=0||
+            !next.IsDefaultPort||next.AbsoluteUri.Length>2048)return false;
+        var found=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var pair in next.Query[1..].Split('&')){
+            var m=System.Text.RegularExpressions.Regex.Match(pair,@"\Autm_(source|medium|campaign|content|term|id)=([A-Za-z0-9._~-]{1,128})\z");
+            if(!m.Success||!found.Add(m.Groups[1].Value))return false;
+        }
+        return TryAddress(new UriBuilder(next){Query=""}.Uri.AbsoluteUri,out valid);
+    }
     public static bool AllPublic(IReadOnlyCollection<IPAddress> addresses)=>addresses.Count>0&&addresses.All(PublicAddress);
     public static readonly HttpClient Client=CreateClient();
     static HttpClient CreateClient()
@@ -109,6 +126,8 @@ public static class RemoteDownloadPolicy
                 if(original.Headers.Range!=null)request.Headers.Range=original.Headers.Range;
                 if(original.Headers.IfRange!=null)request.Headers.IfRange=original.Headers.IfRange;
                 request.Headers.AcceptEncoding.ParseAdd("identity");
+                // Standard app identification, not a browser impersonation.
+                request.Headers.UserAgent.ParseAdd("H-Suite-DownloadManager/1.0 (+https://github.com/hamerstandr/H-Suite)");
                 HttpResponseMessage response;
                 try{response=await base.SendAsync(request,ct).ConfigureAwait(false);}
                 catch(HttpRequestException) when(temporaryEpisode){
@@ -125,7 +144,7 @@ public static class RemoteDownloadPolicy
                     }
                     // The first-party metadata exception is for explicitly
                     // selected initial links only, never arbitrary redirects.
-                    if(next.Query.Length!=0||!TryAddress(next.AbsoluteUri,out var valid))throw new RemoteFileRejectedException("Unsafe redirect");
+                    if(!TryPublicRedirect(next,out var valid))throw new RemoteFileRejectedException("Unsafe redirect");
                     current=valid;continue;
                 }
                 if(response.IsSuccessStatusCode){
@@ -216,6 +235,28 @@ public static class RemoteDownloadPolicy
             catch(RemoteFileRejectedException){rejected=true;}
             if(!rejected||fixture.Calls!=2)throw new Exception("Player/manifest response was accepted");
         }
+        foreach(var target in new[]{
+            "https://example.org/file?utm_source=public&token=secret",
+            "https://example.org/file?utm_source=one&utm_source=two",
+            "https://example.org/file?utm_source=bad%26token",
+            "https://127.0.0.1/file?utm_source=public",
+            "https://example.org/list.m3u8?utm_source=public"}){
+            var fixture=new RedirectFixture(target);
+            using var guard=new HttpClient(new RedirectGuard(fixture));
+            bool blocked=false;
+            try{using var res=await guard.GetAsync("https://example.com/file");}
+            catch(RemoteFileRejectedException){blocked=true;}
+            if(!blocked||fixture.Calls!=1)throw new Exception("Unsafe tracking redirect accepted");
+        }
+        var marketing=new RedirectFixture("https://example.org/file.webm?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original","video/webm");
+        using(var guard=new HttpClient(new RedirectGuard(marketing))){
+            using var request=new HttpRequestMessage(HttpMethod.Get,"https://example.com/file.webm");
+            request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(0,9);
+            using var res=await guard.SendAsync(request);
+            if(res.StatusCode!=HttpStatusCode.OK||marketing.Calls!=2||!marketing.HeadersSafe||
+                marketing.LastUri!="https://example.org/file.webm")throw new Exception("Tracking was not stripped from redirect");
+        }
+        if(TryAddress("https://example.org/file.webm?utm_source=public",out _))throw new Exception("Phone-supplied tracking query accepted");
         var safe=new RedirectFixture("https://example.org/file");
         using(var guarded=new HttpClient(new RedirectGuard(safe))){
             using var request=new HttpRequestMessage(HttpMethod.Get,"https://example.com/file");
@@ -228,11 +269,11 @@ public static class RemoteDownloadPolicy
     }
     sealed class RedirectFixture(string destination,string finalMime="video/mp4"):HttpMessageHandler
     {
-        public int Calls; public bool HeadersSafe=true;
+        public int Calls; public bool HeadersSafe=true; public string? LastUri;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
-            Calls++;
-            HeadersSafe&=!request.Headers.Contains("Cookie")&&request.Headers.Authorization==null&&request.Headers.Range?.Ranges.First().From==0;
+            Calls++; LastUri=request.RequestUri?.AbsoluteUri;
+            HeadersSafe&=!request.Headers.Contains("Cookie")&&request.Headers.Authorization==null&&request.Headers.Range?.Ranges.First().From==0&&request.Headers.UserAgent.ToString().StartsWith("H-Suite-DownloadManager/",StringComparison.Ordinal);
             var response=new HttpResponseMessage(Calls==1?HttpStatusCode.Redirect:HttpStatusCode.OK);
             if(Calls==1)response.Headers.Location=new Uri(destination);
             else {response.Content=new ByteArrayContent(new byte[]{1,2,3});response.Content.Headers.ContentType=new(finalMime);}
