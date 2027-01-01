@@ -25,6 +25,8 @@ final class SuiteIcon extends Drawable {
                 line(c,3,6,21,6);line(c,8,6,8,3);line(c,8,3,16,3);line(c,16,3,16,6);rect(c,5,6,19,22);line(c,9,10,9,18);line(c,15,10,15,18);break;
             case "video":
                 rect(c,2,4,16,20);line(c,16,10,22,6);line(c,22,6,22,18);line(c,22,18,16,14);break;
+            case "browser-more":
+                c.drawCircle(12,5,1,paint);c.drawCircle(12,12,1,paint);c.drawCircle(12,19,1,paint);break;
             case "more":
                 c.drawCircle(5,12,1,paint);c.drawCircle(12,12,1,paint);c.drawCircle(19,12,1,paint);break;
             case "arrow-right":
@@ -39,8 +41,8 @@ final class SuiteIcon extends Drawable {
                 line(c,2,10,12,2);line(c,12,2,22,10);line(c,5,8,5,21);line(c,5,21,19,21);line(c,19,21,19,8);
                 line(c,10,21,10,14);line(c,10,14,14,14);line(c,14,14,14,21);break;
             case "tabs": case "tabs1": case "tabs2": case "tabs3":
-                rect(c,2,7,17,22);line(c,7,7,7,3);line(c,7,3,22,3);line(c,22,3,22,17);line(c,22,17,17,17);
-                if(kind.length()==5){paint.setStyle(Paint.Style.FILL);paint.setTextSize(10);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));paint.setTextAlign(Paint.Align.CENTER);c.drawText(kind.substring(4),9.5f,18.5f,paint);paint.setStyle(Paint.Style.STROKE);}break;
+                rect(c,3,3,21,21);
+                if(kind.length()==5){paint.setStyle(Paint.Style.FILL);paint.setTextSize(13);paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));paint.setTextAlign(Paint.Align.CENTER);c.drawText(kind.substring(4),12f,16.5f,paint);paint.setStyle(Paint.Style.STROKE);}break;
             case "tab-active":
                 rect(c,3,5,21,21);line(c,3,9,21,9);line(c,7,15,10,18);line(c,10,18,17,12);break;
             case "bookmark":
