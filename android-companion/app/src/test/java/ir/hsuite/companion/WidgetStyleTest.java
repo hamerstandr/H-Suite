@@ -115,11 +115,14 @@ public class WidgetStyleTest {
   assertEquals(0,new WidgetStyle(0,1,false,1,0,0,0,0,0,99).prayerFrame);
  }
  @Test public void minuteStatusAndNextSummaryHaveNoRedundancy(){
-  java.time.ZoneId utc=java.time.ZoneOffset.UTC;
-  long at=java.time.Instant.parse("2026-12-31T21:48:59Z").toEpochMilli();
-  assertEquals("↻ تازه‌سازی بعدی ۲۱:۴۹",WidgetMinuteLabel.next(at,utc,true,false));
-  assertEquals("↻ ۲۱:۴۹",WidgetMinuteLabel.next(at,utc,true,true));
-  assertEquals("↻ تازه‌سازی خودکار · تقریبی",WidgetMinuteLabel.next(at,utc,false,false));
+  java.time.Instant at=java.time.Instant.parse("2026-12-31T21:48:00Z");
+  java.time.Instant next=at.plusSeconds(3*3600+53*60);
+  assertEquals("تا وقت بعد: ۳ ساعت و ۵۳ دقیقه",WidgetMinuteLabel.remaining(at,next));
+  assertEquals("تا وقت بعد: ۳ ساعت و ۵۲ دقیقه",WidgetMinuteLabel.remaining(at.plusSeconds(60),next));
+  assertEquals("تا وقت بعد: ۱ دقیقه",WidgetMinuteLabel.remaining(next.minusSeconds(1),next));
+  assertEquals("تا وقت بعد: ۰ دقیقه",WidgetMinuteLabel.remaining(next,next));
+  assertEquals("تا وقت بعد: ۱ ساعت",WidgetMinuteLabel.remaining(at,at.plusSeconds(3600)));
+  assertEquals("تا وقت بعد: نامشخص",WidgetMinuteLabel.remaining(at,null));
   for(int order=0;order<3;order++){
    WidgetStyle s=new WidgetStyle(0,1,false,1,4,0,0,order,0);
    assertEquals(order==2,s.showNextPrayerSummary(true));

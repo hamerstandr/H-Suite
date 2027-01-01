@@ -77,8 +77,9 @@ public class CalendarWidget extends AppWidgetProvider {
      PrayerTimes.Prayer[] kinds=PrayerTimes.DISPLAY;
      for(int i=0;i<cells.length;i++){PrayerTimes.Prayer k=kinds[i];boolean selected=data.next.map(n->n.prayer==k).orElse(false);v.setTextViewText(cells[i],style.prayerText(k.shortLabel(),PrayerTimes.time(data.times.get(k),data.city.zone),"\n"));v.setInt(cells[i],"setBackgroundResource",WidgetPrayerFrame.cell(style,light,selected));v.setTextColor(cells[i],selected?colors.accent:colors.ink);}
    }
-   v.setTextViewText(R.id.widget_countdown,WidgetMinuteLabel.next(data.now.toEpochMilli(),data.city.zone,data.exact,compact));
-   v.setContentDescription(R.id.widget_countdown,WidgetMinuteLabel.next(data.now.toEpochMilli(),data.city.zone,data.exact,false)+"؛ برای تازه‌سازی لمس کنید");
+   String remaining=WidgetMinuteLabel.remaining(data.now,data.next.map(n->n.instant).orElse(null));
+   v.setTextViewText(R.id.widget_countdown,remaining);
+   v.setContentDescription(R.id.widget_countdown,remaining+"؛ برای تازه‌سازی لمس کنید");
    v.setOnClickPendingIntent(R.id.widget_countdown,refreshAction(c,id));v.setTextColor(R.id.widget_countdown,colors.muted);
    v.setTextViewText(R.id.widget_status,data.alertStatus);v.setTextColor(R.id.widget_status,colors.muted);
  }
@@ -134,7 +135,8 @@ public class CalendarWidget extends AppWidgetProvider {
    v.setTextViewTextSize(R.id.widget_prayer,android.util.TypedValue.COMPLEX_UNIT_SP,style.detailSize(full,compact,occasionOnly));
    List<OccasionTable.Item> events=occasions(c).forDate(d);
    String occasion=events.isEmpty()?"":events.get(0).title;
-   v.setTextViewText(R.id.widget_occasion,full?(occasion.isEmpty()?"":occasion):"↻ امروز"+(occasion.isEmpty()?"":" · "+occasion));v.setTextColor(R.id.widget_occasion,muted);
+   v.setTextViewText(R.id.widget_occasion,occasion);v.setTextColor(R.id.widget_occasion,muted);
+   if(!full&&occasion.isEmpty())v.setViewVisibility(R.id.widget_occasion,android.view.View.GONE);
    if(!full){v.setOnClickPendingIntent(R.id.widget_date,refreshAction(c,id));v.setContentDescription(R.id.widget_occasion,"تازه‌سازی ابزارک"+(occasion.isEmpty()?"":"؛ "+occasion));v.setOnClickPendingIntent(R.id.widget_occasion,refreshAction(c,id));}
 
    if(occasionOnly){
@@ -186,7 +188,7 @@ public class CalendarWidget extends AppWidgetProvider {
        v.setTextViewTextSize(R.id.widget_status,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewTextSize(R.id.widget_calendar,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
        v.setTextViewTextSize(R.id.widget_settings,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));
-       v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);v.setTextColor(R.id.widget_today,ink);v.setTextViewTextSize(R.id.widget_today,android.util.TypedValue.COMPLEX_UNIT_SP,style.supportingSize(compact));v.setOnClickPendingIntent(R.id.widget_today,refreshAction(c,id));v.setContentDescription(R.id.widget_today,"امروز؛ تازه‌سازی ابزارک");
+       v.setTextColor(R.id.widget_calendar,ink);v.setTextColor(R.id.widget_settings,ink);
        v.setOnClickPendingIntent(R.id.widget_calendar,open(c,id,false));
        v.setOnClickPendingIntent(R.id.widget_settings,configure(c,id));
      }
