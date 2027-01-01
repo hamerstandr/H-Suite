@@ -30,10 +30,10 @@ internal static class DownloadCenterSmoke
             Check(media?.Identity!=null,"verified local identity");
             var active=new DownloadCenterEntry(Guid.NewGuid(),"archive.zip",100,20,"downloading",false,CanPause:true);
             var rows=new List<DownloadCenterEntry>{media,active};
-            bool allow=true;int approvals=0,enqueued=0,removed=0,deleted=0;
+            bool allow=true,serviceReady=true,recycleFails=false;int approvals=0,enqueued=0,removed=0,deleted=0;
             Task<DownloadCenterReply?> Exchange(DownloadCenterRequest q,CancellationToken ct){
                 switch(q.Action){
-                    case "list":return Task.FromResult<DownloadCenterReply?>(new(true,rows.ToArray()));
+                    case "list":return Task.FromResult<DownloadCenterReply?>(serviceReady?new(true,rows.ToArray()):null);
                     case "enqueue":
                         if(q.Url=="https://example.com/player")return Task.FromResult<DownloadCenterReply?>(new(false,Error:"not-direct"));
                         if(q.Url=="https://example.com/unavailable.zip")return Task.FromResult<DownloadCenterReply?>(new(false,Error:"unreachable"));
@@ -44,8 +44,12 @@ internal static class DownloadCenterSmoke
                     case "resume":
                         if(q.Key!=active.Key||q.Expected?.State!="paused")return Task.FromResult<DownloadCenterReply?>(new(false));
                         rows[rows.FindIndex(r=>r.Key==q.Key)]=active;return Task.FromResult<DownloadCenterReply?>(new(true));
-                    case "remove":removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
-                    case "delete":deleted++;return Task.FromResult<DownloadCenterReply?>(new(q.Expected!=null&&DownloadCenterFile.Same(media,q.Expected)));
+                    case "remove":
+                        if(q.Expected==null||!rows.Any(r=>r.Key==q.Key&&r.CanRemove&&DownloadCenterFile.Same(r,q.Expected)))return Task.FromResult<DownloadCenterReply?>(new(false,Error:"stale-row"));
+                        removed++;rows.RemoveAll(r=>r.Key==q.Key);return Task.FromResult<DownloadCenterReply?>(new(true));
+                    case "delete":
+                        if(recycleFails)return Task.FromResult<DownloadCenterReply?>(new(false,Error:"recycle-failed"));
+                        deleted++;return Task.FromResult<DownloadCenterReply?>(new(q.Expected!=null&&DownloadCenterFile.Same(media,q.Expected)));
                     default:return Task.FromResult<DownloadCenterReply?>(new(false));
                 }
             }
@@ -82,7 +86,7 @@ internal static class DownloadCenterSmoke
                 await Status(client.PostAsync("/download-center/"+activeId+"/resume",new StringContent("")),HttpStatusCode.OK);
                 rows.Reverse();
                 using(var list=JsonDocument.Parse(await GetList()))Check(list.RootElement[1].GetProperty("id").GetInt32()==mediaId,"stable reorder");
-                await Status(client.PostAsync("/download-center/"+activeId+"/remove",new StringContent("")),HttpStatusCode.Conflict);
+                await Status(client.PostAsync("/download-center/"+activeId+"/remove",new StringContent("")),(HttpStatusCode)423);
                 await Status(client.PostAsync("/download-center/enqueue",new StringContent("http://127.0.0.1/a")),HttpStatusCode.BadRequest);
                 allow=false;
                 await Status(client.PostAsync("/download-center/enqueue",new StringContent("https://example.com/archive.zip")),HttpStatusCode.Forbidden);
@@ -115,15 +119,30 @@ internal static class DownloadCenterSmoke
                 await Status(client.PostAsync("/download-center/"+mediaId+"/delete",new StringContent("")),HttpStatusCode.Forbidden);
                 Check(deleted==0&&File.Exists(path),"delete denial untouched");
                 allow=true;
+                recycleFails=true;
+                await Status(client.PostAsync("/download-center/"+mediaId+"/delete",new StringContent("")),(HttpStatusCode)422);
+                Check(deleted==0&&rows.Count==2&&File.Exists(path),"failed recycle leaves list and source untouched");
+                serviceReady=false;
+                await Status(client.PostAsync("/download-center/"+mediaId+"/remove",new StringContent("")),HttpStatusCode.ServiceUnavailable);
+                serviceReady=true;
+                recycleFails=false;
                 await Status(client.PostAsync("/download-center/"+mediaId+"/delete",new StringContent("")),HttpStatusCode.OK);
                 Check(deleted==1&&rows.Count==2,"delete command distinct from remove (synthetic provider; no shell deletion)");
                 using(var request=new HttpRequestMessage(HttpMethod.Get,resource)){request.Headers.Range=new(0,1);await Status(client.SendAsync(request),HttpStatusCode.NotFound);}
                 await Status(client.PostAsync("/download-center/"+mediaId+"/remove",new StringContent("")),HttpStatusCode.OK);
                 Check(removed==1&&File.Exists(path),"list-only leaves file");
+                // A completed, freshly advertised row can be removed directly
+                // from history without ever issuing a recycle command.
+                var history=media with{Key=Guid.NewGuid()};
+                rows.Add(history);
+                int historyId;
+                using(var list=JsonDocument.Parse(await GetList()))historyId=list.RootElement[1].GetProperty("id").GetInt32();
+                await Status(client.PostAsync("/download-center/"+historyId+"/remove",new StringContent("")),HttpStatusCode.OK);
+                Check(removed==2&&deleted==1&&File.Exists(path)&&(await File.ReadAllBytesAsync(path)).SequenceEqual(data),"independent history removal preserves exact file");
                 await Status(client.GetAsync("/download-center/"+mediaId+"/file"),HttpStatusCode.NotFound);
                 File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(10));
                 using var stale=DownloadCenterFile.OpenVerified(media);Check(stale==null,"changed file fails identity check");
-                Check(approvals==13,"approval counts "+approvals);
+                Check(approvals==15,"approval counts "+approvals);
             }finally{await app.StopAsync();}
             Console.WriteLine("Download Center QA PASS: direct URL/DNS/redirect policy, same-user Studio relay, paired live list, stable IDs, file bytes, bounded ranges, denial, distinct remove/delete, stale identity.");
         }finally{folder.Delete(true);}

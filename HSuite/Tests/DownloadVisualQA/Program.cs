@@ -351,6 +351,23 @@ internal static class Program
    if(sounds!=(sound && status==DownloadStatus.Completed?1:0) || dialogs!=(dialog && status==DownloadStatus.Completed?1:0))
     throw new Exception("Unexpected completion action");
   }
+  // A remote download must not block the row in a modal completion window.
+  Settings.PlayFinishSound=true;Settings.ShowFinishWindow=true;
+  int phoneSounds=0,phoneDialogs=0;
+  CompletionFeedback.Notify(new DownloadItem{Status=DownloadStatus.Completed,RemotePublicDownload=true},_=>phoneSounds++,_=>phoneDialogs++);
+  if(phoneSounds!=1||phoneDialogs!=0)throw new Exception("Remote completion must be nonblocking");
+  // ABI regression: DeleteItem's native parameters must marshal the actual
+  // shell interfaces, not System.Object and IntPtr. Test no actual file.
+  var recycleType=typeof(DownloadManagerH.Windows.RecycleDownload);
+  var iface=recycleType.GetNestedType("IFileOperation",System.Reflection.BindingFlags.NonPublic)!;
+  var deleteParams=iface.GetMethod("DeleteItem")!.GetParameters();
+  if(deleteParams[0].ParameterType!=typeof(DownloadManagerH.Windows.RecycleDownload.IShellItem)||
+     deleteParams[1].ParameterType!=typeof(DownloadManagerH.Windows.RecycleDownload.IFileOperationProgressSink))
+    throw new Exception("Recycle COM ABI must use shell interfaces");
+  var sink=new DownloadManagerH.Windows.RecycleDownload.RecycleSink(
+    new H.Core.DownloadCenterEntry(Guid.NewGuid(),"fixture.txt",1,1,"completed",true),default,()=>true);
+  if(sink.PreDeleteItem(0,null!)>=0||sink.PostDeleteItem(0x80,null!,0,null)>=0)
+    throw new Exception("Recycle-only sink must veto non-recycle and unconfirmed operations");
   if(!DownloadManagerH.App.appName.StartsWith("HSuite-VisualQA-")) throw new Exception("isolated profile required");
   Settings.BulkSelectAll=false; Settings.BulkStartAfterConfirm=true; Settings.ExpandDownloadOptions=true;
   Settings.PreferredBrowser=2; Settings.ShowProgressWindow=false; Settings.CloseProgressOnFinish=false;

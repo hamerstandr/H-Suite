@@ -36,13 +36,17 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             ids.Add(key,id=++serial);keys.Add(id,key);return id;
         }
     }
-    async Task<DownloadCenterEntry?> Find(int id,CancellationToken ct)
+    async Task<(DownloadCenterEntry? Entry,bool Unavailable)> Lookup(int id,CancellationToken ct)
     {
         Guid key;
-        lock(gate){if(!keys.TryGetValue(id,out key))return null;}
+        lock(gate){if(!keys.TryGetValue(id,out key))return (null,false);}
         var response=await exchange(new("list"),ct);
-        return response is {Ok:true}?response.Entries?.SingleOrDefault(row=>row.Key==key):null;
+        return response is {Ok:true,Entries:not null}?(response.Entries.SingleOrDefault(row=>row.Key==key),false):(null,true);
     }
+    async Task<DownloadCenterEntry?> Find(int id,CancellationToken ct)=>(await Lookup(id,ct)).Entry;
+    static IResult MutationError(DownloadCenterReply? reply)=>reply?.Error switch{
+        "stale-row"=>Results.StatusCode(412),"row-active"=>Results.StatusCode(423),
+        "recycle-failed"=>Results.StatusCode(422),_=>reply==null?Results.StatusCode(503):Results.Conflict()};
     static string Details(DownloadCenterEntry e)=>e.Name+" • "+e.Size.ToString("N0")+" بایت\n"+(e.LocalPath??"(فقط سابقه)");
     void Revoke(int id){lock(gate){foreach(var key in leases.Where(x=>x.Value.Id==id).Select(x=>x.Key).ToArray())leases.Remove(key);}}
     static bool EmptyPost(HttpContext c)=>c.Request.ContentLength==0;
@@ -89,21 +93,27 @@ internal sealed class DownloadCenterSession(Func<DownloadCenterRequest,Cancellat
             if(!enabled())return Results.StatusCode(403);
             using var operation=Enter();if(operation==null)return Results.Conflict();
             if(!EmptyPost(ctx))return Results.BadRequest();
-            var entry=await Find(id,ctx.RequestAborted);
+            var lookup=await Lookup(id,ctx.RequestAborted);
+            if(lookup.Unavailable)return Results.StatusCode(503);
+            var entry=lookup.Entry;
             if(entry==null)return Results.NotFound();
-            if(!entry.CanRemove)return Results.Conflict();
+            if(!entry.CanRemove)return Results.StatusCode(423);
             if(await confirm("dc_remove",Details(entry))==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
-            if((await exchange(new("remove",entry.Key,Expected:entry),ctx.RequestAborted))?.Ok!=true)return Results.Conflict();
+            var reply=await exchange(new("remove",entry.Key,Expected:entry),ctx.RequestAborted);
+            if(reply?.Ok!=true)return MutationError(reply);
             Revoke(id);return Results.Text("OK");
         });
         app.MapPost("/download-center/{id:int}/delete",async Task<IResult>(int id,HttpContext ctx)=>{
             if(!enabled())return Results.StatusCode(403);
             using var operation=Enter();if(operation==null)return Results.Conflict();
             if(!EmptyPost(ctx))return Results.BadRequest();
-            var entry=await Find(id,ctx.RequestAborted);
+            var lookup=await Lookup(id,ctx.RequestAborted);
+            if(lookup.Unavailable)return Results.StatusCode(503);
+            var entry=lookup.Entry;
             if(entry==null||entry.State!="completed"||!entry.CanDelete)return Results.NotFound();
             if(await confirm("dc_delete",Details(entry))==null||ctx.RequestAborted.IsCancellationRequested||!enabled())return Results.StatusCode(403);
-            if((await exchange(new("delete",entry.Key,Expected:entry),ctx.RequestAborted))?.Ok!=true)return Results.Conflict();
+            var reply=await exchange(new("delete",entry.Key,Expected:entry),ctx.RequestAborted);
+            if(reply?.Ok!=true)return MutationError(reply);
             Revoke(id);return Results.Text("OK");
         });
         app.MapGet("/download-center/{id:int}/file",async Task<IResult>(int id,HttpContext ctx)=>{

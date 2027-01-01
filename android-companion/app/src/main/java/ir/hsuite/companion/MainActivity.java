@@ -1110,7 +1110,19 @@ public final class MainActivity extends Activity {
    dialog().setTitle(delete?"انتقال فایل به سطل بازیافت رایانه؟":"حذف فقط از فهرست؟")
        .setMessage(item.name+"\n\n"+(delete?"فقط فایل مرتبط با همین دانلود به سطل بازیافت رایانه می‌رود؛ ردیف فهرست باقی می‌ماند.":"فقط ردیف دانلود حذف می‌شود؛ فایل روی رایانه باقی می‌ماند.")+"\n"+(delete||!current.canPhoneManageDownloads()?"تأیید جداگانهٔ رایانه لازم است.":"تأیید شما در گوشی کافی است."))
        .setNegativeButton("لغو",null).setPositiveButton(delete?"حذف فایل":"حذف ردیف",(d,w)->run("درخواست حذف",!delete&&current.canPhoneManageDownloads()?"در حال ارسال درخواست…":"منتظر تأیید رایانه…",false,()->{
-         current.removeManaged(item,delete);ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
+         try{current.removeManaged(item,delete);}
+           catch(ConnectionFailure.Refused refused){
+             String detail=switch(refused.status){
+               case 403->"تأیید رایانه دریافت نشد یا دسترسی نشست پایان یافته است.";
+               case 404,412->"این ردیف یا مشخصات فایل تغییر کرده است؛ فهرست را تازه‌سازی کن.";
+               case 423->"دانلود یا عملیات دیگری در حال اجراست؛ کمی صبر کن و فهرست را تازه‌سازی کن.";
+               case 422->"انتقال فایل به سطل بازیافت تأیید نشد. وضعیت فایل و سطل بازیافت رایانه را بررسی کن؛ حذف دائمی اجرا نمی‌شود.";
+               case 503->"مدیر دانلود آماده نیست. در رایانه DownloadManagerH و H Studio را باز کن و دوباره فهرست را تازه‌سازی کن.";
+               default->"عملیات تأیید نشد؛ بررسی کن مدیر دانلود روی رایانه باز باشد و فهرست را تازه‌سازی کن.";
+             };
+             ui(()->{if(epoch==id&&session==current)state("درخواست حذف انجام نشد",detail,true,false);});return;
+           }
+           ui(()->{if(epoch==id&&session==current&&page==Page.DOWNLOADS)showPage(Page.DOWNLOADS);});
        })).show();
  }
  private void streamManaged(RemoteDownloadItem item){

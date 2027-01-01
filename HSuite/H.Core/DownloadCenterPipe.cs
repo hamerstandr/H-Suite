@@ -43,7 +43,7 @@ public sealed class DownloadCenterPipe : IDisposable
         e.Size>=0&&e.Received>=0&&e.State is ("pending" or "downloading" or "paused" or "completed" or "failed" or "stopped" or "missing")&&
         (e.LocalPath==null||e.LocalPath.Length<=1024)&&(e.Identity==null||e.Identity.Length<=80);
     static DownloadCenterReply Clean(DownloadCenterReply? r)
-        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false,Error:r?.Error is ("not-direct" or "unreachable")?r.Error:null);
+        =>r is {Ok:true}?new(true,r.Entries?.Where(ValidEntry).DistinctBy(e=>e.Key).Take(MaxRows).ToArray()):new(false,Error:r?.Error is ("not-direct" or "unreachable" or "stale-row" or "row-active" or "recycle-failed")?r.Error:null);
     static async Task<T?> Read<T>(Stream pipe,int max,CancellationToken ct)
     {
         byte[] length=new byte[4];
@@ -100,11 +100,14 @@ public sealed class DownloadCenterPipe : IDisposable
     {
         var id=Guid.NewGuid();string pipe="HSuite.DownloadCenter.Fixture."+id.ToString("N");
         using var source=new DownloadCenterPipe(pipe,()=>true,(q,ct)=>Task.FromResult(q.Action=="list"?
-            new DownloadCenterReply(true,[new(id,"sample.bin",9,9,"completed",true)]):new(q.Key==id)));
+            new DownloadCenterReply(true,[new(id,"sample.bin",9,9,"completed",true)]):new(q.Key==id,Error:q.Key==id?null:"stale-row")));
         using var studio=new DownloadCenterPipe("Studio."+pipe,()=>true,async(q,ct)=>await Exchange(pipe,q,()=>true,ct)??new(false));
         var list=await Exchange("Studio."+pipe,new("list"),()=>true,default);
         if(list?.Entries?.Single().Key!=id)throw new Exception("Download Center relay");
         if((await Exchange("Studio."+pipe,new("remove",id,Expected:new(id,"sample.bin",9,9,"completed",true)),()=>true,default))?.Ok!=true)throw new Exception("Scoped command");
+        var other=Guid.NewGuid();
+        if((await Exchange("Studio."+pipe,new("remove",other,Expected:new(other,"sample.bin",9,9,"completed",true)),()=>true,default))?.Error!="stale-row")
+            throw new Exception("Mutation error lost across Studio relay");
         if(await Exchange("Studio."+pipe,new("enqueue",Url:"http://127.0.0.1/"),()=>true,default)!=null)throw new Exception("Private URL accepted");
     }
     public void Dispose(){stop.Cancel();try{loop.Wait(1600);}catch(AggregateException){}stop.Dispose();}

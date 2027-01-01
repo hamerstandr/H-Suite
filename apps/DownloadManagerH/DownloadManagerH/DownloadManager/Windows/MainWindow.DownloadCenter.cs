@@ -96,7 +96,7 @@ public partial class MainWindow
             return new(true);
         }
         var selected=centerKeys.FirstOrDefault(p=>p.Value==q.Key).Key;
-        if(selected==null||!manager.Downloads.Contains(selected))return new(false);
+        if(selected==null||!manager.Downloads.Contains(selected))return new(false,Error:"stale-row");
         if(q.Action is ("pause" or "resume")&&q.Expected!=null){
             var row=DescribeCenterRow(selected);
             // Identity and state must still match after approval; running byte
@@ -108,21 +108,21 @@ public partial class MainWindow
             else _=manager.StartDownloadAsync(selected);
             return new(true);
         }
-        if(manager.IsRunning(selected))return new(false);
+        if(manager.IsRunning(selected))return new(false,Error:"row-active");
         if(q.Action=="remove"&&q.Expected!=null){
             var current=DescribeCenterRow(selected);
-            if(!current.CanRemove||current.Name!=q.Expected.Name||current.State!=q.Expected.State||current.LocalPath!=q.Expected.LocalPath||current.Identity!=q.Expected.Identity||current.Size!=q.Expected.Size||current.Received!=q.Expected.Received||current.LastWriteTicks!=q.Expected.LastWriteTicks||current.CreationTicks!=q.Expected.CreationTicks)return new(false);
+            if(!current.CanRemove||current.Name!=q.Expected.Name||current.State!=q.Expected.State||current.LocalPath!=q.Expected.LocalPath||current.Identity!=q.Expected.Identity||current.Size!=q.Expected.Size||current.Received!=q.Expected.Received||current.LastWriteTicks!=q.Expected.LastWriteTicks||current.CreationTicks!=q.Expected.CreationTicks)return new(false,Error:"stale-row");
             // No file is deleted and no running transfer is interrupted.
             ct.ThrowIfCancellationRequested();if(!Bus.Enabled)return new(false);manager.RemoveDownload(selected);downloadList.Remove(selected);
             manager.SaveDownloads();centerKeys.Remove(selected);OnPropertyChanged(nameof(DownloadCount));return new(true);
         }
         if(q.Action=="delete"&&q.Expected!=null){
             var row=DescribeCenterRow(selected);
-            if(!row.CanDelete||!DownloadCenterFile.Same(row,q.Expected))return new(false);
-            using(var pin=DownloadCenterFile.OpenVerified(row)){if(pin==null)return new(false);}
+            if(!row.CanDelete||!DownloadCenterFile.Same(row,q.Expected))return new(false,Error:"stale-row");
+            using(var pin=DownloadCenterFile.OpenVerified(row)){if(pin==null)return new(false,Error:"stale-row");}
             ct.ThrowIfCancellationRequested();
             // Keep the history row; recycle-only, no permanent fallback.
-            if(!Bus.Enabled||!RecycleDownload.MoveToBin(row))return new(false);
+            if(!Bus.Enabled||!RecycleDownload.MoveToBin(row,ct,()=>Bus.Enabled))return new(false,Error:"recycle-failed");
             manager.UpdateDownload(selected);
             return new(true);
         }

@@ -27,6 +27,8 @@ public static class CompletionFeedback
     {
         if (item.Status != DownloadStatus.Completed) return;
         if (Settings.PlayFinishSound) play(Settings.FinishTone);
-        if (Settings.ShowFinishWindow) show(item);
+        // The phone already displays completion in its live download list.
+        // A modal desktop popup must not keep its finished row marked running.
+        if (Settings.ShowFinishWindow&&!item.RemotePublicDownload) show(item);
     }
 }
