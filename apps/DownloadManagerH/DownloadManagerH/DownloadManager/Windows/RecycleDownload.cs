@@ -72,6 +72,7 @@ public static class RecycleDownload
     public sealed class RecycleSink(DownloadCenterEntry entry,CancellationToken token,Func<bool> enabled):IFileOperationProgressSink
     {
         internal bool Recycled;
+        private bool preAuthorized;
         public int StartOperations()=>0;
         public int FinishOperations(int result)=>0;
         public int PreRenameItem(uint f,IShellItem i,string n)=>Abort;
@@ -88,13 +89,17 @@ public static class RecycleDownload
                     item.GetDisplayName(FileSystemPath,out name)!=0||name==IntPtr.Zero||
                     !string.Equals(Marshal.PtrToStringUni(name),entry.LocalPath,StringComparison.OrdinalIgnoreCase))return Abort;
                 using var identity=DownloadCenterFile.OpenVerified(entry);
-                return identity!=null?0:Abort;
+                preAuthorized=identity!=null;
+                return preAuthorized?0:Abort;
             }catch(Exception e) when(e is COMException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException){return Abort;}
             finally{if(name!=IntPtr.Zero)Marshal.FreeCoTaskMem(name);}
         }
         public int PostDeleteItem(uint flags,IShellItem item,int result,IShellItem? created)
         {
-            Recycled=result==0&&(flags&RecycleIfPossible)!=0&&created!=null;
+            // Shell can return a nonzero success HRESULT (observed 0x00270008)
+            // for a genuinely recycled item. Require preauthorization, the recycle
+            // flag, success severity, and the returned Recycle Bin item.
+            Recycled=preAuthorized&&result>=0&&(flags&RecycleIfPossible)!=0&&created!=null;
             return Recycled?0:Abort;
         }
         public int PreNewItem(uint f,IShellItem d,string n)=>Abort;
