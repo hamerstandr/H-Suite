@@ -9,6 +9,7 @@ public final class BrowserToolbarTest {
    assertEquals(2,BrowserToolbar.overviewColumns(393));assertEquals(3,BrowserToolbar.overviewColumns(600));
    assertTrue(BrowserToolbar.canAddTab(0));assertTrue(BrowserToolbar.canAddTab(2));assertFalse(BrowserToolbar.canAddTab(3));assertFalse(BrowserToolbar.canAddTab(-1));
  }
+ @Test public void cardsStayCompactAndResponsive(){for(int width:new int[]{280,320,360,393,480,600,840}){assertTrue(BrowserToolbar.overviewPreviewDp(width)>=96);assertTrue(BrowserToolbar.overviewPreviewDp(width)<=136);}}
  @Test public void closePreservesNearestTab(){
    assertEquals(0,BrowserToolbar.neighborAfterClose(0,2));assertEquals(1,BrowserToolbar.neighborAfterClose(1,2));
    assertEquals(1,BrowserToolbar.neighborAfterClose(2,2));assertEquals(-1,BrowserToolbar.neighborAfterClose(0,0));
