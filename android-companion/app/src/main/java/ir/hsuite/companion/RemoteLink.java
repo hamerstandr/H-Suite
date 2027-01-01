@@ -40,6 +40,37 @@ final class RemoteLink {
             return episode||path.matches(".*\\.(mp4|webm|mkv|mp3|wav|ogg|m4a|flac|zip|rar|7z|gz|tar|apk|iso|msi|exe|pdf|epub|docx|xlsx|pptx)$");
         }catch(IllegalArgumentException e){return false;}
     }
+    // Only a user-selected official episode download link may drop known tracking
+    // parameters. No generic URL sanitization, player discovery, credentials,
+    // signed query, or downstream CDN link is accepted by this exception.
+    static String officialEpisodeDownload(String page,String candidate){
+        try{
+            URI source=validated(page),target=validated(candidate);
+            if(!"https".equalsIgnoreCase(source.getScheme())||!"https".equalsIgnoreCase(target.getScheme())||
+                !"telewebion.ir".equalsIgnoreCase(source.getHost())||!"dl.telewebion.ir".equalsIgnoreCase(target.getHost())||
+                source.getPort()!=-1||target.getPort()!=-1||target.getRawFragment()!=null)return null;
+            Matcher episode=Pattern.compile("^/episode/(0x[a-fA-F0-9]+)/?$").matcher(source.getRawPath());
+            Matcher file=Pattern.compile("^/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(0x[a-fA-F0-9]+)/[0-9]{3,4}p/$").matcher(target.getRawPath());
+            if(!episode.matches()||!file.matches()||!episode.group(1).equalsIgnoreCase(file.group(1)))return null;
+            String query=target.getRawQuery();
+            if(query!=null){
+                java.util.Set<String> keys=new java.util.HashSet<>();
+                for(String parameter:query.split("&",-1)){
+                    int separator=parameter.indexOf('=');
+                    if(separator<=0)return null;
+                    String key=parameter.substring(0,separator);
+                    if(!key.matches("utm_(source|medium|campaign|content|term|id|source_platform|creative_format|marketing_tactic)")||
+                        !keys.add(key))return null;
+                    // Reject separator ambiguity, encoded controls and any
+                    // unrecognized encoding; query values are never forwarded.
+                    String value=parameter.substring(separator+1);
+                    if(!value.matches("(?:[A-Za-z0-9._~+\\-]|%[0-9A-Fa-f]{2})*")||
+                        Pattern.compile("(?i)%(?:[01][0-9a-f]|7f|26|3b|3d|25|5c)").matcher(value).find())return null;
+                }
+            }
+            return direct("https://dl.telewebion.ir"+target.getRawPath());
+        }catch(IllegalArgumentException e){return null;}
+    }
     static boolean playbackPage(String value){
         try{
             URI u=validated(value);String host=u.getHost().toLowerCase(Locale.ROOT),path=u.getPath();

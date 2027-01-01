@@ -44,8 +44,10 @@ final class SecureBrowserView {
                 String url=request.getUrl().toString();
                 // Download links are handed off only after a real user gesture;
                 // never inspect subresources or automatically capture player traffic.
-                if(active&&request.hasGesture()&&!request.isRedirect()&&RemoteLink.explicitDownloadTarget(url)){
-                    request(url);return true;
+                if(active&&request.hasGesture()&&!request.isRedirect()){
+                    String official=RemoteLink.officialEpisodeDownload(url(),url);
+                    if(official!=null){request(official);return true;}
+                    if(RemoteLink.explicitDownloadTarget(url)){request(url);return true;}
                 }
                 if(navigation.stopped()&&!request.hasGesture())return true;
                 if(!navigation.running()&&!navigation.stopped()&&NavigationDeadline.sameDocument(url(),url))return false;
