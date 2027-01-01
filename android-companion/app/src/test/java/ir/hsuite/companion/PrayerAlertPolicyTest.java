@@ -28,6 +28,17 @@ public class PrayerAlertPolicyTest {
      assertEquals(n==7,PrayerAlertPolicy.showFullScreen(p,o,a,f));
    }
  }
+ @Test public void changingSoundPreservesOnlyPriorExplicitOptIn(){
+   assertTrue(PrayerSound.retainPlayback(true,2,""));
+   assertTrue(PrayerSound.retainPlayback(true,PrayerSound.LOCAL,"content://fixture/audio"));
+   assertFalse(PrayerSound.retainPlayback(false,2,""));
+   assertFalse(PrayerSound.retainPlayback(true,PrayerSound.SYSTEM,""));
+   assertFalse(PrayerSound.retainPlayback(true,PrayerSound.LOCAL,""));
+ }
+ @Test public void firstScreenIsIndependentOfAudioFailureAndRetryCannotWakeAgain(){
+   assertTrue(PrayerAlertPolicy.showFullScreen(true,true,true,false));
+   assertFalse(PrayerAlertPolicy.showFullScreen(true,true,true,true));
+ }
  @Test public void staleOrEarlyNotificationsNeverWakeScreen(){
    long t=9000000;
    assertFalse(PrayerAlertPolicy.timely(0,t));

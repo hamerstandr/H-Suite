@@ -8,4 +8,6 @@ final class PrayerSound {
  static int valid(int choice){return choice>=0&&choice<LABELS.length?choice:SYSTEM;}
  static boolean builtIn(int choice){return choice>=1&&choice<=3;}
  static boolean playable(int choice,String uri){return builtIn(choice)||choice==LOCAL&&uri!=null&&!uri.isEmpty();}
+ // Changing the tone must not silently revoke an existing, explicit playback choice.
+ static boolean retainPlayback(boolean previouslyEnabled,int newChoice,String uri){return previouslyEnabled&&playable(newChoice,uri);}
 }

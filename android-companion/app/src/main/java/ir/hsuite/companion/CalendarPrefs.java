@@ -41,9 +41,9 @@ final class CalendarPrefs {
  boolean hasAudio(){return PrayerSound.playable(audioChoice(),audioUri());}
  String audioName(){return PrayerSound.LABELS[audioChoice()];}
  String playbackUri(){int resource=switch(audioChoice()){case 1->R.raw.prayer_alert_soft;case 2->R.raw.prayer_alert_clear;case 3->R.raw.prayer_alert_resonance;default->0;};return resource!=0?"android.resource://"+context.getPackageName()+"/"+resource:audioChoice()==PrayerSound.LOCAL?audioUri():"";}
- void setAudioChoice(int choice){prefs.edit().putInt("audioChoice",PrayerSound.valid(choice)).putBoolean("audioEnabled",false).apply();}
+ void setAudioChoice(int choice){int selected=PrayerSound.valid(choice);boolean keep=PrayerSound.retainPlayback(audioEnabled(),selected,audioUri());prefs.edit().putInt("audioChoice",selected).putBoolean("audioEnabled",keep).apply();}
  boolean audioEnabled(){return hasAudio()&&prefs.getBoolean("audioEnabled",false);}
- void setAudioUri(String uri){SharedPreferences.Editor e=prefs.edit().putString("audioUri",uri);if(!uri.isEmpty())e.putInt("audioChoice",PrayerSound.LOCAL).putBoolean("audioEnabled",false);else if(audioChoice()==PrayerSound.LOCAL)e.putInt("audioChoice",PrayerSound.SYSTEM).putBoolean("audioEnabled",false);e.apply();}
+ void setAudioUri(String uri){SharedPreferences.Editor e=prefs.edit().putString("audioUri",uri);if(!uri.isEmpty())e.putInt("audioChoice",PrayerSound.LOCAL).putBoolean("audioEnabled",PrayerSound.retainPlayback(audioEnabled(),PrayerSound.LOCAL,uri));else if(audioChoice()==PrayerSound.LOCAL)e.putInt("audioChoice",PrayerSound.SYSTEM).putBoolean("audioEnabled",false);e.apply();}
  void setAudioEnabled(boolean value){prefs.edit().putBoolean("audioEnabled",value&&hasAudio()).apply();}
  boolean enabled(PrayerTimes.Prayer p){return p.alarmable()&&prefs.getBoolean("reminder_"+p.name(),false);}
  Set<PrayerTimes.Prayer> enabled(){Set<PrayerTimes.Prayer> result=EnumSet.noneOf(PrayerTimes.Prayer.class);for(PrayerTimes.Prayer p:PrayerTimes.Prayer.values())if(enabled(p))result.add(p);return result;}

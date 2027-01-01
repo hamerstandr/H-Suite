@@ -57,7 +57,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
  private static String source(CalendarPrefs p,PrayerTimes.Prayer prayer,long when){
    return p.prayerIsOfficialAt(Instant.ofEpochMilli(when),prayer)?"جدول رسمی":"محاسبه تقریبی";
  }
- static void publish(Context c,PrayerTimes.Prayer prayer,long when,boolean custom,String message){
+ static void publish(Context c,PrayerTimes.Prayer prayer,long when,boolean custom,String message,boolean retry){
    if(!notificationAllowed(c))return;
    NotificationManager manager=c.getSystemService(NotificationManager.class);
    NotificationChannel sound=new NotificationChannel(CHANNEL,"اوقات شرعی و اذان",NotificationManager.IMPORTANCE_HIGH);
@@ -68,16 +68,17 @@ public final class PrayerAlarm extends BroadcastReceiver {
    silent.setDescription("نمایش بدون صدای تکراری در هنگام پخش صدای انتخابی");silent.setSound(null,null);
    manager.createNotificationChannel(sound);manager.createNotificationChannel(silent);
    CalendarPrefs p=new CalendarPrefs(c);
-   Intent target=new Intent(c,PrayerAlertActivity.class).putExtra("prayer",prayer.name()).putExtra("when",when)
+   Intent target=new Intent(c,PrayerAlertActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("prayer",prayer.name()).putExtra("when",when)
        .putExtra("city",p.city().name).putExtra("zone",p.city().zone.getId())
        .putExtra("prayerSource",source(p,prayer,when)).putExtra("prayerWasOfficial",p.prayerIsOfficialAt(Instant.ofEpochMilli(when),prayer));
    PendingIntent open=PendingIntent.getActivity(c,640+prayer.ordinal(),target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
    Notification.Builder builder=new Notification.Builder(c,custom?SILENT_CHANNEL:CHANNEL)
        .setSmallIcon(R.drawable.hsuite_icon).setContentTitle(prayer.label)
        .setContentText(p.city().name+" • "+PrayerTimes.time(Instant.ofEpochMilli(when),p.city().zone)+" • "+source(p,prayer,when)+(message.isEmpty()?"":" • "+message))
-       .setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
+       .setContentIntent(open).addAction(new Notification.Action.Builder(R.drawable.hsuite_icon,"نمایش صفحه اذان",open).build()).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
        .setVisibility(Notification.VISIBILITY_PRIVATE);
-   if(PrayerAlertPolicy.showFullScreen(prayer.audioPrayer(),p.prefs.getBoolean("prayerFullScreen",true),fullScreenAllowed(c),!message.isEmpty()))builder.setFullScreenIntent(open,true);
+   if(!message.isEmpty())builder.setStyle(new Notification.BigTextStyle().bigText(p.city().name+" • "+message));
+   if(PrayerAlertPolicy.showFullScreen(prayer.audioPrayer(),p.prefs.getBoolean("prayerFullScreen",true),fullScreenAllowed(c),retry))builder.setFullScreenIntent(open,true);
    try{manager.notify(615+prayer.ordinal(),builder.build());}catch(SecurityException ignored){}
  }
  static void fallback(Context c,Intent intent,String reason){
@@ -88,7 +89,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
      long when=intent.getLongExtra("when",0);
      if(timely(when,System.currentTimeMillis())&&new CalendarPrefs(c).enabled(prayer)){
        c.getSystemService(NotificationManager.class).cancel(615+prayer.ordinal());
-       publish(c,prayer,when,!PrayerAudioService.allowed(c),"پخش فایل انجام نشد");
+       publish(c,prayer,when,!PrayerAudioService.allowed(c),reason,true);
      }
    }catch(IllegalArgumentException|NullPointerException ignored){}
  }
@@ -100,7 +101,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
      CalendarPrefs p=new CalendarPrefs(c);long when=p.prefs.getLong("scheduledAt",0);PrayerTimes.Prayer prayer=null;
      try{prayer=PrayerTimes.Prayer.valueOf(p.prefs.getString("scheduledPrayer",""));}catch(IllegalArgumentException ignored){}
      if(prayer!=null&&p.enabled(prayer)&&notificationAllowed(c)&&timely(when,System.currentTimeMillis())&&PrayerLocationPolicy.key(p.city()).equals(p.prefs.getString("scheduledLocation",""))&&matchesScheduled(p,prayer,when)){
-       boolean customStarted=false,policyBlocked=false;
+       boolean customStarted=false,policyBlocked=false;String message="";
        if(prayer.audioPrayer()&&p.audioEnabled()){
          String reason=PrayerAudioService.blockReason(c);
          policyBlocked=!reason.isEmpty();
@@ -109,13 +110,15 @@ public final class PrayerAlarm extends BroadcastReceiver {
                  .putExtra("prayer",prayer.name()).putExtra("when",when));customStarted=true;}
            catch(RuntimeException denied){reason="اجرای پخش پس‌زمینه توسط اندروید مجاز نبود";}
          }
-         if(!customStarted)recordStatus(c,reason);
+         if(!customStarted){recordStatus(c,reason);message=reason;}
        }else {
          NotificationChannel channel=c.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
-         recordStatus(c,channel!=null&&channel.getSound()==null?"صدای کانال اعلان خاموش است؛ صدای هشدار را در تنظیم اذان‌گو فعال کنید":"اعلان معمول؛ پخش فایل انتخابی فعال نیست");
+         String status=channel!=null&&channel.getSound()==null?"صدای کانال اعلان خاموش است؛ صدای هشدار را در تنظیم اذان‌گو فعال کنید":"اعلان معمول؛ پخش فایل انتخابی فعال نیست";
+         recordStatus(c,status);if(prayer.audioPrayer()&&p.hasAudio())message=status;
        }
        // In a blocked audio state show the reminder without playing a competing notification sound.
-       publish(c,prayer,when,customStarted||policyBlocked,"");
+       if(prayer.audioPrayer()&&p.prefs.getBoolean("prayerFullScreen",true)&&!fullScreenAllowed(c))message+=(message.isEmpty()?"":" • ")+"مجوز نمایش تمام‌صفحه داده نشده؛ اعلان را لمس کنید";
+       publish(c,prayer,when,customStarted||policyBlocked,message,false);
      }
    }
    schedule(c);CalendarWidget.updateAll(c);

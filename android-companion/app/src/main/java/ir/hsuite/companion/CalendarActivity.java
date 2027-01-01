@@ -384,6 +384,7 @@ public final class CalendarActivity extends Activity {
      fullButton(preferences,"توقف پخش",false,()->stopService(new Intent(this,PrayerAudioService.class)));
    }
    if(!data.audioUri().isEmpty())fullButton(preferences,"پاک کردن فایل انتخابی",false,()->{releaseAudioPermission(data.audioUri());data.setAudioUri("");stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);render();});
+   if(!PrayerAlarm.exactAllowed(this))text(preferences,"برای آغاز مطمئن پخش در پس‌زمینه، در بخش اعلان و یادآوری اجازهٔ زمان‌بندی دقیق را بررسی کنید. تغییر مجوز تنها با انتخاب شما انجام می‌شود.",13,accent,true);
    text(preferences,"صدای انتخابی از کانال مستقل هشدار گوشی (Alarm) حداکثر ۳ دقیقه پخش می‌شود؛ حتی در حالت زنگ بی‌صدا یا لرزش، اگر صدای هشدار روشن و در تنظیم مزاحم نشوید مجاز باشد. هنگام موسیقی یا تماس پخش متوقف می‌شود. صدای گوشی یا تنظیم مزاحم نشوید تغییر نمی‌کند.",12,muted,false);
    String last=data.prefs.getString("lastPrayerAudioStatus","");
    if(!last.isEmpty())text(preferences,"آخرین وضعیت: "+last,13,muted,true);
@@ -404,7 +405,7 @@ public final class CalendarActivity extends Activity {
    text(preferences,"صفحهٔ اختصاصی اذان",18,ink,true);
    Switch screen=new Switch(this);screen.setText("صفحه اختصاصی هنگام اذان");screen.setTextColor(ink);screen.setChecked(data.prefs.getBoolean("prayerFullScreen",true));preferences.addView(screen);
    screen.setOnCheckedChangeListener((v,b)->{data.prefs.edit().putBoolean("prayerFullScreen",b).apply();render();});
-   text(preferences,PrayerAlarm.fullScreenAllowed(this)?"نمایش تمام‌صفحه: در صورت اجازهٔ سیستم و فعال بودن یادآوری":"نمایش تمام‌صفحه هنوز مجاز نیست؛ اعلان قابل لمس نمایش داده می‌شود.",12,muted,false);
+   text(preferences,PrayerAlarm.fullScreenAllowed(this)?"مجوز تمام‌صفحه فعال است. وقتی گوشی قفل باشد، اندروید می‌تواند صفحهٔ اذان را باز کند؛ هنگام استفاده از گوشی ممکن است فقط اعلان برجسته نشان دهد.":"مجوز نمایش تمام‌صفحه هنوز فعال نیست؛ اعلان را لمس کنید تا صفحهٔ اذان باز شود.",12,muted,false);
    if(Build.VERSION.SDK_INT>=34&&!PrayerAlarm.fullScreenAllowed(this))fullButton(preferences,"اجازهٔ نمایش صفحه اذان",false,()->{try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ex){toast("تنظیم در این دستگاه در دسترس نیست");}});
    LinearLayout previews=row();preferences.addView(previews);
    addButton(previews,"پیش‌نمایش روز",true,()->previewPrayer(PrayerTimes.Prayer.DHUHR));
@@ -441,7 +442,7 @@ public final class CalendarActivity extends Activity {
      if(!"content".equals(uri.getScheme()))throw new SecurityException("invalid URI");
      getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
      if(!data.audioUri().equals(uri.toString()))releaseAudioPermission(data.audioUri());
-     data.setAudioUri(uri.toString());stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);toast("فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");render();
+     data.setAudioUri(uri.toString());stopService(new Intent(this,PrayerAudioService.class));PrayerAlarm.schedule(this);toast(data.audioEnabled()?"فایل تغییر کرد؛ پخش خودکار فعال ماند.":"فایل انتخاب شد؛ پخش خودکار هنوز خاموش است.");render();
    }catch(SecurityException ex){toast("مجوز دسترسی پایدار به فایل داده نشد.");}
  }
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
