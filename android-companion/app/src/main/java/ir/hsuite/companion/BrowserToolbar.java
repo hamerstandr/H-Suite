@@ -6,5 +6,8 @@ final class BrowserToolbar {
     private BrowserToolbar(){}
     static int navigationHitDp(int widthDp){return Math.max(0,(widthDp-2*GUTTER_DP-NAV_COUNT*NAV_GAP_DP)/NAV_COUNT);}
     static int addressWidthDp(int widthDp){return Math.max(0,widthDp-2*GUTTER_DP-ADDRESS_ICON_COUNT*TARGET_DP);}
+    static int overviewColumns(int widthDp){return widthDp>=600?3:widthDp>=320?2:1;}
+    static boolean canAddTab(int count){return count>=0&&count<BrowserLibrary.MAX_TABS;}
+    static int neighborAfterClose(int index,int remaining){return remaining<=0?-1:Math.max(0,Math.min(index,remaining-1));}
     static String tabIcon(int count){return count>=1&&count<=3?"tabs"+count:"tabs";}
 }
