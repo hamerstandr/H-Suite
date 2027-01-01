@@ -33,7 +33,8 @@ public static class RemoteDownloadPolicy
         uri=null;
         if(string.IsNullOrWhiteSpace(text)||text.Length>2048||text!=text.Trim()||text.Any(char.IsControl)||
             !Uri.TryCreate(text,UriKind.Absolute,out var parsed)||parsed.Scheme is not ("http" or "https")||
-            !parsed.IsDefaultPort||parsed.IsLoopback||parsed.UserInfo.Length!=0||parsed.Query.Length!=0||parsed.Fragment.Length!=0)
+            !parsed.IsDefaultPort||parsed.IsLoopback||parsed.UserInfo.Length!=0||parsed.Fragment.Length!=0||
+            (parsed.Query.Length!=0&&!OfficialPublicMetadata(text)))
             return false;
         string host=parsed.IdnHost.TrimEnd('.').ToLowerInvariant();
         if(host.Length==0||host=="localhost"||host.EndsWith(".localhost")||host.EndsWith(".local")||host.EndsWith(".internal")||
@@ -48,9 +49,25 @@ public static class RemoteDownloadPolicy
         }catch(UriFormatException){return false;}
         uri=parsed;return true;
     }
+    // Exact public metadata on a user-selected visible official download link.
+    // Validate the ORIGINAL spelling before Uri canonicalization. No arbitrary
+    // decoding, partial fields, alternate origins, extra or duplicate keys.
+    static bool OfficialPublicMetadata(string text)
+    {
+        var match=System.Text.RegularExpressions.Regex.Match(text,@"\Ahttps://dl\.telewebion\.ir/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(0x[a-fA-F0-9]+)/([0-9]{3,4}p)/\?([^#]+)\z");
+        if(!match.Success)return false;
+        string episode=match.Groups[1].Value,quality=match.Groups[2].Value;
+        var required=new Dictionary<string,string>(StringComparer.Ordinal){
+            ["coid"]=episode,["ql"]=quality,["dl"]="telewebion.ir%2Fepisode%2F"+episode,["up"]="home"};
+        foreach(string part in match.Groups[3].Value.Split('&')){
+            int i=part.IndexOf('=');
+            if(i<=0||!required.Remove(part[..i],out string? expected)||expected!=part[(i+1)..])return false;
+        }
+        return required.Count==0;
+    }
     // Only the established official Telewebion download endpoint may resolve
     // directly to its exact CDN host. A temporary query from the site itself
-    // is used in memory for that request; phone-supplied queries remain rejected.
+    // is used in memory for that request; phone-supplied signed queries remain rejected.
     static bool OfficialEpisode(Uri uri) => uri.Scheme=="https"&&uri.IdnHost=="dl.telewebion.ir"&&
         System.Text.RegularExpressions.Regex.IsMatch(uri.AbsolutePath,@"^/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/0x[a-f0-9]+/[0-9]{3,4}p/$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     static bool OfficialEpisodeRedirect(Uri initial,Uri destination) =>
@@ -106,7 +123,9 @@ public static class RemoteDownloadPolicy
                     if(i==0&&OfficialEpisodeRedirect(initial,next)){
                         current=next;temporaryEpisode=true;continue;
                     }
-                    if(!TryAddress(next.AbsoluteUri,out var valid))throw new RemoteFileRejectedException("Unsafe redirect");
+                    // The first-party metadata exception is for explicitly
+                    // selected initial links only, never arbitrary redirects.
+                    if(next.Query.Length!=0||!TryAddress(next.AbsoluteUri,out var valid))throw new RemoteFileRejectedException("Unsafe redirect");
                     current=valid;continue;
                 }
                 if(response.IsSuccessStatusCode){
@@ -142,6 +161,34 @@ public static class RemoteDownloadPolicy
         }
         const string official="https://dl.telewebion.ir/12345678-1234-1234-1234-123456789abc/0x1234/360p/";
         const string temp="https://dl-siloo.telewebion.ir/public-file.mp4?fixture=ephemeral";
+        const string metadata="?coid=0x1234&ql=360p&dl=telewebion.ir%2Fepisode%2F0x1234&up=home";
+        if(!TryAddress(official+metadata,out var visible)||visible?.AbsoluteUri!=official+metadata||
+            !TryAddress(official+"?up=home&dl=telewebion.ir%2Fepisode%2F0x1234&ql=360p&coid=0x1234",out _)||
+            !TryAddress("https://example.org/file.txt",out _))throw new Exception("Public visible download offer rejected");
+        foreach(string invalid in new[]{
+            official+metadata+"&token=secret",official+metadata+"&coid=0x1234",official+metadata.Replace("coid=0x1234","coid=0x1235"),
+            official+metadata.Replace("ql=360p","ql=480p"),official+metadata.Replace("%2F0x1234","%2F0x1235"),
+            official+metadata.Replace("%2F","%252F"),official+metadata.Replace("%2F","/"),official+metadata.Replace("%2F","%2f"),
+            official+metadata.Replace("up=home","up=other"),official+metadata.Replace("coid=","%63oid="),
+            official+metadata.Replace("&up=home",""),official+metadata+"#fragment",official.Replace("https://","http://")+metadata,
+            official.Replace("dl.telewebion.ir","dl.telewebion.ir.evil.example")+metadata,
+            official.Replace("dl.telewebion.ir","dl.telewebion.ir:443")+metadata,
+            official.Replace("/0x1234/","/0x1234/../0x1234/")+metadata})
+            if(TryAddress(invalid,out _))throw new Exception("Unexpected public metadata acceptance");
+        var redirectedMetadata=new RedirectFixture(official+metadata);
+        using(var guard=new HttpClient(new RedirectGuard(redirectedMetadata))){
+            bool blocked=false;
+            try{using var res=await guard.GetAsync("https://example.org/file");}
+            catch(RemoteFileRejectedException){blocked=true;}
+            if(!blocked||redirectedMetadata.Calls!=1)throw new Exception("Metadata redirect scope bypass");
+        }
+        var metadataEpisode=new RedirectFixture(temp);
+        using(var guard=new HttpClient(new RedirectGuard(metadataEpisode))){
+            using var request=new HttpRequestMessage(HttpMethod.Get,official+metadata);request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(0,9);
+            using var res=await guard.SendAsync(request);
+            if(res.StatusCode!=HttpStatusCode.OK||metadataEpisode.Calls!=2||!metadataEpisode.HeadersSafe||
+                res.RequestMessage?.RequestUri?.AbsoluteUri!=official+metadata)throw new Exception("Metadata official redirect not bounded");
+        }
         if(TryAddress(temp,out _)||TryAddress(official+"?fixture=ephemeral",out _))throw new Exception("Phone-supplied temporary URL accepted");
         var episode=new RedirectFixture(temp);
         using(var guarded=new HttpClient(new RedirectGuard(episode))){

@@ -24,15 +24,36 @@ final class RemoteLink {
     static String direct(String value){
         URI u=validated(value);String q=u.getRawQuery(),host=u.getHost().toLowerCase(Locale.ROOT);
         if(host.equals("dl-siloo.telewebion.ir"))throw new IllegalArgumentException("Temporary delivery URL not supported");
-        if(q!=null||u.getRawFragment()!=null)throw new IllegalArgumentException("Parameterized or private URL not allowed");
+        if(u.getRawFragment()!=null||q!=null&&!officialPublicMetadata(u))throw new IllegalArgumentException("Parameterized or private URL not allowed");
         for(String domain:new String[]{"youtube.com","youtu.be","youtube-nocookie.com","googlevideo.com","ytimg.com","youtube.googleapis.com","youtubei.googleapis.com"})
             if(host.equals(domain)||host.endsWith("."+domain))throw new IllegalArgumentException("Protected media not supported");
         if(u.getPath().toLowerCase(Locale.ROOT).matches(".*\\.(m3u8|mpd|m3u)$"))throw new IllegalArgumentException("Media manifests not supported");
         return u.toASCIIString();
     }
+    // These four public fields are from the visible download link, not an
+    // authorization token. Preserve only the exact coherent first-party form.
+    // Compare the raw spelling to the known encoded referrer: no decoding of
+    // arbitrary data, encoded keys, double encoding, or extra parameters.
+    private static boolean officialPublicMetadata(URI u){
+        if(!"https".equals(u.getScheme())||!"dl.telewebion.ir".equals(u.getRawAuthority())||
+            u.getRawFragment()!=null||u.getRawQuery()==null)return false;
+        Matcher file=Pattern.compile("^/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(0x[a-fA-F0-9]+)/([0-9]{3,4}p)/$").matcher(u.getRawPath());
+        if(!file.matches())return false;
+        String episode=file.group(1),quality=file.group(2);
+        java.util.Map<String,String> required=new java.util.HashMap<>();
+        required.put("coid",episode);required.put("ql",quality);
+        required.put("dl","telewebion.ir%2Fepisode%2F"+episode);required.put("up","home");
+        for(String part:u.getRawQuery().split("&",-1)){
+            int i=part.indexOf('=');
+            if(i<=0)return false;
+            String expected=required.remove(part.substring(0,i));
+            if(expected==null||!expected.equals(part.substring(i+1)))return false;
+        }
+        return required.isEmpty();
+    }
     // This is an explicit top-level link selection, not hidden player discovery.
     // Restrict early interception to common file extensions, or the established
-    // official Telewebion download route (no query, fragment or credentials).
+    // official Telewebion download route (only exact public metadata; no credentials).
     static boolean explicitDownloadTarget(String value){
         try{
             URI u=URI.create(direct(value));String path=u.getPath().toLowerCase(Locale.ROOT);
@@ -60,6 +81,7 @@ final class RemoteLink {
             Matcher episode=Pattern.compile("^/episode/(0x[a-fA-F0-9]+)/?$").matcher(source.getRawPath());
             Matcher file=Pattern.compile("^/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(0x[a-fA-F0-9]+)/[0-9]{3,4}p/$").matcher(target.getRawPath());
             if(!episode.matches()||!file.matches()||!episode.group(1).equalsIgnoreCase(file.group(1)))return null;
+            if(officialPublicMetadata(target))return direct(candidate);
             String query=target.getRawQuery();
             if(query!=null){
                 java.util.Set<String> keys=new java.util.HashSet<>();
