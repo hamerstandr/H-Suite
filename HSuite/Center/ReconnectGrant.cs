@@ -9,7 +9,7 @@ using Microsoft.Win32;
 namespace H.Center;
 
 // Separate from temporary "remember this phone". No trust is migrated implicitly.
-internal sealed record ReconnectGrant(string Device, string Ip, string Network, bool Downloads, bool PhoneDownloads,bool Clipboard,string Generation,bool FullDownloadsApproved=false)
+internal sealed record ReconnectGrant(string Device, string Ip, string Network, bool Downloads, bool PhoneDownloads,bool Clipboard,string Generation,bool FullDownloadsApproved=false,bool FullClipboardApproved=false)
 {
     const string RegistryPath=@"Software\HSuite\Reconnect";
     public static string? NetworkAt(IPAddress ip)=>NetworkInterface.GetAllNetworkInterfaces()

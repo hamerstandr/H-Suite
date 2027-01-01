@@ -68,6 +68,24 @@ internal static class ReconnectSmoke
         var granular=DownloadApprovalPolicy.ChangeMode(full,false,true,false)!;
         Check(!granular.FullDownloadsApproved&&granular.Generation!=full.Generation&&
             !DownloadApprovalPolicy.CanSkip(granular,granular.Device,true,true,"dc_delete"),"return to granular and invalidate prior session");
+        var oldClipboard=grant with {Clipboard=true};
+        Check(!ClipboardApprovalPolicy.CanSkip(oldClipboard,oldClipboard.Device,true,true,"read"),"legacy clipboard requires separate approval");
+        Check(ClipboardApprovalPolicy.ChangeMode(grant,true,true,true)==null,"cannot add clipboard scope");
+        Check(ClipboardApprovalPolicy.ChangeMode(oldClipboard,true,false,true)==null,"local approval required");
+        Check(ClipboardApprovalPolicy.ChangeMode(oldClipboard,true,true,false)==null,"active private network required");
+        var directClipboard=ClipboardApprovalPolicy.ChangeMode(oldClipboard,true,true,true)!;
+        Check(directClipboard.Generation!=oldClipboard.Generation&&!directClipboard.FullDownloadsApproved,"new generation, no download scope expansion");
+        foreach(var action in new[]{"read","write"}){
+            Check(ClipboardApprovalPolicy.CanSkip(directClipboard,directClipboard.Device,true,true,action),"explicit clipboard action");
+            Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,null,true,true,action),"no pinned device");
+            Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,new string('B',64),true,true,action),"untrusted device");
+            Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,directClipboard.Device,false,true,action),"revoked or disconnected");
+            Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,directClipboard.Device,true,false,action),"scope disabled");
+        }
+        foreach(var action in new[]{"file","download","dc_delete","poll","screen","admin"})
+            Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,directClipboard.Device,true,true,action),"no unrelated action");
+        var oldMode=ClipboardApprovalPolicy.ChangeMode(directClipboard,false,true,false)!;
+        Check(!oldMode.FullClipboardApproved&&oldMode.Generation!=directClipboard.Generation,"return to granular");
         RunCngTls().GetAwaiter().GetResult();
     }
     // Random test-only named key, with the same no-export/signing policy as production.

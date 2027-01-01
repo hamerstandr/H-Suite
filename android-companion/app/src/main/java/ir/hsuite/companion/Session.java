@@ -21,7 +21,7 @@ final class Session {
  private volatile long trustedUntil=Long.MAX_VALUE;
  long remainingAudioMillis(){long now=elapsedNanos.getAsLong(); return Math.min(PlaybackPolicy.remainingMillis(createdNanos,now),trustedUntil==Long.MAX_VALUE?Long.MAX_VALUE:Math.max(0,(trustedUntil-now)/1_000_000L));}
  void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
- private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,phoneDownloads,dropUpload,dropSelected;
+ private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,phoneDownloads,phoneClipboard,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
  Session(Pairing p){this(p,System::nanoTime);}
  Session(Pairing p,java.util.function.LongSupplier clock){pairing=p;elapsedNanos=clock;createdNanos=clock.getAsLong();}
@@ -76,7 +76,7 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneDownloads=DownloadApprovalMode.full(downloadCenter,info.optString("downloadApprovalMode","granular"),Boolean.TRUE.equals(info.opt("phoneDownloads")),info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));
+     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneClipboard=DownloadApprovalMode.full(remoteClipboard,info.optString("clipboardApprovalMode","granular"),true,info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));phoneDownloads=DownloadApprovalMode.full(downloadCenter,info.optString("downloadApprovalMode","granular"),Boolean.TRUE.equals(info.opt("phoneDownloads")),info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));
      if(info.optString("trustedReconnect","").equals(pairing.observedKeyPin)){
        long duration=info.optLong("trustedRemainingMillis",0);
        if(duration>0&&duration<=900000)trustedUntil=elapsedNanos.getAsLong()+duration*1_000_000L;
@@ -113,6 +113,7 @@ final class Session {
  boolean canUpload(){return !closed&&(dropUpload||remoteFiles);}
  boolean canReadSelected(){return !closed&&(dropSelected||"gallery".equals(mode)||remoteFiles);}
  boolean canReadDownloads(){return !closed&&(remoteDownloads||downloadCenter);}
+ boolean canPhoneManageClipboard(){return !closed&&phoneClipboard&&remainingAudioMillis()>0;}
  boolean canPhoneManageDownloads(){return !closed&&phoneDownloads&&remainingAudioMillis()>0;}
  boolean canManageDownloads(){return !closed&&downloadCenter;}
  boolean canClipboard(){return !closed&&remoteClipboard;}

@@ -687,7 +687,7 @@ public final class MainActivity extends Activity {
    if(page==Page.CLIPBOARD&&session.canClipboard()){LinearLayout c=card(body,surface);pendingCard(c);text(c,"▤  متن مشترک",18,ink,true);gap(c,8);text(c,"دریافت یا ارسال باید در رایانه تأیید شود.",13,muted,false);gap(c,8);clip=input(c,"متن برای تبادل",5,false);clip.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
       button(c,"ارسال متن به رایانه",true,()->{String value=clip.getText().toString();if(RemoteLink.validSharedText(value))sendClipboard(value,false);});
       button(c,"چسباندن متن گوشی",false,()->{ClipData data=((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();if(data!=null&&data.getItemCount()>0){CharSequence value=data.getItemAt(0).getText();if(value!=null&&RemoteLink.validSharedText(value.toString()))clip.setText(value);}});
-      button(c,"دریافت متن از رایانه",false,()->{Session current=session;int id=epoch;EditText field=clip;run("دریافت متن","منتظر تأیید رایانه…",false,()->{String value=current.post("/clip/read","");if(value.length()>RemoteLink.MAX_TEXT)throw new IOException("Oversized clipboard");ui(()->{if(epoch==id&&page==Page.CLIPBOARD)field.setText(value);});});});
+      button(c,"دریافت متن از رایانه",false,()->{Session current=session;int id=epoch;EditText field=clip;run("دریافت متن",current.canPhoneManageClipboard()?"دریافت متن درخواستی…":"منتظر تأیید رایانه…",false,()->{String value=current.post("/clip/read","");if(value.length()>RemoteLink.MAX_TEXT)throw new IOException("Oversized clipboard");ui(()->{if(epoch==id&&page==Page.CLIPBOARD)field.setText(value);});});});
       button(c,"کپی متن در گوشی",false,()->{((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("H Suite",clip.getText().toString()));state("متن کپی شد","می‌توانید آن را در برنامهٔ موردنظرتان بچسبانید.",false,false);});}
    if(page==Page.FILES&&!session.canUpload()&&!session.canReadSelected())
      text(card(body,surface),"برای ارسال و دریافت مستقیم، اشتراک فایل را پیش از شروع نشست در H.Remote فعال کن.",14,muted,false);
@@ -1080,7 +1080,7 @@ public final class MainActivity extends Activity {
  }
  private void sendClipboard(String value,boolean fromShare){
    if(session==null||!session.canClipboard()||!RemoteLink.validSharedText(value))return;
-   Session current=session;int id=epoch;run("ارسال متن","منتظر تأیید رایانه…",false,()->{
+   Session current=session;int id=epoch;run("ارسال متن",current.canPhoneManageClipboard()?"ارسال متن درخواستی…":"منتظر تأیید رایانه…",false,()->{
      current.post("/clip/write",value);ui(()->{if(epoch==id&&current==session){if(fromShare&&java.util.Objects.equals(pendingShare,value)){pendingShare=null;shareOffered=false;}state("متن ارسال شد","کلیپ‌بورد رایانه به‌روزرسانی شد.",false,false);}});
    });
  }
