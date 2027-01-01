@@ -713,6 +713,23 @@ public final class MainActivity extends Activity {
      LinearLayout send=card(body,surface);text(send,"ارسال",18,ink,true);text(send,"فایل را انتخاب کن و انتقال را تأیید کن.",13,muted,false);
      iconButton(send,"ارسال فایل به رایانه","send",true,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);openDocument(i,UPLOAD);});
    }
+   if(page==Page.FILES&&session.canTrustedFiles()){
+     LinearLayout selected=card(body,surface);text(selected,"دریافت از پوشهٔ اختصاصی رایانه",18,ink,true);
+     text(selected,"فقط فایل‌هایی که روی رایانه در پوشهٔ HSuite / TrustedExchange / Outbox قرار داده‌ای. دریافت خودکار یا حذف فایل وجود ندارد.",13,muted,false);
+     iconButton(selected,"مشاهده و تازه‌سازی فایل‌ها","receive",false,()->{
+       Session current=session;int requestEpoch=epoch;
+       run("فهرست فایل‌ها","در حال خواندن صندوق خروجی…",false,()->{
+         JSONArray rows=current.listTrustedFiles();
+         ui(()->{
+           if(epoch!=requestEpoch||page!=Page.FILES||session!=current)return;
+           if(rows.length()==0){state("فهرست خالی است","فایل مورد نظر را در صندوق خروجی رایانه قرار بده.",false,false);return;}
+           String[] labels=new String[rows.length()];int[] ids=new int[rows.length()];
+           for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)return;ids[i]=row.optInt("id",-1);labels[i]=RemoteDownloadItem.safeName(row.optString("name"),"فایل");}
+           dialog().setTitle("انتخاب فایل برای دریافت").setItems(labels,(d,w)->{if(ids[w]>0)fetch(ids[w],labels[w],false);}).setNegativeButton("لغو",null).show();
+         });
+       });
+     });
+   }
    JSONArray names=info.optJSONArray("names");
    if((page==Page.FILES||page==Page.GALLERY)&&session.canReadSelected()){
      LinearLayout selected=card(body,surface);boolean gallery=page==Page.GALLERY;
@@ -1387,7 +1404,7 @@ public final class MainActivity extends Activity {
        state("رایانه متفاوت است","کد QR همان رایانهٔ انتخاب‌شده را اسکن کن.",true,false);return;
      }
      qr.setText(raw);startPair();}catch(Exception ex){state("QR نامعتبر","فقط کد جفت‌سازی H Suite پذیرفته می‌شود.",true,false);}}return;}if(request!=UPLOAD&&request!=SAVE)return;if(!documents.finish(request,epoch))return;setBusy(false);if(result!=RESULT_OK||data==null||data.getData()==null){if(request==SAVE)discard();state("لغو شد","فایل ذخیره یا ارسال نشد.",false,false);return;}if(session==null||session.isClosed()){discard();return;}Uri uri=data.getData();final Session current=session;final int requestEpoch=epoch;
-   if(request==UPLOAD&&current.canUpload()){dialog().setTitle("ارسال فایل منتخب؟").setMessage("فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل","منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;String name="received.bin";try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE,OpenableColumns.DISPLAY_NAME},null,null,null)){if(q!=null&&q.moveToFirst()){if(!q.isNull(0))size=q.getLong(0);if(!q.isNull(1))name=RemoteDownloadItem.safeName(q.getString(1),"received.bin");}}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size,name,progressFor(name,requestEpoch));}})).show();
+   if(request==UPLOAD&&current.canUpload()){dialog().setTitle("ارسال فایل منتخب؟").setMessage(current.canTrustedFiles()?"فقط همین فایل در صندوق ورودی اختصاصی رایانه ذخیره می‌شود؛ فایل موجود جایگزین نمی‌شود.":"فقط همین فایل پس از تأیید رایانه ارسال می‌شود.").setNegativeButton("لغو",null).setPositiveButton("ارسال",(d,w)->run("ارسال فایل",current.canTrustedFiles()?"ارسال به صندوق ورودی…":"منتظر تأیید رایانه و انتقال فایل…",false,()->{long size=-1;String name="received.bin";try(Cursor q=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE,OpenableColumns.DISPLAY_NAME},null,null,null)){if(q!=null&&q.moveToFirst()){if(!q.isNull(0))size=q.getLong(0);if(!q.isNull(1))name=RemoteDownloadItem.safeName(q.getString(1),"received.bin");}}if(size<=0||size>Session.LIMIT)throw new IOException("Invalid size");try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();current.upload(in,size,name,progressFor(name,requestEpoch));}})).show();
    }else if(request==SAVE&&cached!=null){File f=cached;run("ذخیره فایل","در حال نوشتن در محل انتخاب‌شده…",false,()->{try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();Session.copy(in,out,f.length(),true,progressFor("ذخیره در گوشی",requestEpoch),f.length());}finally{ui(this::discard);}});}}
  private void discard(){if(cached!=null){cached.delete();cached=null;}}
  private interface Job{void run()throws Exception;}

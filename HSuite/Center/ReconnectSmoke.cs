@@ -86,6 +86,7 @@ internal static class ReconnectSmoke
             Check(!ClipboardApprovalPolicy.CanSkip(directClipboard,directClipboard.Device,true,true,action),"no unrelated action");
         var oldMode=ClipboardApprovalPolicy.ChangeMode(directClipboard,false,true,false)!;
         Check(!oldMode.FullClipboardApproved&&oldMode.Generation!=directClipboard.Generation,"return to granular");
+        TrustedFileExchangeSmoke.Run(grant).GetAwaiter().GetResult();
         RunCngTls().GetAwaiter().GetResult();
     }
     // Random test-only named key, with the same no-export/signing policy as production.

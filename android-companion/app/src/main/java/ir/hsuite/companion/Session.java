@@ -21,7 +21,7 @@ final class Session {
  private volatile long trustedUntil=Long.MAX_VALUE;
  long remainingAudioMillis(){long now=elapsedNanos.getAsLong(); return Math.min(PlaybackPolicy.remainingMillis(createdNanos,now),trustedUntil==Long.MAX_VALUE?Long.MAX_VALUE:Math.max(0,(trustedUntil-now)/1_000_000L));}
  void cancelActiveRequest(){HttpsURLConnection c=active;if(c!=null){Thread cancellation=new Thread(c::disconnect,"H-Suite-disconnect");cancellation.setDaemon(true);cancellation.start();}}
- private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,phoneDownloads,phoneClipboard,dropUpload,dropSelected;
+ private volatile String cookie=null,mode=null;private volatile HttpsURLConnection active;private volatile boolean closed,remoteFiles,remoteDownloads,downloadCenter,remoteClipboard,phoneDownloads,phoneClipboard,trustedFiles,dropUpload,dropSelected;
  interface Progress {void update(long bytes,long total);}
  Session(Pairing p){this(p,System::nanoTime);}
  Session(Pairing p,java.util.function.LongSupplier clock){pairing=p;elapsedNanos=clock;createdNanos=clock.getAsLong();}
@@ -76,7 +76,7 @@ final class Session {
      boolean secure=false,http=false,strict=false;
      for(String part:parts){String field=part.trim().toLowerCase(java.util.Locale.ROOT);secure|=field.equals("secure");http|=field.equals("httponly");strict|=field.equals("samesite=strict");}
      if(!secure||!http||!strict)throw new IOException("Unsafe cookie");
-     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));phoneClipboard=DownloadApprovalMode.full(remoteClipboard,info.optString("clipboardApprovalMode","granular"),true,info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));phoneDownloads=DownloadApprovalMode.full(downloadCenter,info.optString("downloadApprovalMode","granular"),Boolean.TRUE.equals(info.opt("phoneDownloads")),info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));
+     this.mode=mode;dropUpload=mode.equals("drop")&&info.optBoolean("uploadEnabled",true);dropSelected=mode.equals("drop")&&info.optBoolean("downloadSelectedEnabled",true);remoteFiles=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("filesEnabled"));remoteDownloads=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadsEnabled"));downloadCenter=mode.equals("remote")&&Boolean.TRUE.equals(info.opt("downloadCenterEnabled"));remoteClipboard=mode.equals("clipboard")||mode.equals("remote")&&Boolean.TRUE.equals(info.opt("clipboardEnabled"));trustedFiles=DownloadApprovalMode.full(mode.equals("remote"),Boolean.TRUE.equals(info.opt("trustedFiles"))?"trusted-full":"granular",true,info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));phoneClipboard=DownloadApprovalMode.full(remoteClipboard,info.optString("clipboardApprovalMode","granular"),true,info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));phoneDownloads=DownloadApprovalMode.full(downloadCenter,info.optString("downloadApprovalMode","granular"),Boolean.TRUE.equals(info.opt("phoneDownloads")),info.optString("trustedReconnect",""),pairing.observedKeyPin,info.optLong("trustedRemainingMillis",0));
      if(info.optString("trustedReconnect","").equals(pairing.observedKeyPin)){
        long duration=info.optLong("trustedRemainingMillis",0);
        if(duration>0&&duration<=900000)trustedUntil=elapsedNanos.getAsLong()+duration*1_000_000L;
@@ -110,7 +110,8 @@ final class Session {
  }
  String get(String path)throws Exception{HttpsURLConnection c=request(path,null,null,0);try{return text(c,65536);}finally{c.disconnect();}}
  String post(String path,String content)throws Exception{HttpsURLConnection c=request(path,content.getBytes(StandardCharsets.UTF_8),null,0);try{return text(c,65536);}finally{c.disconnect();}}
- boolean canUpload(){return !closed&&(dropUpload||remoteFiles);}
+ boolean canTrustedFiles(){return !closed&&trustedFiles&&remainingAudioMillis()>0;}
+ boolean canUpload(){return !closed&&(dropUpload||remoteFiles||canTrustedFiles());}
  boolean canReadSelected(){return !closed&&(dropSelected||"gallery".equals(mode)||remoteFiles);}
  boolean canReadDownloads(){return !closed&&(remoteDownloads||downloadCenter);}
  boolean canPhoneManageClipboard(){return !closed&&phoneClipboard&&remainingAudioMillis()>0;}
@@ -145,14 +146,26 @@ final class Session {
  void upload(InputStream in,long length)throws Exception{upload(in,length,null,null);}
  void upload(InputStream in,long length,String name,Progress progress)throws Exception{
    if(!canUpload()||length<=0||length>LIMIT)throw new IOException("Upload unavailable");
-   HttpsURLConnection c=request("/upload",null,in,length,null,name,progress);c.disconnect();
+   HttpsURLConnection c=request(canTrustedFiles()?"/trusted-files/upload":"/upload",null,in,length,null,name,progress);c.disconnect();
  }
  String listDownloads()throws Exception{
    if(!canReadDownloads())throw new IOException("Download list unavailable");
    return get(downloadCenter?"/download-center":"/downloads");
  }
+ private final java.util.concurrent.ConcurrentHashMap<Integer,Long> trustedFileSizes=new java.util.concurrent.ConcurrentHashMap<>();
+ org.json.JSONArray listTrustedFiles()throws Exception{
+   if(!canTrustedFiles())throw new IOException("Trusted exchange unavailable");
+   org.json.JSONArray rows=new org.json.JSONArray(get("/trusted-files"));trustedFileSizes.clear();
+   if(rows.length()>80)throw new IOException("Oversized file list");
+   for(int i=0;i<rows.length();i++){
+     org.json.JSONObject item=rows.getJSONObject(i);int id=item.getInt("id");long size=item.getLong("size");
+     if(id<=0||size<=0||size>LIMIT||trustedFileSizes.putIfAbsent(id,size)!=null)throw new IOException("Invalid outbox response");
+   }
+   return rows;
+ }
  void download(int id,OutputStream out)throws Exception{download(id,out,null);}
  void download(int id,OutputStream out,Progress progress)throws Exception{
+   if(canTrustedFiles()){Long size=trustedFileSizes.get(id);if(size==null)throw new IOException("Refresh outbox");downloadPath("/trusted-files/"+id,size,out,progress);return;}
    if(!canReadSelected()||id<0)throw new IOException("Selected file unavailable");
    downloadPath("/file/"+id,-1,out,progress);
  }
